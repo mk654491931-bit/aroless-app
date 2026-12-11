@@ -35,21 +35,69 @@ export const TRANSLATIONS: Record<string, Partial<Record<"tr" | "en" | "es", str
     en: "etsy-niche-selection",
     es: "seleccion-de-nichos-etsy",
   },
-  "tiktok-shop-urun-trendleri": { tr: "tiktok-shop-urun-trendleri" },
-  "ugc-reklam-hooklari": { tr: "ugc-reklam-hooklari" },
-  "amazon-listing-seo": { tr: "amazon-listing-seo" },
-  "tedarikci-dogrulama": { tr: "tedarikci-dogrulama" },
-  "alibaba-moq-pazarlik": { tr: "alibaba-moq-pazarlik" },
+  "tiktok-shop-urun-trendleri": {
+    tr: "tiktok-shop-urun-trendleri",
+    en: "tiktok-shop-product-trends",
+    es: "tendencias-productos-tiktok-shop",
+  },
+  "ugc-reklam-hooklari": {
+    tr: "ugc-reklam-hooklari",
+    en: "ugc-ad-hooks-that-convert",
+    es: "ganchos-anuncios-ugc",
+  },
+  "amazon-listing-seo": {
+    tr: "amazon-listing-seo",
+    en: "amazon-listing-seo-guide",
+    es: "seo-de-listados-amazon",
+  },
+  "tedarikci-dogrulama": {
+    tr: "tedarikci-dogrulama",
+    en: "supplier-verification-checklist",
+    es: "verificacion-de-proveedores",
+  },
+  "alibaba-moq-pazarlik": {
+    tr: "alibaba-moq-pazarlik",
+    en: "alibaba-moq-negotiation",
+    es: "negociar-moq-alibaba",
+  },
   "fiyatlandirma-buy-box": { tr: "fiyatlandirma-buy-box" },
-  "iade-orani-dusurmek": { tr: "iade-orani-dusurmek" },
-  "birim-ekonomi-kar-hesabi": { tr: "birim-ekonomi-kar-hesabi" },
+  "iade-orani-dusurmek": {
+    tr: "iade-orani-dusurmek",
+    en: "reduce-return-rate",
+    es: "reducir-tasa-devoluciones",
+  },
+  "birim-ekonomi-kar-hesabi": {
+    tr: "birim-ekonomi-kar-hesabi",
+    en: "unit-economics-profit-math",
+    es: "economia-unitaria-margen",
+  },
   "rakip-analizi-asin": { tr: "rakip-analizi-asin" },
   "yorum-analizi-urun-gelistirme": { tr: "yorum-analizi-urun-gelistirme" },
-  "shopify-magaza-kontrol-listesi": { tr: "shopify-magaza-kontrol-listesi" },
-  "dropshippingden-markaya": { tr: "dropshippingden-markaya" },
-  "turkiyeden-yurtdisi-satis": { tr: "turkiyeden-yurtdisi-satis" },
-  "gorsel-ve-a-plus-icerik": { tr: "gorsel-ve-a-plus-icerik" },
-  "90-gunluk-buyume-plani": { tr: "90-gunluk-buyume-plani" },
+  "shopify-magaza-kontrol-listesi": {
+    tr: "shopify-magaza-kontrol-listesi",
+    en: "shopify-store-audit-checklist",
+    es: "auditoria-tienda-shopify",
+  },
+  "dropshippingden-markaya": {
+    tr: "dropshippingden-markaya",
+    en: "dropshipping-to-brand",
+    es: "de-dropshipping-a-marca",
+  },
+  "turkiyeden-yurtdisi-satis": {
+    tr: "turkiyeden-yurtdisi-satis",
+    en: "sell-from-turkey-internationally",
+    es: "vender-desde-turquia",
+  },
+  "gorsel-ve-a-plus-icerik": {
+    tr: "gorsel-ve-a-plus-icerik",
+    en: "visual-and-a-plus-content",
+    es: "imagenes-y-contenido-a-plus",
+  },
+  "90-gunluk-buyume-plani": {
+    tr: "90-gunluk-buyume-plani",
+    en: "90-day-growth-plan",
+    es: "plan-de-crecimiento-90-dias",
+  },
 };
 
 /** Bir yazının (herhangi bir dildeki slug) çeviri grubunu bulur. */

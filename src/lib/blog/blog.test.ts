@@ -54,7 +54,7 @@ describe("blog içeriği", () => {
   });
 
   it("yalnız Türkçe yayınlanan yazı tek alternatif döner", () => {
-    const alternates = postAlternates("tedarikci-dogrulama", "tr");
+    const alternates = postAlternates("fiyatlandirma-buy-box", "tr");
     expect(alternates.map((a) => a.locale)).toEqual(["tr"]);
   });
 
