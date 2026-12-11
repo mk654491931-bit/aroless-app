@@ -60,7 +60,11 @@ export const TRANSLATIONS: Record<string, Partial<Record<"tr" | "en" | "es", str
     en: "alibaba-moq-negotiation",
     es: "negociar-moq-alibaba",
   },
-  "fiyatlandirma-buy-box": { tr: "fiyatlandirma-buy-box" },
+  "fiyatlandirma-buy-box": {
+    tr: "fiyatlandirma-buy-box",
+    en: "pricing-and-buy-box",
+    es: "precio-y-buy-box",
+  },
   "iade-orani-dusurmek": {
     tr: "iade-orani-dusurmek",
     en: "reduce-return-rate",
@@ -71,8 +75,16 @@ export const TRANSLATIONS: Record<string, Partial<Record<"tr" | "en" | "es", str
     en: "unit-economics-profit-math",
     es: "economia-unitaria-margen",
   },
-  "rakip-analizi-asin": { tr: "rakip-analizi-asin" },
-  "yorum-analizi-urun-gelistirme": { tr: "yorum-analizi-urun-gelistirme" },
+  "rakip-analizi-asin": {
+    tr: "rakip-analizi-asin",
+    en: "competitor-analysis-by-asin",
+    es: "analisis-de-competencia-por-asin",
+  },
+  "yorum-analizi-urun-gelistirme": {
+    tr: "yorum-analizi-urun-gelistirme",
+    en: "review-mining-product-development",
+    es: "mineria-de-resenas",
+  },
   "shopify-magaza-kontrol-listesi": {
     tr: "shopify-magaza-kontrol-listesi",
     en: "shopify-store-audit-checklist",

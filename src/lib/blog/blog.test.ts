@@ -53,9 +53,9 @@ describe("blog içeriği", () => {
     }
   });
 
-  it("yalnız Türkçe yayınlanan yazı tek alternatif döner", () => {
-    const alternates = postAlternates("fiyatlandirma-buy-box", "tr");
-    expect(alternates.map((a) => a.locale)).toEqual(["tr"]);
+  it("çeviri kaydı olmayan slug için alternatif dönmez", () => {
+    const alternates = postAlternates("boyle-bir-yazi-yok", "tr");
+    expect(alternates).toEqual([]);
   });
 
   it("ilgili yazılar kendini listelemez", () => {

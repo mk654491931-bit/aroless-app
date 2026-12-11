@@ -52,9 +52,11 @@ import { POSTS_D } from "./posts-d";
 import { POSTS_EN } from "./posts-en";
 import { POSTS_EN_2 } from "./posts-en-2";
 import { POSTS_EN_3 } from "./posts-en-3";
+import { POSTS_EN_4 } from "./posts-en-4";
 import { POSTS_ES } from "./posts-es";
 import { POSTS_ES_2 } from "./posts-es-2";
 import { POSTS_ES_3 } from "./posts-es-3";
+import { POSTS_ES_4 } from "./posts-es-4";
 import { LOCALE_CONFIG, type BlogLocale } from "./locales";
 import { translationGroup } from "./translations";
 
@@ -65,8 +67,8 @@ export const BLOG_POSTS: BlogPost[] = sortNewest([...POSTS_A, ...POSTS_B, ...POS
 
 export const POSTS_BY_LOCALE: Record<BlogLocale, BlogPost[]> = {
   tr: BLOG_POSTS,
-  en: sortNewest([...POSTS_EN, ...POSTS_EN_2, ...POSTS_EN_3]),
-  es: sortNewest([...POSTS_ES, ...POSTS_ES_2, ...POSTS_ES_3]),
+  en: sortNewest([...POSTS_EN, ...POSTS_EN_2, ...POSTS_EN_3, ...POSTS_EN_4]),
+  es: sortNewest([...POSTS_ES, ...POSTS_ES_2, ...POSTS_ES_3, ...POSTS_ES_4]),
 };
 
 export const BLOG_POST_COUNT = BLOG_POSTS.length;
