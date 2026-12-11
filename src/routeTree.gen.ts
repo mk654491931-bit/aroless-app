@@ -39,6 +39,8 @@ import { Route as ApiJobsRouteImport } from './routes/api/jobs'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiWorkerRouteImport } from './routes/api/worker'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as BlogIndexRouteImport } from './routes/blog/index'
+import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as HotIdRouteImport } from './routes/hot.$id'
 import { Route as LegalIndexRouteImport } from './routes/legal/index'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
@@ -216,6 +218,16 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/callback',
   getParentRoute: () => AuthRoute,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HotIdRoute = HotIdRouteImport.update({
   id: '/hot/$id',
   path: '/hot/$id',
@@ -382,12 +394,14 @@ export interface FileRoutesByFullPath {
   '/api/search': typeof ApiSearchRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
   '/tools/listing': typeof ToolsListingRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
+  '/blog/': typeof BlogIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -440,12 +454,14 @@ export interface FileRoutesByTo {
   '/api/search': typeof ApiSearchRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
   '/tools/listing': typeof ToolsListingRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
+  '/blog': typeof BlogIndexRoute
   '/legal': typeof LegalIndexRoute
   '/tools': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -499,12 +515,14 @@ export interface FileRoutesById {
   '/api/search': typeof ApiSearchRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
   '/tools/listing': typeof ToolsListingRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
+  '/blog/': typeof BlogIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -559,12 +577,14 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/api/worker'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/hot/$id'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
     | '/tools/listing'
     | '/tools/sourcing'
+    | '/blog/'
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
@@ -617,12 +637,14 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/api/worker'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/hot/$id'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
     | '/tools/listing'
     | '/tools/sourcing'
+    | '/blog'
     | '/legal'
     | '/tools'
     | '/api/cron/radar-refresh'
@@ -675,12 +697,14 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/api/worker'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/hot/$id'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
     | '/tools/listing'
     | '/tools/sourcing'
+    | '/blog/'
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
@@ -733,12 +757,14 @@ export interface RootRouteChildren {
   ApiJobsRoute: typeof ApiJobsRoute
   ApiSearchRoute: typeof ApiSearchRoute
   ApiWorkerRoute: typeof ApiWorkerRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   HotIdRoute: typeof HotIdRoute
   LegalSlugRoute: typeof LegalSlugRoute
   ToolsFinanceRoute: typeof ToolsFinanceRoute
   ToolsGrowthRoute: typeof ToolsGrowthRoute
   ToolsListingRoute: typeof ToolsListingRoute
   ToolsSourcingRoute: typeof ToolsSourcingRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   LegalIndexRoute: typeof LegalIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
   ApiCronRadarRefreshRoute: typeof ApiCronRadarRefreshRoute
@@ -973,6 +999,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hot/$id': {
       id: '/hot/$id'
       path: '/hot/$id'
@@ -1198,12 +1238,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJobsRoute: ApiJobsRoute,
   ApiSearchRoute: ApiSearchRoute,
   ApiWorkerRoute: ApiWorkerRoute,
+  BlogSlugRoute: BlogSlugRoute,
   HotIdRoute: HotIdRoute,
   LegalSlugRoute: LegalSlugRoute,
   ToolsFinanceRoute: ToolsFinanceRoute,
   ToolsGrowthRoute: ToolsGrowthRoute,
   ToolsListingRoute: ToolsListingRoute,
   ToolsSourcingRoute: ToolsSourcingRoute,
+  BlogIndexRoute: BlogIndexRoute,
   LegalIndexRoute: LegalIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
   ApiCronRadarRefreshRoute: ApiCronRadarRefreshRoute,

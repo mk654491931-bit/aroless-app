@@ -21,7 +21,12 @@ const DISALLOW = [
   "/radar",
   "/competitor-analysis",
   "/compare",
-  "/tools/",
+  // `/tools` herkese açık tanıtım sayfası: sitemap'te var, robots'ta
+  // engellenmemeli. Yalnız oturum/pro gerektiren alt sayfalar kapalı.
+  "/tools/sourcing",
+  "/tools/listing",
+  "/tools/growth",
+  "/tools/finance",
 ];
 
 export const Route = createFileRoute("/robots.txt")({

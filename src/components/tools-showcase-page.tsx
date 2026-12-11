@@ -17,7 +17,7 @@
  * sayfa burada hak talebi üretmez, yalnız listeler.
  */
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, Coins, Wrench } from "lucide-react";
+import { ArrowRight, BadgeCheck, Coins, FileText, Wrench } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { TOOL_ENTRY_COUNT, TOOL_HUBS } from "@/lib/tools-catalog";
 
@@ -84,6 +84,12 @@ export function ToolsShowcasePage() {
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-card/40 px-5 py-3 text-sm font-medium transition-colors hover:bg-accent/20"
           >
             <Coins className="h-4 w-4" /> Affiliate programını gör
+          </Link>
+          <Link
+            to="/blog"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card/40 px-5 py-3 text-sm font-medium transition-colors hover:bg-accent/20"
+          >
+            <FileText className="h-4 w-4" /> Blog
           </Link>
         </div>
         <div className="mt-6 grid max-w-md gap-3 sm:grid-cols-2">

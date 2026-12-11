@@ -32,6 +32,12 @@ export function SiteFooter() {
             >
               <Wrench className="h-3.5 w-3.5" /> Araç merkezi
             </Link>
+            <Link
+              to="/blog"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--brand,var(--primary))] transition-colors hover:text-foreground"
+            >
+              <FileText className="h-3.5 w-3.5" /> Blog
+            </Link>
           </p>
         </div>
 

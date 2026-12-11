@@ -320,6 +320,9 @@ export function MarketingLanding() {
             <Link to="/affiliate" className="al-nav-link">
               Affiliate
             </Link>
+            <Link to="/blog" className="al-nav-link">
+              Blog
+            </Link>
           </nav>
 
           <div className="al-header-actions">
@@ -341,6 +344,7 @@ export function MarketingLanding() {
                 <a href="#faq">SSS</a>
                 <Link to="/tools">Araçlar</Link>
                 <Link to="/affiliate">Affiliate</Link>
+                <Link to="/blog">Blog</Link>
                 <Link to="/auth">Giriş yap</Link>
                 <Link to="/auth" search={{ mode: "signup" }} className="al-mobile-cta">
                   Ücretsiz başla
@@ -795,6 +799,9 @@ export function MarketingLanding() {
             <ul>
               <li>
                 <Link to="/affiliate">Affiliate programı</Link>
+              </li>
+              <li>
+                <Link to="/blog">Blog</Link>
               </li>
               <li>
                 <a href="#faq">SSS</a>
