@@ -202,6 +202,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      calculator_leads: {
+        Row: {
+          calculator: string;
+          created_at: string;
+          email: string;
+          id: string;
+          inputs: Json;
+          locale: string;
+          result: Json;
+          source_path: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          calculator: string;
+          created_at?: string;
+          email: string;
+          id?: string;
+          inputs?: Json;
+          locale?: string;
+          result?: Json;
+          source_path?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          calculator?: string;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          inputs?: Json;
+          locale?: string;
+          result?: Json;
+          source_path?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       creative_assets: {
         Row: {
           created_at: string;

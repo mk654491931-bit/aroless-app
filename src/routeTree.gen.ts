@@ -47,7 +47,9 @@ import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
 import { Route as ToolsFinanceRouteImport } from './routes/tools/finance'
 import { Route as ToolsGrowthRouteImport } from './routes/tools/growth'
+import { Route as ToolsLandedCostCalculatorRouteImport } from './routes/tools/landed-cost-calculator'
 import { Route as ToolsListingRouteImport } from './routes/tools/listing'
+import { Route as ToolsProfitCalculatorRouteImport } from './routes/tools/profit-calculator'
 import { Route as ToolsSourcingRouteImport } from './routes/tools/sourcing'
 import { Route as ApiCronRadarRefreshRouteImport } from './routes/api/cron.radar-refresh'
 import { Route as ApiProductDiscoveryPreflightRouteImport } from './routes/api/product-discovery.preflight'
@@ -262,9 +264,20 @@ const ToolsGrowthRoute = ToolsGrowthRouteImport.update({
   path: '/tools/growth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsLandedCostCalculatorRoute =
+  ToolsLandedCostCalculatorRouteImport.update({
+    id: '/tools/landed-cost-calculator',
+    path: '/tools/landed-cost-calculator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsListingRoute = ToolsListingRouteImport.update({
   id: '/tools/listing',
   path: '/tools/listing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsProfitCalculatorRoute = ToolsProfitCalculatorRouteImport.update({
+  id: '/tools/profit-calculator',
+  path: '/tools/profit-calculator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsSourcingRoute = ToolsSourcingRouteImport.update({
@@ -423,7 +436,9 @@ export interface FileRoutesByFullPath {
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
+  '/tools/landed-cost-calculator': typeof ToolsLandedCostCalculatorRoute
   '/tools/listing': typeof ToolsListingRoute
+  '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog/': typeof BlogIndexRoute
   '/legal/': typeof LegalIndexRoute
@@ -487,7 +502,9 @@ export interface FileRoutesByTo {
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
+  '/tools/landed-cost-calculator': typeof ToolsLandedCostCalculatorRoute
   '/tools/listing': typeof ToolsListingRoute
+  '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog': typeof BlogIndexRoute
   '/legal': typeof LegalIndexRoute
@@ -552,7 +569,9 @@ export interface FileRoutesById {
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
+  '/tools/landed-cost-calculator': typeof ToolsLandedCostCalculatorRoute
   '/tools/listing': typeof ToolsListingRoute
+  '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog/': typeof BlogIndexRoute
   '/legal/': typeof LegalIndexRoute
@@ -618,7 +637,9 @@ export interface FileRouteTypes {
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
+    | '/tools/landed-cost-calculator'
     | '/tools/listing'
+    | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog/'
     | '/legal/'
@@ -682,7 +703,9 @@ export interface FileRouteTypes {
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
+    | '/tools/landed-cost-calculator'
     | '/tools/listing'
+    | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog'
     | '/legal'
@@ -746,7 +769,9 @@ export interface FileRouteTypes {
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
+    | '/tools/landed-cost-calculator'
     | '/tools/listing'
+    | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog/'
     | '/legal/'
@@ -810,7 +835,9 @@ export interface RootRouteChildren {
   LegalSlugRoute: typeof LegalSlugRoute
   ToolsFinanceRoute: typeof ToolsFinanceRoute
   ToolsGrowthRoute: typeof ToolsGrowthRoute
+  ToolsLandedCostCalculatorRoute: typeof ToolsLandedCostCalculatorRoute
   ToolsListingRoute: typeof ToolsListingRoute
+  ToolsProfitCalculatorRoute: typeof ToolsProfitCalculatorRoute
   ToolsSourcingRoute: typeof ToolsSourcingRoute
   BlogIndexRoute: typeof BlogIndexRoute
   LegalIndexRoute: typeof LegalIndexRoute
@@ -1107,11 +1134,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsGrowthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/landed-cost-calculator': {
+      id: '/tools/landed-cost-calculator'
+      path: '/tools/landed-cost-calculator'
+      fullPath: '/tools/landed-cost-calculator'
+      preLoaderRoute: typeof ToolsLandedCostCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/listing': {
       id: '/tools/listing'
       path: '/tools/listing'
       fullPath: '/tools/listing'
       preLoaderRoute: typeof ToolsListingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/profit-calculator': {
+      id: '/tools/profit-calculator'
+      path: '/tools/profit-calculator'
+      fullPath: '/tools/profit-calculator'
+      preLoaderRoute: typeof ToolsProfitCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/sourcing': {
@@ -1323,7 +1364,9 @@ const rootRouteChildren: RootRouteChildren = {
   LegalSlugRoute: LegalSlugRoute,
   ToolsFinanceRoute: ToolsFinanceRoute,
   ToolsGrowthRoute: ToolsGrowthRoute,
+  ToolsLandedCostCalculatorRoute: ToolsLandedCostCalculatorRoute,
   ToolsListingRoute: ToolsListingRoute,
+  ToolsProfitCalculatorRoute: ToolsProfitCalculatorRoute,
   ToolsSourcingRoute: ToolsSourcingRoute,
   BlogIndexRoute: BlogIndexRoute,
   LegalIndexRoute: LegalIndexRoute,

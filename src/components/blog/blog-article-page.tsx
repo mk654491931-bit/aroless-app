@@ -11,6 +11,16 @@ import {
 import { BlogLanguageSwitch } from "@/components/blog/blog-list-page";
 import { canonicalUrl } from "@/lib/seo";
 
+/**
+ * Ücretsiz hesaplayıcı bağlantıları: yazının doğal devamıdır ve kayıt
+ * gerektirmez. Etiketler yazının dilinde yazılır.
+ */
+const CALCULATOR_LINKS: Record<BlogLocale, { landed: string; profit: string }> = {
+  tr: { landed: "Landed cost hesapla", profit: "Kâr hesapla" },
+  en: { landed: "Calculate landed cost", profit: "Calculate profit" },
+  es: { landed: "Calcular coste real", profit: "Calcular beneficio" },
+};
+
 const slugifyHeading = (text: string, index: number) =>
   `${text
     .toLocaleLowerCase("tr")
@@ -327,10 +337,16 @@ export function BlogArticlePage({
               {ui.ctaStart} <ArrowRight size={15} />
             </a>
             <a
-              href="/tools"
+              href="/tools/landed-cost-calculator"
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium"
             >
-              {ui.ctaTools}
+              {CALCULATOR_LINKS[locale].landed}
+            </a>
+            <a
+              href="/tools/profit-calculator"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium"
+            >
+              {CALCULATOR_LINKS[locale].profit}
             </a>
           </div>
         </section>
