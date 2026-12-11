@@ -5,8 +5,9 @@
  * ve SSS alanları aynı zamanda meta etiketlerini, JSON-LD'yi ve sitemap'i
  * besliyor. Böylece bir yazı eklendiğinde üç yerde ayrı metin tutulmuyor.
  *
- * Yeni yazı eklemek için: `posts-a.ts` … `posts-d.ts` dosyalarından birine
- * `BlogPost` ekle. Sitemap ve `/blog` listesi kendiliğinden güncellenir.
+ * DİLLER: her dil kendi dosyasında yaşar (`posts-a..d` = tr, `posts-en`,
+ * `posts-es`). Yazılar dile göre farklı slug kullanır; eşleşme
+ * `translations.ts` içinde tutulur ve `hreflang` oradan üretilir.
  */
 
 export const BLOG_CATEGORIES = [
@@ -48,30 +49,73 @@ import { POSTS_A } from "./posts-a";
 import { POSTS_B } from "./posts-b";
 import { POSTS_C } from "./posts-c";
 import { POSTS_D } from "./posts-d";
+import { POSTS_EN } from "./posts-en";
+import { POSTS_ES } from "./posts-es";
+import { LOCALE_CONFIG, type BlogLocale } from "./locales";
+import { translationGroup } from "./translations";
 
-/** Yayın sırası: en yeni önce. */
-export const BLOG_POSTS: BlogPost[] = [...POSTS_A, ...POSTS_B, ...POSTS_C, ...POSTS_D].sort(
-  (a, b) => b.date.localeCompare(a.date),
-);
+const sortNewest = (posts: BlogPost[]) => [...posts].sort((a, b) => b.date.localeCompare(a.date));
+
+/** Türkçe set: sitemap ve mevcut çağrılar için korunur. */
+export const BLOG_POSTS: BlogPost[] = sortNewest([...POSTS_A, ...POSTS_B, ...POSTS_C, ...POSTS_D]);
+
+export const POSTS_BY_LOCALE: Record<BlogLocale, BlogPost[]> = {
+  tr: BLOG_POSTS,
+  en: sortNewest(POSTS_EN),
+  es: sortNewest(POSTS_ES),
+};
 
 export const BLOG_POST_COUNT = BLOG_POSTS.length;
 
-export function getPost(slug: string): BlogPost | undefined {
-  return BLOG_POSTS.find((post) => post.slug === slug);
+export function getPosts(locale: BlogLocale): BlogPost[] {
+  return POSTS_BY_LOCALE[locale] ?? [];
+}
+
+export function getPost(slug: string, locale: BlogLocale = "tr"): BlogPost | undefined {
+  return getPosts(locale).find((post) => post.slug === slug);
 }
 
 /** Aynı kategoriden, kendisi dışında en fazla `limit` yazı. */
-export function relatedPosts(post: BlogPost, limit = 3): BlogPost[] {
-  const same = BLOG_POSTS.filter((p) => p.slug !== post.slug && p.category === post.category);
-  const rest = BLOG_POSTS.filter((p) => p.slug !== post.slug && p.category !== post.category);
+export function relatedPosts(post: BlogPost, locale: BlogLocale = "tr", limit = 3): BlogPost[] {
+  const posts = getPosts(locale);
+  const same = posts.filter((p) => p.slug !== post.slug && p.category === post.category);
+  const rest = posts.filter((p) => p.slug !== post.slug && p.category !== post.category);
   return [...same, ...rest].slice(0, limit);
 }
 
+/** Aynı yazının diğer dillerdeki sürümleri (hreflang için). */
+export function postAlternates(
+  slug: string,
+  locale: BlogLocale,
+): { locale: BlogLocale; slug: string; href: string }[] {
+  const group = translationGroup(slug);
+  return (Object.keys(LOCALE_CONFIG) as BlogLocale[])
+    .map((code) => {
+      const translated = group?.[code];
+      if (!translated) return null;
+      // Yazı gerçekten yayında mı? Eşleşme tablosu ile içerik çelişmesin.
+      const exists = getPost(translated, code);
+      if (!exists && code !== locale) return null;
+      return {
+        locale: code,
+        slug: translated,
+        href: translated ? `${LOCALE_CONFIG[code].prefix}/${translated}` : LOCALE_CONFIG[code].prefix,
+      };
+    })
+    .filter((item): item is { locale: BlogLocale; slug: string; href: string } => item !== null);
+}
+
+/** Yazıyı okuyabileceğin diller (dil değiştirici için). */
+export function availableLocalesFor(slug: string): BlogLocale[] {
+  return postAlternates(slug, "tr").map((item) => item.locale);
+}
+
 /** Türkçe tarih metni (ör. 11 Aralık 2026). */
-export function formatPostDate(date: string): string {
+export function formatPostDate(date: string, locale: BlogLocale = "tr"): string {
   const parsed = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return date;
-  return new Intl.DateTimeFormat("tr-TR", {
+  const tag = locale === "tr" ? "tr-TR" : locale === "es" ? "es-ES" : "en-GB";
+  return new Intl.DateTimeFormat(tag, {
     day: "numeric",
     month: "long",
     year: "numeric",

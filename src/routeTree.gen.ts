@@ -66,6 +66,10 @@ import { Route as ApiPublicTrendAnalysisRouteImport } from './routes/api/public/
 import { Route as ApiPublicTrendRadarRouteImport } from './routes/api/public/trend-radar'
 import { Route as ApiPublicViralFeedRouteImport } from './routes/api/public/viral-feed'
 import { Route as ApiWebhooksPaddleRouteImport } from './routes/api/webhooks/paddle'
+import { Route as EnBlogIndexRouteImport } from './routes/en/blog/index'
+import { Route as EnBlogSlugRouteImport } from './routes/en/blog/$slug'
+import { Route as EsBlogIndexRouteImport } from './routes/es/blog/index'
+import { Route as EsBlogSlugRouteImport } from './routes/es/blog/$slug'
 import { Route as ApiPublicWebhookPaddleRouteImport } from './routes/api/public/webhook/paddle'
 
 const IndexRoute = IndexRouteImport.update({
@@ -357,6 +361,26 @@ const ApiWebhooksPaddleRoute = ApiWebhooksPaddleRouteImport.update({
   path: '/api/webhooks/paddle',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnBlogIndexRoute = EnBlogIndexRouteImport.update({
+  id: '/en/blog/',
+  path: '/en/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnBlogSlugRoute = EnBlogSlugRouteImport.update({
+  id: '/en/blog/$slug',
+  path: '/en/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsBlogIndexRoute = EsBlogIndexRouteImport.update({
+  id: '/es/blog/',
+  path: '/es/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsBlogSlugRoute = EsBlogSlugRouteImport.update({
+  id: '/es/blog/$slug',
+  path: '/es/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhookPaddleRoute = ApiPublicWebhookPaddleRouteImport.update({
   id: '/api/public/webhook/paddle',
   path: '/api/public/webhook/paddle',
@@ -421,6 +445,10 @@ export interface FileRoutesByFullPath {
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/en/blog/$slug': typeof EnBlogSlugRoute
+  '/es/blog/$slug': typeof EsBlogSlugRoute
+  '/en/blog/': typeof EnBlogIndexRoute
+  '/es/blog/': typeof EsBlogIndexRoute
   '/api/public/webhook/paddle': typeof ApiPublicWebhookPaddleRoute
 }
 export interface FileRoutesByTo {
@@ -481,6 +509,10 @@ export interface FileRoutesByTo {
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/en/blog/$slug': typeof EnBlogSlugRoute
+  '/es/blog/$slug': typeof EsBlogSlugRoute
+  '/en/blog': typeof EnBlogIndexRoute
+  '/es/blog': typeof EsBlogIndexRoute
   '/api/public/webhook/paddle': typeof ApiPublicWebhookPaddleRoute
 }
 export interface FileRoutesById {
@@ -542,6 +574,10 @@ export interface FileRoutesById {
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/en/blog/$slug': typeof EnBlogSlugRoute
+  '/es/blog/$slug': typeof EsBlogSlugRoute
+  '/en/blog/': typeof EnBlogIndexRoute
+  '/es/blog/': typeof EsBlogIndexRoute
   '/api/public/webhook/paddle': typeof ApiPublicWebhookPaddleRoute
 }
 export interface FileRouteTypes {
@@ -604,6 +640,10 @@ export interface FileRouteTypes {
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
     | '/api/webhooks/paddle'
+    | '/en/blog/$slug'
+    | '/es/blog/$slug'
+    | '/en/blog/'
+    | '/es/blog/'
     | '/api/public/webhook/paddle'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -664,6 +704,10 @@ export interface FileRouteTypes {
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
     | '/api/webhooks/paddle'
+    | '/en/blog/$slug'
+    | '/es/blog/$slug'
+    | '/en/blog'
+    | '/es/blog'
     | '/api/public/webhook/paddle'
   id:
     | '__root__'
@@ -724,6 +768,10 @@ export interface FileRouteTypes {
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
     | '/api/webhooks/paddle'
+    | '/en/blog/$slug'
+    | '/es/blog/$slug'
+    | '/en/blog/'
+    | '/es/blog/'
     | '/api/public/webhook/paddle'
   fileRoutesById: FileRoutesById
 }
@@ -784,6 +832,10 @@ export interface RootRouteChildren {
   ApiPublicTrendRadarRoute: typeof ApiPublicTrendRadarRoute
   ApiPublicViralFeedRoute: typeof ApiPublicViralFeedRoute
   ApiWebhooksPaddleRoute: typeof ApiWebhooksPaddleRoute
+  EnBlogSlugRoute: typeof EnBlogSlugRoute
+  EsBlogSlugRoute: typeof EsBlogSlugRoute
+  EnBlogIndexRoute: typeof EnBlogIndexRoute
+  EsBlogIndexRoute: typeof EsBlogIndexRoute
   ApiPublicWebhookPaddleRoute: typeof ApiPublicWebhookPaddleRoute
 }
 
@@ -1188,6 +1240,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksPaddleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/blog/': {
+      id: '/en/blog/'
+      path: '/en/blog'
+      fullPath: '/en/blog/'
+      preLoaderRoute: typeof EnBlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/blog/$slug': {
+      id: '/en/blog/$slug'
+      path: '/en/blog/$slug'
+      fullPath: '/en/blog/$slug'
+      preLoaderRoute: typeof EnBlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/es/blog/': {
+      id: '/es/blog/'
+      path: '/es/blog'
+      fullPath: '/es/blog/'
+      preLoaderRoute: typeof EsBlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/es/blog/$slug': {
+      id: '/es/blog/$slug'
+      path: '/es/blog/$slug'
+      fullPath: '/es/blog/$slug'
+      preLoaderRoute: typeof EsBlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhook/paddle': {
       id: '/api/public/webhook/paddle'
       path: '/api/public/webhook/paddle'
@@ -1265,6 +1345,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTrendRadarRoute: ApiPublicTrendRadarRoute,
   ApiPublicViralFeedRoute: ApiPublicViralFeedRoute,
   ApiWebhooksPaddleRoute: ApiWebhooksPaddleRoute,
+  EnBlogSlugRoute: EnBlogSlugRoute,
+  EsBlogSlugRoute: EsBlogSlugRoute,
+  EnBlogIndexRoute: EnBlogIndexRoute,
+  EsBlogIndexRoute: EsBlogIndexRoute,
   ApiPublicWebhookPaddleRoute: ApiPublicWebhookPaddleRoute,
 }
 export const routeTree = rootRouteImport

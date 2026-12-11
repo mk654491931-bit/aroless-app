@@ -160,7 +160,7 @@ function RootShell({ children }: { children: ReactNode }) {
   // metin düğümlerini <font> ile sarıp React ağacını bozabiliyor (onboarding
   // akışında portal kaldırılırken client crash → hata ekranı).
   return (
-    <html lang="en" translate="no" suppressHydrationWarning>
+    <html lang="tr" translate="no" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
