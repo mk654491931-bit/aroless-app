@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /**
  * Ücretsiz hesaplayıcı sonuç ekranındaki e-posta kaydı.
@@ -8,6 +7,10 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
  * NEDEN SUNUCU TARAFI: tablo RLS ile kilitli ve anon rolüne hiçbir yetki
  * verilmez (bkz. `supabase/migrations/20261211120000_calculator_leads.sql`).
  * Yazma yalnız buradan, service role ile yapılır.
+ *
+ * YEDEK YOL: tablo henüz veritabanına uygulanmamışsa ya da servis anahtarı
+ * yoksa kayıt kaybolmaz; aynı bilgiler e-posta servisiyle (Resend/SES) kutuya
+ * gönderilir. Böylece form migration beklemeden de çalışır.
  *
  * KURAL: kişisel veri en az tutulur. Yalnız e-posta, hangi hesaplayıcı, dil ve
  * kullanıcının girdiği sayılar saklanır. IP ve tarayıcı bilgisi yazılmaz.
@@ -29,27 +32,105 @@ const Input = z.object({
   result: z.record(z.string(), z.union([z.number(), z.string().max(40)])).default({}),
 });
 
-export const saveCalculatorLead = createServerFn({ method: "POST" })
-  .validator((input: unknown) => Input.parse(input))
-  .handler(async ({ data }) => {
+type Lead = z.infer<typeof Input>;
+
+const CALCULATOR_LABEL: Record<Lead["calculator"], string> = {
+  "landed-cost": "Landed cost hesaplayıcı",
+  profit: "Kâr hesaplayıcı",
+};
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function leadRows(record: Record<string, number | string>): string {
+  return Object.entries(record)
+    .map(
+      ([key, value]) =>
+        `<tr><td style="padding:2px 8px 2px 0;color:#6b7280">${escapeHtml(key)}</td><td style="padding:2px 0;font-weight:600">${escapeHtml(String(value))}</td></tr>`,
+    )
+    .join("");
+}
+
+/** Adres satır sonu ve başlık enjeksiyonunu engeller. */
+function safeHeader(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").slice(0, 200);
+}
+
+/** Tabloya yazmayı dener. Tablo yoksa veya anahtar yoksa false döner. */
+async function saveToDatabase(lead: Lead): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("calculator_leads").upsert(
       {
-        email: data.email,
-        calculator: data.calculator,
-        locale: data.locale,
-        inputs: data.inputs,
-        result: data.result,
-        source_path: data.sourcePath ?? null,
+        email: lead.email,
+        calculator: lead.calculator,
+        locale: lead.locale,
+        inputs: lead.inputs,
+        result: lead.result,
+        source_path: lead.sourcePath ?? null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "email,calculator" },
     );
-
     if (error) {
-      // Kullanıcıya veritabanı hatası gösterilmez; sonuç ekranı çalışmaya devam
-      // eder. Hata sunucu günlüğüne adıyla yazılır.
+      // Kullanıcıya veritabanı hatası gösterilmez; yedek yol devreye girer.
       console.error("calculator lead insert failed", error.message);
-      return { ok: false as const };
+      return false;
     }
-    return { ok: true as const };
+    return true;
+  } catch (error) {
+    console.error(
+      "calculator lead insert threw",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return false;
+  }
+}
+
+/** Tablo yokken kaydı kutuya düşürür. */
+async function saveToInbox(lead: Lead): Promise<boolean> {
+  try {
+    const { trySendEmail } = await import("@/lib/email-service");
+    const inbox = process.env["LEADS_NOTIFICATION_EMAIL"] || "destek@aroless.tech";
+    const label = CALCULATOR_LABEL[lead.calculator];
+    const { sent } = await trySendEmail({
+      to: inbox,
+      replyTo: lead.email,
+      subject: safeHeader(`Hesaplayıcı kaydı: ${lead.email}`),
+      html: `<div style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.5">
+        <p><strong>Yeni hesaplayıcı kaydı</strong></p>
+        <p>E-posta: <strong>${escapeHtml(lead.email)}</strong><br />
+        Hesaplayıcı: ${escapeHtml(label)}<br />
+        Dil: ${escapeHtml(lead.locale)}<br />
+        Sayfa: ${escapeHtml(lead.sourcePath ?? "-")}</p>
+        <table style="border-collapse:collapse;font-size:13px">
+          <tr><th colspan="2" style="text-align:left;padding-bottom:4px">Girdiler</th></tr>
+          ${leadRows(lead.inputs)}
+          <tr><th colspan="2" style="text-align:left;padding:8px 0 4px">Sonuç</th></tr>
+          ${leadRows(lead.result)}
+        </table>
+      </div>`,
+      text: `Yeni hesaplayıcı kaydı\nE-posta: ${lead.email}\nHesaplayıcı: ${label}\nSayfa: ${lead.sourcePath ?? "-"}\nGirdiler: ${JSON.stringify(lead.inputs)}\nSonuç: ${JSON.stringify(lead.result)}`,
+    });
+    return sent;
+  } catch (error) {
+    console.error(
+      "calculator lead email fallback failed",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return false;
+  }
+}
+
+export const saveCalculatorLead = createServerFn({ method: "POST" })
+  .validator((input: unknown) => Input.parse(input))
+  .handler(async ({ data }): Promise<{ ok: boolean; via?: "db" | "email" }> => {
+    if (await saveToDatabase(data)) return { ok: true, via: "db" };
+    if (await saveToInbox(data)) return { ok: true, via: "email" };
+    return { ok: false };
   });

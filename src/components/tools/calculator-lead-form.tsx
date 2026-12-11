@@ -4,12 +4,39 @@ import { saveCalculatorLead } from "@/lib/calculator-leads.functions";
 
 type CalculatorKind = "landed-cost" | "profit";
 
+/** Sunucu yanıt vermezse kullanıcıyı sonsuza kadar bekletmemek için üst sınır. */
+const REQUEST_TIMEOUT_MS = 12_000;
+
+const SUPPORT_EMAIL = "destek@aroless.tech";
+
+const LABEL: Record<CalculatorKind, string> = {
+  "landed-cost": "Landed cost hesaplayıcı",
+  profit: "Kâr hesaplayıcı",
+};
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 /**
  * Sonuç ekranında e-posta isteği.
  *
  * Kayıt zorunlu değildir: e-posta vermeden de sonuç görünür. Form yalnız
  * sonucun altında çıkar ve gönderim başarısız olursa sonuç ekranı çalışmaya
- * devam eder.
+ * devam eder. Sunucu yanıt vermezse 12 saniye sonra durur ve kullanıcıya
+ * e-postayla gönderme bağlantısı verir; kayıt boşa beklemez.
  */
 export function CalculatorLeadForm({
   calculator,
@@ -29,21 +56,39 @@ export function CalculatorLeadForm({
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
 
+  const mailtoHref = () => {
+    const body = [
+      `${LABEL[calculator]} kaydı`,
+      "",
+      "Girdiler:",
+      ...Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`),
+      "",
+      "Sonuç:",
+      ...Object.entries(result).map(([key, value]) => `- ${key}: ${value}`),
+    ].join("\n");
+    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+      `${LABEL[calculator]} kaydı`,
+    )}&body=${encodeURIComponent(body)}`;
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (status === "sending" || status === "done") return;
     setStatus("sending");
     try {
-      const response = await saveCalculatorLead({
-        data: {
-          email,
-          calculator,
-          locale: "tr",
-          sourcePath: typeof window === "undefined" ? undefined : window.location.pathname,
-          inputs,
-          result,
-        },
-      });
+      const response = await withTimeout(
+        saveCalculatorLead({
+          data: {
+            email,
+            calculator,
+            locale: "tr",
+            sourcePath: typeof window === "undefined" ? undefined : window.location.pathname,
+            inputs,
+            result,
+          },
+        }),
+        REQUEST_TIMEOUT_MS,
+      );
       setStatus(response.ok ? "done" : "error");
     } catch {
       setStatus("error");
@@ -80,9 +125,13 @@ export function CalculatorLeadForm({
           type="email"
           required
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (status === "error") setStatus("idle");
+          }}
           placeholder="ornek@eposta.com"
           aria-label="E-posta adresi"
+          autoComplete="email"
           className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
         <button
@@ -93,11 +142,17 @@ export function CalculatorLeadForm({
           {status === "sending" ? "Gönderiliyor…" : buttonLabel} <ArrowRight size={15} />
         </button>
       </div>
-      {status === "error" && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-          Kayıt alınamadı. Sonuç ekranı çalışmaya devam eder; tekrar deneyebilirsiniz.
-        </p>
-      )}
+      <div aria-live="polite">
+        {status === "error" && (
+          <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+            Kayıt şu anda tamamlanamadı. Beklemeye gerek yok: sonucu doğrudan{" "}
+            <a className="font-semibold underline" href={mailtoHref()}>
+              e-posta ile gönderin
+            </a>
+            . Girdiğiniz adres formda duruyor.
+          </p>
+        )}
+      </div>
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
         E-posta yalnız bu içerik için kullanılır. İstediğiniz zaman çıkabilirsiniz.
       </p>
