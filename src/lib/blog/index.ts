@@ -59,16 +59,54 @@ import { POSTS_ES_3 } from "./posts-es-3";
 import { POSTS_ES_4 } from "./posts-es-4";
 import { LOCALE_CONFIG, type BlogLocale } from "./locales";
 import { translationGroup } from "./translations";
+import { EXPANSIONS } from "./expansions";
+import { EXPANSIONS_EN } from "./expansions-en";
+import { EXPANSIONS_ES } from "./expansions-es";
 
 const sortNewest = (posts: BlogPost[]) => [...posts].sort((a, b) => b.date.localeCompare(a.date));
 
+/**
+ * Yazıya ek bölümleri (bkz. `expansions.ts`) ekler ve okuma süresini metne
+ * göre yeniden hesaplar. Böylece "10 dk okuma" etiketi içerikle uyuşur.
+ */
+const EXPANSIONS_BY_LOCALE: Record<BlogLocale, Record<string, BlogSection[]>> = {
+  tr: EXPANSIONS,
+  en: EXPANSIONS_EN,
+  es: EXPANSIONS_ES,
+};
+
+function withExpansions(post: BlogPost, locale: BlogLocale): BlogPost {
+  const extra = EXPANSIONS_BY_LOCALE[locale][post.slug];
+  if (!extra || extra.length === 0) return post;
+  const sections = [...post.sections, ...extra];
+  const words = [
+    ...post.intro,
+    ...sections.flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])]),
+    ...post.takeaways,
+  ]
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return { ...post, sections, readMinutes: Math.max(post.readMinutes, Math.round(words / 180)) };
+}
+
 /** Türkçe set: sitemap ve mevcut çağrılar için korunur. */
-export const BLOG_POSTS: BlogPost[] = sortNewest([...POSTS_A, ...POSTS_B, ...POSTS_C, ...POSTS_D]);
+export const BLOG_POSTS: BlogPost[] = sortNewest(
+  [...POSTS_A, ...POSTS_B, ...POSTS_C, ...POSTS_D].map((post) => withExpansions(post, "tr")),
+);
 
 export const POSTS_BY_LOCALE: Record<BlogLocale, BlogPost[]> = {
   tr: BLOG_POSTS,
-  en: sortNewest([...POSTS_EN, ...POSTS_EN_2, ...POSTS_EN_3, ...POSTS_EN_4]),
-  es: sortNewest([...POSTS_ES, ...POSTS_ES_2, ...POSTS_ES_3, ...POSTS_ES_4]),
+  en: sortNewest(
+    [...POSTS_EN, ...POSTS_EN_2, ...POSTS_EN_3, ...POSTS_EN_4].map((post) =>
+      withExpansions(post, "en"),
+    ),
+  ),
+  es: sortNewest(
+    [...POSTS_ES, ...POSTS_ES_2, ...POSTS_ES_3, ...POSTS_ES_4].map((post) =>
+      withExpansions(post, "es"),
+    ),
+  ),
 };
 
 export const BLOG_POST_COUNT = BLOG_POSTS.length;

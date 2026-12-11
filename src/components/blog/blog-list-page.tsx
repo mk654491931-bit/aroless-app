@@ -33,7 +33,10 @@ export function BlogLanguageSwitch({
     <div className="flex flex-wrap items-center gap-1.5" aria-label={ui.language}>
       {codes.map((code) => {
         const target = hrefs?.[code];
-        const href = target ?? localePath(code, slug);
+        // NEDEN: yazının o dilde çevirisi yoksa aynı slug diğer dile
+        // yazılıyordu ve 404 çıkıyordu. Çeviri yoksa o dilin blog ana
+        // sayfasına gidilir.
+        const href = target ?? localePath(code, slug && !hrefs ? slug : undefined);
         const active = code === locale;
         return (
           <a
