@@ -745,6 +745,73 @@ export const PUBLIC_COPY: Record<string, Copy> = {
     ar: "مخرجات الأدوات دعم للقرار؛ وهي لا تضمن مبيعات أو أرباحًا.",
   },
 
+  /* ---- Public sayfa: /tools ücretsiz hesaplayıcılar bölümü ---- */
+  "Ücretsiz hesaplayıcılar": {
+    en: "Free calculators",
+    es: "Calculadoras gratuitas",
+    de: "Kostenlose Rechner",
+    fr: "Calculatrices gratuites",
+    ar: "حاسبات مجانية",
+  },
+  "Kayıt gerekmez. Değerleri yazdığınız anda sonuç güncellenir.": {
+    en: "No sign-up. The result updates while you type.",
+    es: "Sin registro. El resultado se actualiza mientras escribes.",
+    de: "Keine Anmeldung. Das Ergebnis aktualisiert sich beim Tippen.",
+    fr: "Sans inscription. Le résultat se met à jour pendant la saisie.",
+    ar: "بلا تسجيل. تتحدّث النتيجة أثناء الكتابة.",
+  },
+  "Hesap açmadan kullan": {
+    en: "Use without an account",
+    es: "Úsalo sin cuenta",
+    de: "Ohne Konto nutzen",
+    fr: "À utiliser sans compte",
+    ar: "استخدمه دون حساب",
+  },
+  "Landed cost hesaplayıcı": {
+    en: "Landed cost calculator",
+    es: "Calculadora de coste real",
+    de: "Landed-Cost-Rechner",
+    fr: "Calculatrice de coût réel",
+    ar: "حاسبة التكلفة الواصلة",
+  },
+  "Mal bedeli, navlun, gümrük ve ek ücretlerle birim maliyeti ve maliyet çarpanını görün.":
+    {
+      en: "Add goods cost, freight, duty and extra fees to see the unit cost and the cost multiple.",
+      es: "Suma coste de mercancía, flete, arancel y gastos extra para ver el coste unitario y el multiplicador.",
+      de: "Wareneinsatz, Fracht, Zoll und Zusatzkosten ergeben Stückkosten und Kostenfaktor.",
+      fr: "Ajoutez marchandise, fret, droits de douane et frais annexes pour voir le coût unitaire et le multiplicateur.",
+      ar: "أضف قيمة البضاعة والشحن والرسوم والتكاليف الإضافية لترى التكلفة للوحدة ومعامل التكلفة.",
+    },
+  "5 girdi · döküm tablosu": {
+    en: "5 inputs · breakdown table",
+    es: "5 datos · tabla de desglose",
+    de: "5 Eingaben · Aufstellungstabelle",
+    fr: "5 saisies · tableau de détail",
+    ar: "5 مدخلات · جدول تفصيلي",
+  },
+  "Kâr hesaplayıcı": {
+    en: "Profit calculator",
+    es: "Calculadora de beneficios",
+    de: "Gewinnrechner",
+    fr: "Calculatrice de bénéfice",
+    ar: "حاسبة الربح",
+  },
+  "Komisyon, kargo, iade ve reklam düştükten sonra 8 kanalda net kârı ve marjı görün.":
+    {
+      en: "After commission, shipping, returns and ads, see net profit and margin across 8 channels.",
+      es: "Tras comisión, envío, devoluciones y anuncios, mira el beneficio neto y el margen en 8 canales.",
+      de: "Nach Provision, Versand, Retouren und Werbung siehst du Nettogewinn und Marge in 8 Kanälen.",
+      fr: "Après commission, livraison, retours et publicité, voyez le bénéfice net et la marge sur 8 canaux.",
+      ar: "بعد العمولة والشحن والمرتجعات والإعلانات، اطّلع على صافي الربح والهامش في 8 قنوات.",
+    },
+  "8 kanal · başabaş fiyat": {
+    en: "8 channels · break-even price",
+    es: "8 canales · precio de equilibrio",
+    de: "8 Kanäle · Break-even-Preis",
+    fr: "8 canaux · prix d'équilibre",
+    ar: "8 قنوات · سعر التعادل",
+  },
+
   /* ---------------- Araç kataloğu (tools-catalog.ts) ---------------- */
   "Sourcing & Factory Hub": {
     en: "Sourcing & Factory Hub",

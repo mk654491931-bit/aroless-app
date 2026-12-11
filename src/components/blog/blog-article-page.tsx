@@ -20,6 +20,7 @@ import {
   type BlogLocale,
 } from "@/lib/blog/locales";
 import { BlogLanguageSwitch } from "@/components/blog/blog-list-page";
+import { InlineCalculator } from "@/components/blog/inline-calculator";
 import { canonicalUrl } from "@/lib/seo";
 
 /**
@@ -263,6 +264,14 @@ export function BlogArticlePage({
                       <p key={paragraph.slice(0, 40)}>{paragraph}</p>
                     ))}
                   </div>
+                  {/* HESAP KUTUSU METNİN İÇİNDE: okuyucu formülü okuduğu yerde
+                      denesin. İkinci bölümden sonra gelir; genelde navlun ve
+                      gümrük oradan sonra konuşulur. */}
+                  {index === 1 && (
+                    <div className="mt-5">
+                      <InlineCalculator locale={locale} />
+                    </div>
+                  )}
                   {section.bullets && section.bullets.length > 0 && (
                     <ul className="mt-4 space-y-2 rounded-xl border border-border/60 bg-muted/30 p-4">
                       {section.bullets.map((bullet) => (
@@ -417,9 +426,11 @@ export function BlogArticlePage({
             <p className="mt-4 text-[11px] text-muted-foreground">{ui.disclaimer}</p>
           </div>
 
-          <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-4">
-              <nav aria-label={ui.toc} className="rounded-2xl border border-border/70 bg-card p-4">
+          {/* Mobilde içindekiler gizlenir (metnin sonunda faydasız), ama mini
+              hesaplayıcı her ekranda görünür: okurun asıl istediği hesap. */}
+          <aside className="lg:block">
+            <div className="space-y-4 lg:sticky lg:top-24">
+              <nav aria-label={ui.toc} className="hidden rounded-2xl border border-border/70 bg-card p-4 lg:block">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {ui.toc}
                 </p>
@@ -434,23 +445,13 @@ export function BlogArticlePage({
                   ))}
                 </ol>
               </nav>
-              <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">
-                <p className="text-xs font-semibold">{locale === "tr" ? "Hesabı hemen yap" : locale === "es" ? "Haz la cuenta ahora" : "Run the numbers"}</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  {locale === "tr"
-                    ? "Kayıt gerekmez. Sonuç ekranında istersen e-posta bırakırsın."
-                    : locale === "es"
-                      ? "Sin registro. Puedes dejar tu correo en el resultado."
-                      : "No sign-up. Leave an email on the result if you want."}
+              <div className="hidden rounded-2xl border border-border/70 bg-muted/30 p-4 lg:block">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  {locale === "tr" ? "Sıradaki adım" : locale === "es" ? "Siguiente paso" : "Next step"}
                 </p>
-                <div className="mt-3 flex flex-col gap-2">
-                  <a href="/tools/landed-cost-calculator" className="rounded-lg bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground">
-                    {CALCULATOR_LINKS[locale].landed}
-                  </a>
-                  <a href="/tools/profit-calculator" className="rounded-lg border border-border/70 px-3 py-2 text-center text-xs font-medium">
-                    {CALCULATOR_LINKS[locale].profit}
-                  </a>
-                </div>
+                <a href="/tools/profit-calculator" className="mt-2 block text-xs font-semibold text-primary hover:underline">
+                  {CALCULATOR_LINKS[locale].profit} →
+                </a>
               </div>
             </div>
           </aside>
