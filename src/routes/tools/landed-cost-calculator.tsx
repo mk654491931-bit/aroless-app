@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Ship } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calculator, Lock, Ship, Zap } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CalculatorLeadForm } from "@/components/tools/calculator-lead-form";
 import { formatUsd, landedCostPlan } from "@/lib/tool-calculators";
@@ -52,9 +52,9 @@ const FAQ = [
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-[11px] text-muted-foreground/70">{hint}</span>}
+      <span className="text-xs font-medium text-foreground/80">{label}</span>
+      <div className="mt-1.5">{children}</div>
+      {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -98,192 +98,240 @@ function LandedCostPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 md:px-6" data-no-translate>
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12" data-no-translate>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppLd) }} />
 
       <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-foreground">
+        <Link to="/" className="transition hover:text-foreground">
           Ana sayfa
-        </Link>{" "}
-        / <Link to="/tools" className="hover:text-foreground">
+        </Link>
+        <span className="mx-1.5 text-muted-foreground/50">/</span>
+        <Link to="/tools" className="transition hover:text-foreground">
           Araçlar
-        </Link>{" "}
-        / <span className="text-foreground">Landed cost</span>
+        </Link>
+        <span className="mx-1.5 text-muted-foreground/50">/</span>
+        <span className="font-medium text-foreground">Landed cost</span>
       </nav>
 
-      <header className="mt-5">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand,var(--primary))]">
-          <Ship size={13} /> Ücretsiz hesaplayıcı
+      <header className="mt-6 max-w-3xl">
+        <p className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          <Ship size={12} className="text-primary" /> Ücretsiz hesaplayıcı
         </p>
-        <h1 className="mt-2 text-balance text-3xl font-extrabold leading-tight md:text-4xl">
+        <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.1] tracking-tight md:text-4xl">
           Landed cost hesaplayıcı
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
           Mal bedeli, navlun, gümrük ve ek ücretleri girin. Birim maliyeti, toplam yatırımı ve maliyet
-          çarpanını anında görün. Kayıt gerekmez.
+          çarpanını anında görün.
         </p>
+        <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
+          <li className="inline-flex items-center gap-1.5">
+            <Zap size={12} className="text-emerald-500" /> Anında sonuç
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <Lock size={12} className="text-emerald-500" /> Kayıt gerekmez
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <Calculator size={12} className="text-primary" /> Formül açık
+          </li>
+        </ul>
       </header>
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Field label="Birim fiyat (EXW/FOB, $)">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={form.unit}
-            onChange={(e) => setForm({ ...form, unit: e.target.value })}
-          />
-        </Field>
-        <Field label="Adet">
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step="1"
-            value={form.qty}
-            onChange={(e) => setForm({ ...form, qty: e.target.value })}
-          />
-        </Field>
-        <Field label="Navlun toplam ($)" hint="Tüm sevkiyat için toplam tutar.">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={form.freight}
-            onChange={(e) => setForm({ ...form, freight: e.target.value })}
-          />
-        </Field>
-        <Field label="Gümrük vergisi (%)" hint="Ürünün HS koduna göre oran.">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={100}
-            step="0.1"
-            value={form.duty}
-            onChange={(e) => setForm({ ...form, duty: e.target.value })}
-          />
-        </Field>
-        <Field label="Ek ücretler ($)" hint="Müşavirlik, evrak, sigorta, depo.">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={form.extra}
-            onChange={(e) => setForm({ ...form, extra: e.target.value })}
-          />
-        </Field>
-      </section>
-
-      <section aria-live="polite" className="mt-6">
-        {!valid ? (
-          <p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-200">
-            Sonuç için birim fiyat ve adet girin.
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <section className="rounded-2xl border border-border/70 bg-card p-5 md:p-6">
+          <h2 className="text-sm font-semibold tracking-tight">Girdiler</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Tutarlar ABD doları cinsindendir.</p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Field label="Birim fiyat (EXW/FOB, $)">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={form.unit}
+                onChange={(e) => setForm({ ...form, unit: e.target.value })}
+              />
+            </Field>
+            <Field label="Adet">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step="1"
+                value={form.qty}
+                onChange={(e) => setForm({ ...form, qty: e.target.value })}
+              />
+            </Field>
+            <Field label="Navlun toplam ($)" hint="Tüm sevkiyat için toplam tutar.">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={form.freight}
+                onChange={(e) => setForm({ ...form, freight: e.target.value })}
+              />
+            </Field>
+            <Field label="Gümrük vergisi (%)" hint="Ürünün HS koduna göre oran.">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={100}
+                step="0.1"
+                value={form.duty}
+                onChange={(e) => setForm({ ...form, duty: e.target.value })}
+              />
+            </Field>
+            <Field label="Ek ücretler ($)" hint="Müşavirlik, evrak, sigorta, depo.">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={form.extra}
+                onChange={(e) => setForm({ ...form, extra: e.target.value })}
+              />
+            </Field>
+          </div>
+          <p className="mt-5 rounded-xl border border-border/60 bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+            Sonuçlar yazarken güncellenir. Hesaplama bir modeldir; kesin tutar için gümrük müşavirinizin
+            oranını doğrulayın.
           </p>
-        ) : (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-emerald-200/80">Birim landed cost</p>
-                <p className="mt-1 text-2xl font-bold">{formatUsd(plan.perUnit)}</p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Toplam yatırım</p>
-                <p className="mt-1 text-2xl font-bold">{formatUsd(plan.total)}</p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Gümrük vergisi</p>
-                <p className="mt-1 text-lg font-semibold">{formatUsd(plan.duty)}</p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Navlun / birim</p>
-                <p className="mt-1 text-lg font-semibold">{formatUsd(plan.freightPerUnit)}</p>
-              </div>
+        </section>
+
+        <div className="lg:sticky lg:top-24">
+          <section aria-live="polite" className="rounded-2xl border border-border/70 bg-card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold tracking-tight">Sonuç</h2>
+              <span className="rounded-full border border-border/70 bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                USD
+              </span>
             </div>
 
-            <table className="mt-4 w-full text-sm">
-              <tbody>
-                {[
-                  ["Mal bedeli", plan.goods],
-                  ["Gümrük vergisi", plan.duty],
-                  ["Navlun", plan.freight],
-                  ["Ek ücretler", plan.extra],
-                  ["Toplam", plan.total],
-                ].map(([label, value]) => (
-                  <tr key={String(label)} className="border-t border-white/10">
-                    <td className="py-1.5 text-muted-foreground">{label}</td>
-                    <td className="py-1.5 text-right font-mono">{formatUsd(Number(value))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {!valid ? (
+              <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                Sonuç için birim fiyat ve adet girin.
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 rounded-xl border border-primary/25 bg-primary/[0.07] p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    Birim landed cost
+                  </p>
+                  <p className="mt-1 text-3xl font-extrabold tracking-tight">{formatUsd(plan.perUnit)}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Mal bedeline göre %{Math.round((plan.effectiveLandedMultiple - 1) * 100)} artış ·{" "}
+                    {plan.effectiveLandedMultiple}× çarpan
+                  </p>
+                </div>
 
-            <p className="mt-3 text-xs text-muted-foreground">
-              Landed çarpanı: <strong className="text-foreground">{plan.effectiveLandedMultiple}×</strong> · Mal
-              bedeline göre birim maliyet artışı{" "}
-              <strong className="text-foreground">
-                %{Math.round((plan.effectiveLandedMultiple - 1) * 100)}
-              </strong>
-              .
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground/70">
-              Hesaplama modeldir; kesin tutar için gümrük müşavirinizin oranını doğrulayın.
-            </p>
-          </div>
-        )}
-      </section>
+                <dl className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
+                    <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Toplam yatırım</dt>
+                    <dd className="mt-0.5 text-lg font-bold">{formatUsd(plan.total)}</dd>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
+                    <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Gümrük</dt>
+                    <dd className="mt-0.5 text-lg font-bold">{formatUsd(plan.duty)}</dd>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
+                    <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Navlun / birim</dt>
+                    <dd className="mt-0.5 text-lg font-bold">{formatUsd(plan.freightPerUnit)}</dd>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
+                    <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Adet</dt>
+                    <dd className="mt-0.5 text-lg font-bold">{plan.qty.toLocaleString("tr-TR")}</dd>
+                  </div>
+                </dl>
 
-      {valid && (
-        <div className="mt-4">
-          <CalculatorLeadForm
-            calculator="landed-cost"
-            heading="Bu hesabı kaydedelim mi?"
-            description="E-posta bırakırsanız aynı yöntemle hazırlanan landed cost ve marj rehberlerini göndeririz."
-            buttonLabel="Gönder"
-            inputs={{
-              unit: Number(form.unit) || 0,
-              qty: Number(form.qty) || 0,
-              freight: Number(form.freight) || 0,
-              dutyPct: Number(form.duty) || 0,
-              extra: Number(form.extra) || 0,
-            }}
-            result={{ perUnit: plan.perUnit, total: plan.total }}
-          />
+                <table className="mt-4 w-full text-[13px]">
+                  <tbody>
+                    {[
+                      ["Mal bedeli", plan.goods],
+                      ["Gümrük vergisi", plan.duty],
+                      ["Navlun", plan.freight],
+                      ["Ek ücretler", plan.extra],
+                    ].map(([label, value]) => (
+                      <tr key={String(label)} className="border-t border-border/60">
+                        <td className="py-1.5 text-muted-foreground">{label}</td>
+                        <td className="py-1.5 text-right font-mono tabular-nums">{formatUsd(Number(value))}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-border/60 font-semibold">
+                      <td className="py-2">Toplam</td>
+                      <td className="py-2 text-right font-mono tabular-nums">{formatUsd(plan.total)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            )}
+          </section>
+
+          {valid && (
+            <div className="mt-4">
+              <CalculatorLeadForm
+                calculator="landed-cost"
+                heading="Bu hesabı kaydedelim mi?"
+                description="E-posta bırakırsanız aynı yöntemle hazırlanan landed cost ve marj rehberlerini göndeririz."
+                buttonLabel="Gönder"
+                inputs={{
+                  unit: Number(form.unit) || 0,
+                  qty: Number(form.qty) || 0,
+                  freight: Number(form.freight) || 0,
+                  dutyPct: Number(form.duty) || 0,
+                  extra: Number(form.extra) || 0,
+                }}
+                result={{ perUnit: plan.perUnit, total: plan.total }}
+              />
+            </div>
+          )}
         </div>
-      )}
-
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">Landed cost nasıl hesaplanır?</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Formül: <strong className="text-foreground">birim maliyet = (mal bedeli + gümrük + navlun + ek
-          ücretler) ÷ adet</strong>. Gümrük vergisi mal bedeli üzerinden hesaplanır. Navlun genellikle tüm
-          sevkiyat için verilir; bu yüzden adede bölünür.
-        </p>
-        <div className="mt-4 space-y-2">
-          {FAQ.map((item) => (
-            <details key={item.q} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <summary className="cursor-pointer text-sm font-semibold">{item.q}</summary>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <Link
-          to="/tools/profit-calculator"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-        >
-          Kâr hesaplayıcıya geç
-        </Link>
-        <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={14} /> Blog yazıları
-        </Link>
       </div>
+
+      <section className="mt-12 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Landed cost nasıl hesaplanır?</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Formül:{" "}
+            <strong className="text-foreground">
+              birim maliyet = (mal bedeli + gümrük + navlun + ek ücretler) ÷ adet
+            </strong>
+            . Gümrük vergisi mal bedeli üzerinden hesaplanır. Navlun genellikle tüm sevkiyat için verilir; bu
+            yüzden adede bölünür.
+          </p>
+          <div className="mt-4 space-y-2">
+            {FAQ.map((item) => (
+              <details key={item.q} className="group rounded-xl border border-border/70 bg-card p-4">
+                <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+                  {item.q}
+                  <span className="text-muted-foreground transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border/70 bg-muted/30 p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Sıradaki adım</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Birim maliyeti bulduysan satış fiyatına göre net kârı ve marjı hesapla.
+          </p>
+          <Link
+            to="/tools/profit-calculator"
+            className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+          >
+            Kâr hesaplayıcıya geç <ArrowRight size={15} />
+          </Link>
+          <Link
+            to="/blog"
+            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 px-4 py-2.5 text-sm font-medium"
+          >
+            <ArrowLeft size={14} /> Blog yazıları
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

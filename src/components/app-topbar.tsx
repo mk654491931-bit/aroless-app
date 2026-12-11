@@ -208,13 +208,18 @@ export function AppTopbar() {
           <SidebarTrigger className="h-8 w-8 shrink-0 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10" />
           <BrandLogo size="sm" subtitle="" />
           <span className="hidden shrink-0 text-white/25 sm:inline">/</span>
-          <span className="hidden truncate text-xs font-semibold tracking-wide text-muted-foreground sm:inline">
-            {title}
-          </span>
+
+          {title !== "Aroless" && (
+            <span className="hidden truncate text-xs font-semibold tracking-wide text-muted-foreground sm:inline">
+              {title}
+            </span>
+          )}
           {/* Compact breadcrumb for very small screens: keep the app name clear */}
-          <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground sm:hidden">
-            {title}
-          </span>
+          {title !== "Aroless" && (
+            <span className="min-w-0 truncate pl-1.5 text-[11px] font-medium text-muted-foreground sm:hidden">
+              {title}
+            </span>
+          )}
         </div>
 
         <div className="topbar-actions flex min-w-0 shrink-0 items-center gap-1.5">

@@ -7,9 +7,9 @@ type CalculatorKind = "landed-cost" | "profit";
 /**
  * Sonuç ekranında e-posta isteği.
  *
- * NEDEN BURADA: blog yazılarından gelen okuyucu hesabı yapar, sonucu görür ve
- * listeye buradan girer. Kayıt zorunlu değildir; e-posta vermeden de sonucu
- * görür. Form yalnız sonucun altında çıkar.
+ * Kayıt zorunlu değildir: e-posta vermeden de sonuç görünür. Form yalnız
+ * sonucun altında çıkar ve gönderim başarısız olursa sonuç ekranı çalışmaya
+ * devam eder.
  */
 export function CalculatorLeadForm({
   calculator,
@@ -52,11 +52,14 @@ export function CalculatorLeadForm({
 
   if (status === "done") {
     return (
-      <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-5">
-        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-          <Check size={16} /> Kaydınız alındı
+      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] p-5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/15">
+            <Check size={14} />
+          </span>
+          Kaydınız alındı
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           Hesaplama yöntemini ve yeni rehberleri bu adrese göndereceğiz.
         </p>
       </div>
@@ -64,11 +67,14 @@ export function CalculatorLeadForm({
   }
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Mail size={16} /> {heading}
+    <form onSubmit={submit} className="rounded-2xl border border-border/70 bg-card p-5">
+      <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary">
+          <Mail size={13} />
+        </span>
+        {heading}
       </p>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{description}</p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <input
           type="email"
@@ -77,22 +83,22 @@ export function CalculatorLeadForm({
           onChange={(event) => setEmail(event.target.value)}
           placeholder="ornek@eposta.com"
           aria-label="E-posta adresi"
-          className="w-full rounded-xl border border-white/15 bg-black/20 px-3 py-2 text-sm outline-none focus:border-white/35"
+          className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
         <button
           type="submit"
           disabled={status === "sending"}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
         >
           {status === "sending" ? "Gönderiliyor…" : buttonLabel} <ArrowRight size={15} />
         </button>
       </div>
       {status === "error" && (
-        <p className="mt-2 text-xs text-amber-400">
+        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
           Kayıt alınamadı. Sonuç ekranı çalışmaya devam eder; tekrar deneyebilirsiniz.
         </p>
       )}
-      <p className="mt-3 text-[11px] text-muted-foreground">
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
         E-posta yalnız bu içerik için kullanılır. İstediğiniz zaman çıkabilirsiniz.
       </p>
     </form>

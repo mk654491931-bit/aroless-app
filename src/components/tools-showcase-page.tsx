@@ -98,6 +98,54 @@ export function ToolsShowcasePage() {
         </div>
       </header>
 
+      {/* ÜCRETSİZ HESAPLAYICILAR: kayıt gerektirmeyen iki araç. Panelin
+          içindeki modüllerden önce gelir çünkü giriş yapmamış ziyaretçinin
+          hemen kullanabileceği tek bölüm burasıdır. */}
+      <section className="mt-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Ücretsiz hesaplayıcılar</h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Kayıt gerekmez. Değerleri yazdığınız anda sonuç güncellenir.
+            </p>
+          </div>
+          <span className="rounded-full border border-border bg-card/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Hesap açmadan kullan
+          </span>
+        </div>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {[
+            {
+              to: "/tools/landed-cost-calculator",
+              title: "Landed cost hesaplayıcı",
+              body: "Mal bedeli, navlun, gümrük ve ek ücretlerle birim maliyeti ve maliyet çarpanını görün.",
+              meta: "5 girdi · döküm tablosu",
+            },
+            {
+              to: "/tools/profit-calculator",
+              title: "Kâr hesaplayıcı",
+              body: "Komisyon, kargo, iade ve reklam düştükten sonra 8 kanalda net kârı ve marjı görün.",
+              meta: "8 kanal · başabaş fiyat",
+            },
+          ].map((card) => (
+            <Link
+              key={card.to}
+              to={card.to}
+              className="group flex flex-col rounded-2xl border border-border bg-card/40 p-5 transition-colors hover:bg-accent/10"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-base font-bold tracking-tight">{card.title}</h3>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{card.body}</p>
+              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                {card.meta}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* MODÜLLER */}
       <section className="mt-14">
         <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Araç modülleri</h2>
