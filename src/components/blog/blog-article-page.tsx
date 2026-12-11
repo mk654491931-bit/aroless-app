@@ -9,6 +9,7 @@ import {
   type BlogLocale,
 } from "@/lib/blog/locales";
 import { BlogLanguageSwitch } from "@/components/blog/blog-list-page";
+import { canonicalUrl } from "@/lib/seo";
 
 const slugifyHeading = (text: string, index: number) =>
   `${text
@@ -115,8 +116,11 @@ export function BlogArticlePage({
   const position = posts.findIndex((item) => item.slug === post.slug);
   const newer = position > 0 ? posts[position - 1] : undefined;
   const older = position >= 0 && position < posts.length - 1 ? posts[position + 1] : undefined;
-  const path = `${LOCALE_CONFIG[locale].prefix}/${post.slug}`;
-  const url = `https://aroless.tech${path}`;
+  const path = localePath(locale, post.slug);
+  // Sabit domain yazılmaz (README kuralı): origin yalnız canonicalUrl()'den gelir.
+  const url = canonicalUrl(path) ?? path;
+  const homeUrl = canonicalUrl("/") ?? "/";
+  const blogUrl = canonicalUrl(LOCALE_CONFIG[locale].prefix) ?? LOCALE_CONFIG[locale].prefix;
 
   useEffect(() => {
     document.documentElement.lang = LOCALE_CONFIG[locale].htmlLang;
@@ -159,13 +163,8 @@ export function BlogArticlePage({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: ui.breadcrumbHome, item: "https://aroless.tech/" },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: ui.breadcrumbBlog,
-        item: `https://aroless.tech${LOCALE_CONFIG[locale].prefix}`,
-      },
+      { "@type": "ListItem", position: 1, name: ui.breadcrumbHome, item: homeUrl },
+      { "@type": "ListItem", position: 2, name: ui.breadcrumbBlog, item: blogUrl },
       { "@type": "ListItem", position: 3, name: post.title, item: url },
     ],
   };

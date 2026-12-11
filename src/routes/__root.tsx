@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { changeAppLanguage, initI18n, normalizeLang } from "@/lib/i18n";
 import { LANGUAGE_STORAGE_KEY } from "@/lib/language-preference";
 import { setAutoLanguage } from "@/lib/auto-i18n/runtime";
+import { canonicalUrl } from "@/lib/seo";
 import { useLanguageSync } from "@/hooks/use-language-sync";
 import i18n from "@/lib/i18n";
 import { usePerformanceInit } from "@/lib/performance-init";
@@ -99,6 +100,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+const ogImage = canonicalUrl("/og-image.jpg");
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -121,9 +124,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Ürün bulucu, trend radarı, kâr hesabı ve rakip analizi tek çalışma alanında. Kaynağı görünen verilerle daha bilinçli ürün kararları verin.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://aroless.tech/og-image.jpg" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://aroless.tech/og-image.jpg" },
+      ...(ogImage
+        ? [
+            { property: "og:image", content: ogImage },
+            { name: "twitter:card", content: "summary_large_image" },
+            { name: "twitter:image", content: ogImage },
+          ]
+        : [{ name: "twitter:card", content: "summary_large_image" }]),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -155,12 +162,24 @@ const THEME_BOOT_SCRIPT =
   "var l=localStorage.getItem('i18nextLng');if(l){var lc=l.slice(0,2);document.documentElement.lang=lc;document.documentElement.dir=lc==='ar'?'rtl':'ltr';}" +
   "}catch(e){}})();";
 
+/**
+ * Blog URL'leri kendi dilinde yayınlanır. `<html lang>` sunucuda da doğru
+ * olmalı: aksi hâlde `/en/blog` ve `/es/blog` İngilizce/İspanyolca içerikle
+ * `lang="tr"` olarak çıkıyor ve arama motoru sayfayı Türkçe sanıyordu.
+ */
+function htmlLangForPath(pathname: string): string {
+  if (pathname === "/en/blog" || pathname.startsWith("/en/blog/")) return "en";
+  if (pathname === "/es/blog" || pathname.startsWith("/es/blog/")) return "es";
+  return "tr";
+}
+
 function RootShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   // translate="no": tarayıcı otomatik çevirisini kapatır. Google Translate DOM
   // metin düğümlerini <font> ile sarıp React ağacını bozabiliyor (onboarding
   // akışında portal kaldırılırken client crash → hata ekranı).
   return (
-    <html lang="tr" translate="no" suppressHydrationWarning>
+    <html lang={htmlLangForPath(pathname)} translate="no" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
