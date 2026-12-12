@@ -68,7 +68,8 @@ import {
 import { combineJointScores } from "./consensus-types";
 import { agentFocusBlock } from "./velora-agent-focus";
 import { councilFinalScore, councilRankKey } from "./velora-council-score";
-import { selectDiverseTop, sellabilityReport } from "./velora-sellability";
+import { auditTopFive, selectDiverseTop, sellabilityReport } from "./velora-sellability";
+import { complaintCount } from "./velora-niche-signals";
 import {
   NicheSignalsSchema,
   emptyNicheSignals,
@@ -1198,6 +1199,26 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
   const notes: string[] = [];
   const agentCount = Math.max(1, plannedAgentCount());
 
+  // FAZ 0'IN ÜCRETSİZ KAYNAK KANITI — niş düzeyinde, ürün kararına girer:
+  // gözlenen perakende medyanı, canlı tedarik maliyeti (+kargo), fiyat örneği
+  // ve kanal sayısı, Google Trends momentumu, Reddit şikâyet sayısı. Bu alanlar
+  // kazınamadıysa `null`/0 kalır ve satılabilirlik raporu nötr davranır.
+  const harvest = state.nicheSignals;
+  const marketEvidence = {
+    retailMedianUsd: harvest.retailMedianUsd,
+    supplierCostUsd: harvest.supplier
+      ? Math.round((harvest.supplier.priceUsd + harvest.supplier.shippingUsd) * 100) / 100
+      : null,
+    supplierLive: harvest.supplier?.live ?? false,
+    priceSampleCount: harvest.priceSamples.length,
+    channelCount: new Set(harvest.priceSamples.map((sample) => sample.platform)).size,
+    trendMomentumPct: harvest.trendMomentumPct,
+    complaintCount: complaintCount(harvest.reddit),
+    redditCount: harvest.reddit.length,
+    activeSources: harvest.sources.filter((source) => source.status === "active" && source.items > 0)
+      .length,
+  };
+
   // HAT A — AI ANALİZ HATTI: ürünün KENDİ kanıtına dayanır (konsey girdisi yok).
   const analysisRanked = (state.candidates as unknown as RetrieverCandidate[])
     .map((candidate, index) => {
@@ -1288,6 +1309,7 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
         spread: entry?.spread ?? 0,
         barrierCount,
         verified: state.live,
+        market: marketEvidence,
       });
       return {
         row,
@@ -1392,6 +1414,17 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
     ...item.product,
     rank: index + 1,
   }));
+
+  // 5'LİK LİSTE DENETİMİ — panelde ve notlarda dürüst özet: kaç ürün
+  // satılabilir, kaçı doğrulanmalı, kaçı beklet, kaçı aynı aileden. Sayı
+  // yalnız ürün raporlarından toplanır; liste boşsa sıfır yazar.
+  const audit = auditTopFive(products.map((p) => ({ name: p.name, sellability: p.sellability })));
+  if (audit.count > 0) {
+    notes.push(
+      `TOP5_AUDIT:${audit.ship}SHIP/${audit.validate}VALIDATE/${audit.hold}HOLD:EVIDENCE_${audit.averageEvidence}`,
+    );
+  }
+  if (audit.duplicateFamilies > 0) notes.push(`TOP5_OVERLAP:${audit.duplicateFamilies}`);
 
   return WinnerDtoSchema.parse({
     run_id: state.runId,

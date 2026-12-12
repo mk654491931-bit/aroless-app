@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   COUNCIL_SELLABILITY_WEIGHTS,
   SELLABILITY_BAND_LABELS,
+  auditTopFive,
   marginScore,
   nameSimilarity,
   parsePriceBandUsd,
@@ -259,5 +260,128 @@ describe("5'lik liste çeşitliliği", () => {
   it("boş havuzda boş liste döner", () => {
     const { picked } = selectDiverseTop([], 5, (row) => String(row));
     expect(picked).toEqual([]);
+  });
+});
+
+describe("ücretsiz kaynak kanıtı (Faz 0) satılabilirliğe girer", () => {
+  it("ürünün kendi marjı yoksa perakende + canlı tedarikten YAKLAŞIK marj hesaplar", () => {
+    const report = sellabilityReport({
+      name: "Countertop Nugget Ice Maker",
+      priceRange: "$149 - $199",
+      demandScore: 70,
+      competitionScore: 60,
+      votes: 12,
+      councilScore: 72,
+      verified: true,
+      market: { supplierCostUsd: 32, supplierLive: true, retailMedianUsd: 159 },
+    });
+    const margin = report.signals.find((signal) => signal.id === "margin")!;
+    expect(margin.status).toBe("partial");
+    expect(margin.detail).toContain("yaklaşık");
+    expect(report.highlights.some((line) => line.includes("Tedarik"))).toBe(true);
+    // Yaklaşık marj engel ÜRETMEZ (niş ortalamasıdır).
+    expect(report.blockers.some((b) => b.includes("Marj"))).toBe(false);
+  });
+
+  it("canlı tedarik fiyatına göre çok dar fiyat bandı engeldir", () => {
+    const report = sellabilityReport({
+      name: "Phone Stand",
+      priceRange: "$18 - $24",
+      demandScore: 70,
+      votes: 12,
+      councilScore: 70,
+      market: { supplierCostUsd: 15, supplierLive: true },
+    });
+    expect(report.blockers.some((b) => b.includes("tedarik maliyetine dar"))).toBe(true);
+  });
+
+  it("ürün talep puanı yoksa Google Trends momentumu kullanılır", () => {
+    const rising = sellabilityReport({
+      name: "Mini Ice Maker",
+      votes: 12,
+      councilScore: 60,
+      market: { trendMomentumPct: 25 },
+    });
+    const falling = sellabilityReport({
+      name: "Mini Ice Maker",
+      votes: 12,
+      councilScore: 60,
+      market: { trendMomentumPct: -20 },
+    });
+    const demandOf = (report: ReturnType<typeof sellabilityReport>) =>
+      report.signals.find((signal) => signal.id === "demand")!;
+    expect(demandOf(rising).status).toBe("partial");
+    expect(demandOf(rising).score).toBeGreaterThan(demandOf(falling).score);
+    expect(demandOf(rising).detail).toContain("Google Trends");
+  });
+
+  it("Reddit şikâyetleri kalite sinyali üretir, uydurma yapmaz", () => {
+    const clean = sellabilityReport({
+      name: "Ice Maker",
+      votes: 12,
+      councilScore: 70,
+      market: { redditCount: 5, complaintCount: 0 },
+    });
+    const noisy = sellabilityReport({
+      name: "Ice Maker",
+      votes: 12,
+      councilScore: 70,
+      market: { redditCount: 5, complaintCount: 4 },
+    });
+    expect(clean.signals.some((s) => s.id === "quality")).toBe(true);
+    expect(clean.score).toBeGreaterThan(noisy.score);
+    expect(noisy.unknowns.some((line) => line.includes("şikâyet riski"))).toBe(true);
+    // Kanıt yoksa kalite sinyali hiç eklenmez.
+    const none = sellabilityReport({ name: "Ice Maker" });
+    expect(none.signals.some((s) => s.id === "quality")).toBe(false);
+  });
+});
+
+describe("5'lik liste denetimi", () => {
+  const report = (band: "ship" | "validate" | "hold", score: number, evidence: number) => ({
+    ...sellabilityReport({ name: "X" }),
+    band,
+    score,
+    evidence,
+  });
+
+  it("band dağılımını, kanıt ortalamasını ve aile tekrarını sayar", () => {
+    const audit = auditTopFive([
+      { name: "Roborock Q7 Robot Vacuum", sellability: report("ship", 78, 0.9) },
+      { name: "Roborock Q7 Robot Vacuum Pro", sellability: report("validate", 62, 0.6) },
+      { name: "Nugget Ice Maker", sellability: report("ship", 74, 0.8) },
+    ]);
+    expect(audit.count).toBe(3);
+    expect(audit.ship).toBe(2);
+    expect(audit.validate).toBe(1);
+    expect(audit.hold).toBe(0);
+    expect(audit.averageScore).toBe(71);
+    expect(audit.averageEvidence).toBe(77);
+    expect(audit.duplicateFamilies).toBeGreaterThan(0);
+  });
+
+  it("boş listede sıfır döner, uydurma yapmaz", () => {
+    expect(auditTopFive([])).toMatchObject({ count: 0, ship: 0, averageEvidence: 0 });
+  });
+});
+
+describe("fiyat kanıtı yedeği", () => {
+  it("ürün bandı yoksa gözlenen perakende medyanı `partial` olarak kullanılır", () => {
+    const report = sellabilityReport({
+      name: "Countertop Ice Maker",
+      votes: 10,
+      councilScore: 65,
+      market: { retailMedianUsd: 89 },
+    });
+    const price = report.signals.find((signal) => signal.id === "price")!;
+    expect(price.status).toBe("partial");
+    expect(price.detail).toContain("89");
+    expect(report.unknowns).not.toContain("fiyat bandı");
+  });
+
+  it("hiç fiyat kanıtı yoksa alan eksik kalır", () => {
+    const report = sellabilityReport({ name: "Countertop Ice Maker" });
+    expect(report.signals.find((signal) => signal.id === "price")!.status).toBe("missing");
+    expect(report.unknowns).toContain("fiyat bandı");
   });
 });

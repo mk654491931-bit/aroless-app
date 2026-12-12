@@ -24,6 +24,31 @@ import { z } from "zod";
 
 /* ------------------------------------------------------------- Şema / tipler */
 
+/**
+ * FAZ 0'ın ücretsiz kaynaklarından gelen niş düzeyinde ölçümler.
+ * Her alan `null` ise o ölçüm YOKTUR; tahmin yazılmaz.
+ */
+export type MarketEvidence = {
+  /** Gözlenen perakende fiyatların medyanı (USD). */
+  retailMedianUsd?: number | null;
+  /** Tedarik birim maliyeti + kargo (USD). */
+  supplierCostUsd?: number | null;
+  /** Tedarik fiyatı gerçekten kazındı mı? `false` = tahmin. */
+  supplierLive?: boolean;
+  /** Kaç marketplace fiyat örneği ölçüldü. */
+  priceSampleCount?: number;
+  /** Kaç farklı satış kanalında fiyat görüldü. */
+  channelCount?: number;
+  /** Google Trends arama momentumu (%). */
+  trendMomentumPct?: number | null;
+  /** Reddit şikâyet sayısı (ürün kalitesi riski). */
+  complaintCount?: number;
+  /** Reddit sinyal sayısı (talep kanıtı). */
+  redditCount?: number;
+  /** Veri döndüren ücretsiz kaynak sayısı. */
+  activeSources?: number;
+};
+
 export const SELLABILITY_BANDS = ["ship", "validate", "hold"] as const;
 export type SellabilityBand = (typeof SELLABILITY_BANDS)[number];
 
@@ -58,6 +83,8 @@ export const SellabilitySchema = z.object({
   blockers: z.array(z.string()).default([]),
   /** Ölçülmemiş alanlar — "neyi bilmiyoruz". */
   unknowns: z.array(z.string()).default([]),
+  /** Ölçülmüş güçlü yönler — "bu ürün neden satılabilir" (en fazla 3 satır). */
+  highlights: z.array(z.string()).default([]),
 });
 export type Sellability = z.infer<typeof SellabilitySchema>;
 
@@ -194,6 +221,14 @@ export function sellabilityReport(input: {
   barrierCount?: number;
   /** Canlı piyasa kanıtı var mı? Yoksa kanıt oranı kısılır. */
   verified?: boolean;
+  /**
+   * FAZ 0'IN ÜCRETSİZ KAYNAK KANITI (niş düzeyinde).
+   *
+   * Ürünün kendi marjı yoksa perakende fiyat bandı ile ölçülmüş tedarik
+   * maliyetinden YAKLAŞIK marj hesaplanır (`partial` — uydurma değil, iki
+   * ölçümün aritmetiği). Talep puanı yoksa Google Trends momentumu kullanılır.
+   */
+  market?: MarketEvidence;
 }): Sellability {
   const votes = Math.max(0, Math.round(input.votes ?? 0));
   const perAgent = weightedCouncilScore(input.agentScores ?? {});
@@ -216,6 +251,8 @@ export function sellabilityReport(input: {
   const signals: SellabilitySignal[] = [];
   const blockers: string[] = [];
   const unknowns: string[] = [];
+  const highlights: string[] = [];
+  const market = input.market ?? {};
 
   // 1) Konsey — rol ağırlıklı ajan ortalaması.
   const councilMeasured = council.score !== null && votes > 0;
@@ -235,31 +272,89 @@ export function sellabilityReport(input: {
   }
 
   // 2) Marj — satılabilirliğin en sert şartı.
+  //
+  // ÜÇ KADEME: ürünün KENDİ ölçülmüş marjı > fiyat bandı + ölçülmüş tedarikten
+  // hesaplanan YAKLAŞIK marj > ölçülmedi. Yaklaşık marj engel ÜRETMEZ (niş
+  // ortalamasıdır), yalnız puanı besler ve `partial` olarak etiketlenir.
   const marginMeasured = Number.isFinite(margin) && margin > 0;
+  const derived = marginMeasured
+    ? null
+    : deriveMarginFromBands({ priceRange: input.priceRange, market });
+  const marginValue = marginMeasured ? margin : (derived?.marginPct ?? 0);
   signals.push({
     id: "margin",
     label: "Brüt marj",
     weight: 0.22,
-    score: marginMeasured ? marginScore(margin) : 50,
-    status: marginMeasured ? "measured" : "missing",
-    detail: marginMeasured ? `%${Math.round(margin)} brüt marj` : "Marj ölçülmedi.",
+    score: marginMeasured || derived ? marginScore(marginValue) : 50,
+    status: marginMeasured ? "measured" : derived ? "partial" : "missing",
+    detail: marginMeasured
+      ? `%${Math.round(margin)} brüt marj`
+      : derived
+        ? `~%${Math.round(derived.marginPct)} yaklaşık (perakende $${derived.retailUsd} − tedarik $${derived.supplierUsd})`
+        : "Marj ölçülmedi.",
   });
-  if (!marginMeasured) unknowns.push("brüt marj");
+  if (!marginMeasured && !derived) unknowns.push("brüt marj");
   if (marginMeasured && margin < 15) {
     blockers.push(`Marj %${Math.round(margin)} — %15 altı reklam maliyetini karşılamaz`);
   }
+  if (marginMeasured && margin >= 40 && blockers.length === 0) {
+    highlights.push(`Marj %${Math.round(margin)} — sağlıklı bant`);
+  }
+  if (!marginMeasured && derived && derived.marginPct >= 40) {
+    highlights.push(`Tedarik $${derived.supplierUsd} → perakende $${derived.retailUsd} (~%${Math.round(derived.marginPct)} marj)`);
+  }
+  // ÖLÇÜLMÜŞ TEDARİK + FİYAT BANDI ÇOK DARSA ürün reklamı taşıyamaz.
+  if (band.min > 0 && market.supplierLive && Number(market.supplierCostUsd ?? 0) > 0) {
+    const cost = Number(market.supplierCostUsd);
+    if (band.min < cost * 1.6) {
+      blockers.push(
+        `Fiyat bandı tedarik maliyetine dar: $${band.min} perakende, $${Math.round(cost)} tedarik`,
+      );
+    }
+  }
 
   // 3) Talep — ölçülmüş arama/satış/görüntülenme sinyali.
+  // Ürün puanı yoksa Google Trends momentumu (ücretsiz kaynak) devreye girer.
   const demandMeasured = Number.isFinite(demand) && demand > 0;
+  const momentum = Number(market.trendMomentumPct);
+  const momentumUsable = !demandMeasured && Number.isFinite(momentum);
+  const demandScoreValue = demandMeasured
+    ? clamp(demand)
+    : momentumUsable
+      ? momentumScore(momentum)
+      : 50;
   signals.push({
     id: "demand",
     label: "Talep",
     weight: 0.15,
-    score: demandMeasured ? clamp(demand) : 50,
-    status: demandMeasured ? "measured" : "missing",
-    detail: demandMeasured ? `talep sinyali ${Math.round(demand)}/100` : "Talep ölçülmedi.",
+    score: demandScoreValue,
+    status: demandMeasured ? "measured" : momentumUsable ? "partial" : "missing",
+    detail: demandMeasured
+      ? `talep sinyali ${Math.round(demand)}/100`
+      : momentumUsable
+        ? `Google Trends momentumu ${momentum > 0 ? "+" : ""}${momentum}%`
+        : "Talep ölçülmedi.",
   });
-  if (!demandMeasured) unknowns.push("talep");
+  if (!demandMeasured && !momentumUsable) unknowns.push("talep");
+  if (demandMeasured && demand >= 70) highlights.push(`Talep ${Math.round(demand)}/100`);
+  else if (momentumUsable && momentum >= 15) highlights.push(`Arama momentumu +${momentum}%`);
+  // 3b) Kalite sinyali — Reddit şikâyetleri (ücretsiz kaynak).
+  // Şikâyet çoksa ürün satar ama iade/iade maliyeti yer. Ölçüm yoksa nötr.
+  const redditCount = Math.max(0, Math.round(market.redditCount ?? 0));
+  const complaints = Math.max(0, Math.round(market.complaintCount ?? 0));
+  if (redditCount > 0) {
+    const qualityScore = complaints === 0 ? 80 : complaints <= 2 ? 65 : 45;
+    signals.push({
+      id: "quality",
+      label: "Kalite / şikâyet",
+      weight: 0.08,
+      score: qualityScore,
+      status: complaints === 0 ? "measured" : "partial",
+      detail: `${complaints} şikâyet / ${redditCount} Reddit sinyali`,
+    });
+    if (complaints === 0) highlights.push("Reddit'te şikâyet sinyali yok");
+    if (complaints >= 3) unknowns.push(`şikâyet riski (${complaints} başlık) — iade maliyeti`);
+  }
 
   // 4) Rekabet — yüksek puan rekabet avantajının iyi olduğunu söyler.
   const competitionMeasured = Number.isFinite(competition) && competition > 0;
@@ -276,18 +371,25 @@ export function sellabilityReport(input: {
   if (!competitionMeasured) unknowns.push("rekabet");
 
   // 5) Fiyat bandı — reklam maliyetini taşıma payı.
+  // Ürünün kendi bandı yoksa Faz 0'ın gözlediği perakende medyanı kullanılır
+  // (`partial`: niş düzeyinde ölçüm, ürünün kendisi değil).
   const priceMeasured = band.max > 0;
+  const retailMedian = Number(market.retailMedianUsd ?? 0);
+  const retailUsable = !priceMeasured && Number.isFinite(retailMedian) && retailMedian > 0;
+  const priceRef = priceMeasured ? band.min : retailMedian;
   signals.push({
     id: "price",
     label: "Fiyat bandı",
     weight: 0.1,
-    score: priceMeasured ? priceHeadroomScore(band.min) : 50,
-    status: priceMeasured ? "measured" : "missing",
+    score: priceMeasured || retailUsable ? priceHeadroomScore(priceRef) : 50,
+    status: priceMeasured ? "measured" : retailUsable ? "partial" : "missing",
     detail: priceMeasured
       ? `$${band.min}–$${band.max} bandı`
-      : "Fiyat bandı okunamadı.",
+      : retailUsable
+        ? `gözlenen perakende medyanı $${retailMedian}`
+        : "Fiyat bandı okunamadı.",
   });
-  if (!priceMeasured) unknowns.push("fiyat bandı");
+  if (!priceMeasured && !retailUsable) unknowns.push("fiyat bandı");
   if (priceMeasured && band.min > 0 && band.min < 12) {
     blockers.push(`Düşük bilet: $${band.min} — ücretli trafikte marj kalmaz`);
   }
@@ -341,6 +443,72 @@ export function sellabilityReport(input: {
     signals,
     blockers,
     unknowns,
+    highlights: highlights.slice(0, 3),
+  };
+}
+
+/**
+ * Fiyat bandı + ölçülmüş tedarik maliyetinden YAKLAŞIK brüt marj.
+ *
+ * `null` = iki ölçümden biri yok. Bu bir model tahmini DEĞİLDİR: iki ölçülmüş
+ * sayının aritmetiğidir. Yine de ürünün kendi tedarikçisi olmadığı için
+ * `partial` sayılır.
+ */
+export function deriveMarginFromBands(input: {
+  priceRange?: string;
+  market: MarketEvidence;
+}): { marginPct: number; retailUsd: number; supplierUsd: number } | null {
+  const band = parsePriceBandUsd(input.priceRange ?? "");
+  const cost = Number(input.market.supplierCostUsd ?? 0);
+  const retail = band.min > 0 ? band.min : Number(input.market.retailMedianUsd ?? 0);
+  if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(retail) || retail <= 0) return null;
+  if (retail <= cost) return { marginPct: 0, retailUsd: Math.round(retail), supplierUsd: Math.round(cost) };
+  return {
+    marginPct: Math.round(((retail - cost) / retail) * 100),
+    retailUsd: Math.round(retail),
+    supplierUsd: Math.round(cost),
+  };
+}
+
+/** Google Trends momentumu (%) → talep puanı. 0% = nötr 50. */
+export function momentumScore(momentumPct: number): number {
+  if (!Number.isFinite(momentumPct)) return 50;
+  return Math.round(clamp(50 + momentumPct * 1.2));
+}
+
+/**
+ * NİHAİ 5'LİK LİSTE DENETİMİ — "kazandıracak 5 ürün" iddiasının ölçümü.
+ *
+ * Satılabilir/doğrula/beklet dağılımını, aynı aileden tekrar sayısını ve
+ * kanıt ortalamasını döner. Hiçbir sayı tahmin edilmez; liste boşsa sıfır döner.
+ */
+export function auditTopFive(
+  products: ReadonlyArray<{ name: string; sellability?: Sellability | null }>,
+): {
+  count: number;
+  ship: number;
+  validate: number;
+  hold: number;
+  duplicateFamilies: number;
+  averageEvidence: number;
+  averageScore: number;
+} {
+  const count = products.length;
+  const withReport = products.filter((p) => p.sellability);
+  const bandOf = (band: SellabilityBand) =>
+    withReport.filter((p) => p.sellability!.band === band).length;
+  const families = products.map((p) => nameTokens(p.name).slice(0, 2).join(" "));
+  const duplicateFamilies = families.length - new Set(families.filter(Boolean)).size;
+  const average = (values: number[]) =>
+    values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  return {
+    count,
+    ship: bandOf("ship"),
+    validate: bandOf("validate"),
+    hold: bandOf("hold"),
+    duplicateFamilies: Math.max(0, duplicateFamilies),
+    averageEvidence: average(withReport.map((p) => p.sellability!.evidence * 100)),
+    averageScore: average(withReport.map((p) => p.sellability!.score)),
   };
 }
 
