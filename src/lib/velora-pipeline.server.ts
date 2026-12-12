@@ -18,6 +18,7 @@ import {
   type CouncilDebugLog,
 } from "./council-chain.server";
 import { normalizeProductIdentity } from "./product-identity";
+import { SellabilitySchema } from "./velora-sellability";
 
 export const PipelineInputSchema = z.object({
   userQuery: z.string().trim().min(2).max(2000),
@@ -68,6 +69,15 @@ export const ProductSchema = z.object({
    * puanladıysa `verified`, kanıt yoksa `unverified`, ajan oyu yetersizse `unknown`.
    */
   verification: z.enum(["verified", "unverified", "unknown"]).optional(),
+  /**
+   * SATILABİLİRLİK RAPORU — "bu ürün gerçekten satılır mı?".
+   *
+   * 14 ajanın rol ağırlıklı ortalaması, ölçülmüş marj/talep/rekabet/fiyat/
+   * uyum sinyalleri ve ölçülmüş engellerin (blokör) özeti. Ölçülmemiş alan
+   * `unknowns` içinde açıkça listelenir; puan kanıt oranıyla kısılır. Eski
+   * kayıtlar bu alanı taşımaz (`optional`), kart o zaman rozeti göstermez.
+   */
+  sellability: SellabilitySchema.optional(),
   /** Ajan oylarının YAYILIMI (standart sapma): konsey ne kadar hemfikir? */
   councilSpread: z.number().min(0).optional(),
   /** Bu ürüne verilen EN DÜŞÜK / EN YÜKSEK ajan puanı. */

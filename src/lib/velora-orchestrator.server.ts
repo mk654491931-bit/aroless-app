@@ -68,6 +68,7 @@ import {
 import { combineJointScores } from "./consensus-types";
 import { agentFocusBlock } from "./velora-agent-focus";
 import { councilFinalScore, councilRankKey } from "./velora-council-score";
+import { selectDiverseTop, sellabilityReport } from "./velora-sellability";
 import {
   NicheSignalsSchema,
   emptyNicheSignals,
@@ -1163,6 +1164,9 @@ export function winnerRows(dto: WinnerDto): WinnerRow[] {
         product_competition_score: product.competitionScore ?? null,
         product_market_reach: product.marketReach ?? null,
         product_track_record: product.trackRecord ?? null,
+        // Satılabilirlik raporu kalıcı kayıtta da taşınır: geçici kova düştüğünde
+        // karne geri kurulurken "bu ürün gerçekten satılır mı?" bloğu kaybolmaz.
+        product_sellability: product.sellability ?? null,
         risks: product.risks,
       } as Json,
     };
@@ -1265,11 +1269,32 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
       // Geçmiş performans: aynı ürünün önceki koşularda nasıl durduğu. Anahtar
       // ham ad DEĞİL, normalize parmak izidir — farklı yazımlar aynı üründür.
       const history = state.trackRecord?.[normalizeProductIdentity(productName)];
+      // SATILABİLİRLİK RAPORU — "14 ajan iyi puan verdi" ile "bu ürün satılır"
+      // aynı şey değildir. Rapor ölçülmüş marj/talep/rekabet/fiyat/pazar
+      // kanıtını konsey ortalamasıyla birleştirir; ölçülmemiş alan nötr 50 alır
+      // ve nihai puan KANIT ORANINA göre kısılır, ölçülmüş engel (blokör) ise
+      // bandı "gönder"den çıkarır. Sayı uydurulmaz.
+      const barrierCount = reach.entries.filter((market) => market.verdict === "barrier").length;
+      const sellability = sellabilityReport({
+        name: productName,
+        category: productCategory,
+        priceRange: String(candidate["priceRange"] ?? ""),
+        marginPct: Number(candidate["estimatedMarginPct"] ?? 0),
+        demandScore: clampScore(candidate["demandScore"], 0),
+        competitionScore: clampScore(candidate["competitionScore"], 0),
+        risks: Array.isArray(candidate["risks"]) ? candidate["risks"].map(String) : [],
+        councilScore: entry?.councilScore ?? 0,
+        votes: entry?.votes ?? 0,
+        spread: entry?.spread ?? 0,
+        barrierCount,
+        verified: state.live,
+      });
       return {
         row,
         entry,
         verification,
         verdict,
+        sellability,
         product: ProductSchema.parse({
           name: productName,
           category: productCategory,
@@ -1313,6 +1338,7 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
             : undefined,
           agentEvidence: entry?.evidence ?? [],
           verification,
+          sellability,
         }),
       };
     })
@@ -1337,14 +1363,35 @@ export function buildWinnerDossier(state: VeloraRunState): WinnerDto {
   // KALİTE KAPISI: yedek metinler (gerçek ürün DEĞİL) nihai listeye ALINMAZ;
   // eksik sıra DOLDURULMAZ. Konsey oyu olmayan aday da "14 ajan ortalaması"
   // iddiası taşıyamaz, bu yüzden o koşulda liste bilinçli olarak kısalabilir.
-  const qualified = ranked.filter(
+  const gated = ranked.filter(
     (item) => item.product.source !== "fallback" && item.verdict.score >= VELORA_MIN_PRODUCT_SCORE,
   );
-  const gateDropped = ranked.length - qualified.length;
+  const gateDropped = ranked.length - gated.length;
   if (gateDropped > 0) notes.push(`QUALITY_GATE_DROPPED:${gateDropped}`);
-  const products: Product[] = qualified
-    .slice(0, VELORA_TOP_N)
-    .map((item, index) => ({ ...item.product, rank: index + 1 }));
+
+  // SATILABİLİRLİK KAPISI: yalnız ÖLÇÜLMÜŞ ENGELİ olan adaylar (marj %15 altı,
+  // düşük bilet, pazar bariyeri, bölünmüş konsey) elenir. Kanıtı zayıf aday
+  // ELENMEZ: o ürün "beklet" rozetiyle listede kalır ve "neyi bilmiyoruz"
+  // yazılır — kullanıcı eksik veriyi görmeli, ürün sessizce kaybolmamalı.
+  const sellable = gated.filter((item) => item.sellability.blockers.length === 0);
+  const qualified = sellable.length > 0 ? sellable : gated;
+  if (sellable.length === 0 && gated.length > 0) {
+    notes.push("SELLABILITY_GATE_FALLBACK:ALL_BLOCKED");
+  }
+  const sellabilityDropped = gated.length - qualified.length;
+  if (sellabilityDropped > 0) notes.push(`SELLABILITY_BLOCKED_DROPPED:${sellabilityDropped}`);
+
+  // 5'LİK LİSTE ÇEŞİTLİLİKLE SEÇİLİR: aynı ürünün/varyantın 5 kez listelenmesi
+  // "en iyi 5 ürün" değildir. Sıra korunur, yalnız çok benzeyen aday listenin
+  // sonuna alınır. Eksik sıra UYDURULMAZ.
+  const selection = selectDiverseTop(qualified, VELORA_TOP_N, (item) => item.product.name);
+  if (selection.similarDeferred > 0) {
+    notes.push(`DIVERSITY_SKIPPED_VARIANTS:${selection.similarDeferred}`);
+  }
+  const products: Product[] = selection.picked.map((item, index) => ({
+    ...item.product,
+    rank: index + 1,
+  }));
 
   return WinnerDtoSchema.parse({
     run_id: state.runId,
@@ -1450,6 +1497,8 @@ export function dossierFromWinnerRows(runId: string, rows: readonly WinnerRow[])
       trackRecord: trackRecordOf(payload["product_track_record"]),
       agentEvidence: [],
       verification,
+      sellability: ProductSchema.shape.sellability.safeParse(payload["product_sellability"])
+        .data,
     });
   });
 

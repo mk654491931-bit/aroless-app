@@ -6,6 +6,11 @@ import { Activity, AlertTriangle, Layers, Loader2, Radar, Sparkles, Users } from
 import { runAgentPipeline } from "@/lib/velora-agents.functions";
 import { apiGet, apiPost } from "@/lib/api-client";
 import {
+  SELLABILITY_BAND_LABELS,
+  type Sellability,
+  type SellabilityBand,
+} from "@/lib/velora-sellability";
+import {
   aiPoolNotice,
   noteLabel,
   veloraPollInterval,
@@ -565,6 +570,36 @@ export function VeloraDeepAnalysis({
                 </span>
               </div>
 
+              {/* SATILABİLİRLİK ÖZETİ — "5 ürün bulundu" değil, "5 üründen kaçı
+                  ölçülmüş kanıtla satılabilir". Sayı ürün raporlarından sayılır. */}
+              {dossier.products.some((product) => product.sellability) && (
+                <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                  {(
+                    [
+                      ["ship", "satılabilir"],
+                      ["validate", "doğrula"],
+                      ["hold", "beklet"],
+                    ] as const
+                  ).map(([band, label]) => {
+                    const count = dossier.products.filter(
+                      (product) => product.sellability?.band === band,
+                    ).length;
+                    if (count === 0) return null;
+                    return (
+                      <span
+                        key={band}
+                        className={`rounded-full border px-2 py-0.5 font-semibold ${SELLABILITY_CLASSES[band]}`}
+                      >
+                        {count} {label}
+                      </span>
+                    );
+                  })}
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-muted-foreground">
+                    satılabilirlik = rol ağırlıklı ajan ortalaması × ölçülmüş kanıt oranı
+                  </span>
+                </div>
+              )}
+
               {dossier.notes.length > 0 && (
                 <ul className="space-y-0.5 rounded-xl border border-amber-400/25 bg-amber-500/5 p-3 text-[11px] text-amber-200/90">
                   {dossier.notes.map((note) => (
@@ -639,6 +674,9 @@ export function VeloraDeepAnalysis({
                           {reach && (
                             <div className="mt-1 text-[10px] text-sky-200/80">Pazar: {reach}</div>
                           )}
+                          {product.sellability && (
+                            <SellabilityRow sellability={product.sellability} />
+                          )}
                           {track && (
                             <div className="mt-1 text-[10px] text-emerald-200/80">
                               Geçmiş performans: {track}
@@ -710,6 +748,53 @@ export function VeloraDeepAnalysis({
         </div>
       )}
     </section>
+  );
+}
+
+const SELLABILITY_CLASSES: Record<SellabilityBand, string> = {
+  ship: "border-emerald-400/40 bg-emerald-500/12 text-emerald-200",
+  validate: "border-amber-400/40 bg-amber-500/12 text-amber-200",
+  hold: "border-rose-400/40 bg-rose-500/12 text-rose-200",
+};
+
+/**
+ * SATILABİLİRLİK BLOĞU — "14 ajan iyi puan verdi" ile "bu ürün satılır"
+ * arasındaki farkı gösterir. Ölçülmüş engeller ve BİLİNMEYEN alanlar ayrı
+ * yazılır; hiçbir sayı tahminle doldurulmaz.
+ */
+function SellabilityRow({ sellability }: { sellability: Sellability }) {
+  const meta = SELLABILITY_BAND_LABELS[sellability.band];
+  return (
+    <div className="mt-1.5 rounded-lg border border-white/10 bg-white/5 p-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+        <span
+          title={meta.hint}
+          className={`rounded-full border px-2 py-0.5 font-semibold ${SELLABILITY_CLASSES[sellability.band]}`}
+        >
+          satılabilirlik: {meta.label} · {sellability.score}/100
+        </span>
+        <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">
+          kanıt {sellability.measured}/{sellability.total} sinyal
+        </span>
+        {sellability.weightedCouncil !== null && (
+          <span className="rounded-full border border-white/10 px-2 py-0.5 text-muted-foreground">
+            rol ağırlıklı ajan ort. {sellability.weightedCouncil}/100
+          </span>
+        )}
+      </div>
+      {sellability.blockers.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-[10px] text-rose-200/90">
+          {sellability.blockers.map((blocker) => (
+            <li key={blocker}>⛔ {blocker}</li>
+          ))}
+        </ul>
+      )}
+      {sellability.unknowns.length > 0 && (
+        <p className="mt-1 text-[10px] text-amber-200/80">
+          Bilinmiyor: {sellability.unknowns.join(" · ")}
+        </p>
+      )}
+    </div>
   );
 }
 

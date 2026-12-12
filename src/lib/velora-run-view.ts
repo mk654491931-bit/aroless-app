@@ -7,6 +7,8 @@
  * arayüz testine ihtiyaç duymadan doğrulanabilir.
  */
 
+import type { Sellability } from "./velora-sellability";
+
 /** `POST /api/public/agent` yanıtı: yalnızca İLK ADIMIN sonucu (nihai karne değil). */
 export type OrchestratedDispatch = {
   runId: string;
@@ -38,6 +40,12 @@ export type DossierProduct = {
   councilAlignment?: "unanimous" | "strong" | "split" | "contested" | "none";
   /** 14 ajan ortalamasına uygulanan güven çarpanı (katılım × uzlaşma, 0-1). */
   councilConfidence?: number;
+  /**
+   * SATILABİLİRLİK RAPORU — "konsey iyi puan verdi" ile "bu ürün satılır"
+   * arasındaki farkı taşır (rol ağırlıklı ortalama, ölçülmüş engeller, eksik
+   * alanlar). Sunucu şemasıyla aynı biçim; saf modülden gelir.
+   */
+  sellability?: Sellability;
   /** Kanal bazında pazar erişimi (kural tabanlı; vergi hesabı değildir). */
   marketReach?: {
     country: string;
