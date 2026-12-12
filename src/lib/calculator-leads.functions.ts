@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 /**
@@ -11,6 +12,12 @@ import { z } from "zod";
  * YEDEK YOL: tablo henüz veritabanına uygulanmamışsa ya da servis anahtarı
  * yoksa kayıt kaybolmaz; aynı bilgiler e-posta servisiyle (Resend/SES) kutuya
  * gönderilir. Böylece form migration beklemeden de çalışır.
+ *
+ * KÖTÜYE KULLANIM: her istek sınırlanır (IP ve e-posta başına, kalıcı sayaç —
+ * `src/lib/api-guard.server.ts`). Tablo yokken her kayıt destek kutusuna e-posta
+ * attığı için aynı adres kısa süre içinde tekrar gelirse yedek e-posta
+ * GÖNDERİLMEZ; kullanıcıya yine "kaydınız alındı" denir, çünkü ilk kayıt zaten
+ * düştü.
  *
  * KURAL: kişisel veri en az tutulur. Yalnız e-posta, hangi hesaplayıcı, dil ve
  * kullanıcının girdiği sayılar saklanır. IP ve tarayıcı bilgisi yazılmaz.
@@ -33,6 +40,27 @@ const Input = z.object({
 });
 
 type Lead = z.infer<typeof Input>;
+
+/** IP başına saatlik kayıt sınırı. */
+const IP_LIMIT = 10;
+const IP_WINDOW_SECONDS = 3600;
+
+/** Aynı adres için saatlik kayıt sınırı. */
+const EMAIL_LIMIT = 3;
+const EMAIL_WINDOW_SECONDS = 3600;
+
+/** Aynı adres bu süre içinde tekrar gelirse yedek e-posta gönderilmez. */
+const REPEAT_EMAIL_WINDOW_MS = 30 * 60_000;
+
+/** Son gönderilen yedek e-postaların adresi (hash) → zaman damgası. */
+const recentEmails = new Map<string, number>();
+
+/** Tekrar denetimi büyümesin diye eski kayıtları siler. */
+function pruneRecentEmails(now: number): void {
+  for (const [key, at] of recentEmails) {
+    if (now - at > REPEAT_EMAIL_WINDOW_MS) recentEmails.delete(key);
+  }
+}
 
 const CALCULATOR_LABEL: Record<Lead["calculator"], string> = {
   "landed-cost": "Landed cost hesaplayıcı",
@@ -92,8 +120,13 @@ async function saveToDatabase(lead: Lead): Promise<boolean> {
   }
 }
 
-/** Tablo yokken kaydı kutuya düşürür. */
-async function saveToInbox(lead: Lead): Promise<boolean> {
+/**
+ * Tablo yokken kaydı kutuya düşürür.
+ *
+ * `emailKey` aynı adresin kısa sürede tekrarını tanımak için kullanılır;
+ * gönderim başarılıysa zaman damgası saklanır.
+ */
+async function saveToInbox(lead: Lead, emailKey: string): Promise<boolean> {
   try {
     const { trySendEmail } = await import("@/lib/email-service");
     const inbox = process.env["LEADS_NOTIFICATION_EMAIL"] || "destek@aroless.tech";
@@ -117,6 +150,11 @@ async function saveToInbox(lead: Lead): Promise<boolean> {
       </div>`,
       text: `Yeni hesaplayıcı kaydı\nE-posta: ${lead.email}\nHesaplayıcı: ${label}\nSayfa: ${lead.sourcePath ?? "-"}\nGirdiler: ${JSON.stringify(lead.inputs)}\nSonuç: ${JSON.stringify(lead.result)}`,
     });
+    if (sent) {
+      const now = Date.now();
+      pruneRecentEmails(now);
+      recentEmails.set(emailKey, now);
+    }
     return sent;
   } catch (error) {
     console.error(
@@ -127,10 +165,47 @@ async function saveToInbox(lead: Lead): Promise<boolean> {
   }
 }
 
+export type SaveLeadResult = {
+  ok: boolean;
+  via?: "db" | "email" | "repeat";
+};
+
 export const saveCalculatorLead = createServerFn({ method: "POST" })
   .validator((input: unknown) => Input.parse(input))
-  .handler(async ({ data }): Promise<{ ok: boolean; via?: "db" | "email" }> => {
+  .handler(async ({ data }): Promise<SaveLeadResult> => {
+    const { clientIp, hashValue, rateLimit } = await import("@/lib/api-guard.server");
+
+    let ip = "unknown";
+    try {
+      ip = clientIp(getRequest());
+    } catch {
+      // İstek bağlamı yoksa (yerel test) yalnız e-posta kovası uygulanır.
+    }
+    const ipKey = await hashValue(ip);
+    const emailKey = await hashValue(data.email);
+
+    const ipLimited = await rateLimit(
+      `calculator-lead:ip:${ipKey}`,
+      IP_LIMIT,
+      IP_WINDOW_SECONDS,
+    );
+    if (ipLimited) return { ok: false };
+
+    const emailLimited = await rateLimit(
+      `calculator-lead:email:${emailKey}`,
+      EMAIL_LIMIT,
+      EMAIL_WINDOW_SECONDS,
+    );
+    if (emailLimited) return { ok: false };
+
     if (await saveToDatabase(data)) return { ok: true, via: "db" };
-    if (await saveToInbox(data)) return { ok: true, via: "email" };
+
+    // Aynı adres kısa süre önce yedek e-postaya düştüyse tekrar gönderme.
+    const lastSent = recentEmails.get(emailKey);
+    if (lastSent && Date.now() - lastSent < REPEAT_EMAIL_WINDOW_MS) {
+      return { ok: true, via: "repeat" };
+    }
+
+    if (await saveToInbox(data, emailKey)) return { ok: true, via: "email" };
     return { ok: false };
   });
