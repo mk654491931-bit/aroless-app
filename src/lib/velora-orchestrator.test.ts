@@ -57,6 +57,7 @@ vi.mock("./discovery-jobs.server", async (importOriginal) => ({
 import { COUNCIL_AGENTS } from "./council-chain.server";
 import { councilFinalScore } from "./velora-council-score";
 import { NicheSignalsSchema, type NicheSignals } from "./velora-niche-signals";
+import { auditTopFive } from "./velora-sellability";
 import {
   VELORA_PHASES,
   VELORA_PHASE_CEILING_MS,
@@ -1075,6 +1076,139 @@ describe("nihai karar: 14 AJAN ORTALAMASI (katılım + uzlaşma düzeltmeli)", (
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
     expect(dossier.products.map((p) => p.rank)).toEqual(dossier.products.map((_, i) => i + 1));
     expect(dossier.phases.filter((p) => p.agents > 0)).toHaveLength(1);
+  });
+});
+
+describe("satılabilirlik kapısı (karne düşeyi: aday → nihai 5'lik liste)", () => {
+  type Seed = { id: string; name: string; margin: number; priceRange?: string };
+
+  /** 14 ajanın hepsi her adaya aynı puanı verir: kapı kararı yalnız satılabilirlikten gelir. */
+  const councilPhases = (ids: string[]) => [
+    {
+      id: 1,
+      key: "parallel-council",
+      name: "council",
+      ms: 10,
+      withinCeiling: true,
+      agents: COUNCIL_AGENTS.map((agent) => ({
+        key: agent.key,
+        name: agent.name,
+        ok: true,
+        timedOut: false,
+        score: 80,
+        latencyMs: 5,
+        output: {},
+        productVotes: ids.map((id) => ({ id, score: 80, note: "kanıt: canlı piyasa" })),
+      })),
+    },
+  ];
+
+  const stateWith = (seeds: Seed[]) =>
+    baseState({
+      candidates: seeds.map((seed) => ({
+        name: seed.name,
+        category: "Home",
+        candidateId: seed.id,
+        source: "ai",
+        demandScore: 80,
+        competitionScore: 60,
+        estimatedMarginPct: seed.margin,
+        priceRange: seed.priceRange ?? "",
+      })),
+      analysisLine: seeds.map((seed) => ({
+        candidateId: seed.id,
+        identity: seed.name.toLowerCase(),
+        name: seed.name,
+        score: 80,
+        reason: "",
+        source: "ai" as const,
+      })),
+      phases: councilPhases(seeds.map((seed) => seed.id)),
+    });
+
+  it("ölçülmüş engeli (marj %15 altı) olan ürün nihai 5'lik listeden ÇIKAR", () => {
+    const state = stateWith([
+      { id: "C1", name: "Mini Ice Maker XR-500", margin: 8 },
+      { id: "C2", name: "Bamboo Cutting Board", margin: 45 },
+    ]);
+
+    const dossier = buildWinnerDossier(state);
+
+    // Kalite kapısını geçerdi (14 ajan 80 verdi); elenmesinin TEK nedeni engeldir.
+    expect(dossier.notes.some((n) => n.startsWith("QUALITY_GATE_DROPPED"))).toBe(false);
+    expect(dossier.products.map((p) => p.candidateId)).toEqual(["C2"]);
+    expect(dossier.products.find((p) => p.candidateId === "C1")).toBeUndefined();
+    expect((dossier.products[0]!.sellability?.blockers ?? []).length).toBe(0);
+    expect(dossier.notes).toContain("SELLABILITY_BLOCKED_DROPPED:1");
+    expect(dossier.notes.some((n) => n.startsWith("SELLABILITY_GATE_FALLBACK"))).toBe(false);
+  });
+
+  it("hepsi engelliyse ESKİ kalite kapısına dönülür — liste boşaltılmaz", () => {
+    const state = stateWith([
+      { id: "C1", name: "Mini Ice Maker XR-500", margin: 8 },
+      { id: "C2", name: "Bamboo Cutting Board", margin: 6 },
+    ]);
+
+    const dossier = buildWinnerDossier(state);
+
+    // Kapı hiçbir adayı "satılabilir" bulamadı: karne yine dolu döner ve
+    // engeller görünür kalır, ürünler sessizce kaybolmaz.
+    expect(dossier.notes).toContain("SELLABILITY_GATE_FALLBACK:ALL_BLOCKED");
+    expect(dossier.notes.some((n) => n.startsWith("SELLABILITY_BLOCKED_DROPPED"))).toBe(false);
+    expect(dossier.products.map((p) => p.candidateId).sort()).toEqual(["C1", "C2"]);
+    expect(dossier.products.every((p) => (p.sellability?.blockers ?? []).length > 0)).toBe(true);
+    expect(dossier.products.every((p) => p.sellability!.band !== "ship")).toBe(true);
+  });
+
+  it("TOP5_AUDIT notu nihai listenin GERÇEK dağılımını yazar", () => {
+    const state = stateWith([
+      { id: "C1", name: "Mini Ice Maker XR-500", margin: 45 },
+      { id: "C2", name: "Bamboo Cutting Board", margin: 42 },
+      { id: "C3", name: "Linen Table Runner", margin: 8 },
+    ]);
+
+    const dossier = buildWinnerDossier(state);
+    const audit = auditTopFive(
+      dossier.products.map((p) => ({ name: p.name, sellability: p.sellability })),
+    );
+    const auditNote = dossier.notes.find((n) => n.startsWith("TOP5_AUDIT:"));
+
+    expect(audit.count).toBe(dossier.products.length);
+    expect(audit.count).toBe(2);
+    expect(audit.ship + audit.validate + audit.hold).toBe(audit.count);
+    // Not, ürün raporlarından toplanan sayıyla BİREBİR aynı olmalı.
+    expect(auditNote).toBe(
+      `TOP5_AUDIT:${audit.ship}SHIP/${audit.validate}VALIDATE/${audit.hold}HOLD:EVIDENCE_${audit.averageEvidence}`,
+    );
+    // Engelli ürün (C3) listede yok: "gönder" sayılan ürün engel taşıyamaz.
+    expect(dossier.products.map((p) => p.candidateId)).not.toContain("C3");
+    for (const product of dossier.products) {
+      expect((product.sellability?.blockers ?? []).length).toBe(0);
+    }
+  });
+
+  it("liste boşsa TOP5_AUDIT notu YAZILMAZ (sayı uydurulmaz)", () => {
+    // Yedek (fallback) aday kalite kapısında elenir → nihai liste boş.
+    const state = baseState({
+      candidates: [{ name: "dolgu metni", candidateId: "C1", source: "fallback" }],
+      analysisLine: [
+        {
+          candidateId: "C1",
+          identity: "dolgu metni",
+          name: "dolgu metni",
+          score: 80,
+          reason: "",
+          source: "heuristic",
+        },
+      ],
+      phases: councilPhases(["C1"]),
+    });
+
+    const dossier = buildWinnerDossier(state);
+
+    expect(dossier.products).toHaveLength(0);
+    expect(dossier.notes).toContain("QUALITY_GATE_DROPPED:1");
+    expect(dossier.notes.some((n) => n.startsWith("TOP5_AUDIT"))).toBe(false);
   });
 });
 
