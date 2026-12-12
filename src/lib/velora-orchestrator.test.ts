@@ -57,7 +57,6 @@ vi.mock("./discovery-jobs.server", async (importOriginal) => ({
 import { COUNCIL_AGENTS } from "./council-chain.server";
 import { councilFinalScore } from "./velora-council-score";
 import { NicheSignalsSchema, type NicheSignals } from "./velora-niche-signals";
-import { auditTopFive } from "./velora-sellability";
 import {
   VELORA_PHASES,
   VELORA_PHASE_CEILING_MS,
@@ -1168,18 +1167,21 @@ describe("satılabilirlik kapısı (karne düşeyi: aday → nihai 5'lik liste)"
     ]);
 
     const dossier = buildWinnerDossier(state);
-    const audit = auditTopFive(
-      dossier.products.map((p) => ({ name: p.name, sellability: p.sellability })),
-    );
     const auditNote = dossier.notes.find((n) => n.startsWith("TOP5_AUDIT:"));
 
-    expect(audit.count).toBe(dossier.products.length);
-    expect(audit.count).toBe(2);
-    expect(audit.ship + audit.validate + audit.hold).toBe(audit.count);
-    // Not, ürün raporlarından toplanan sayıyla BİREBİR aynı olmalı.
-    expect(auditNote).toBe(
-      `TOP5_AUDIT:${audit.ship}SHIP/${audit.validate}VALIDATE/${audit.hold}HOLD:EVIDENCE_${audit.averageEvidence}`,
-    );
+    // SABİT BEKLENEN: C3 marj engeliyle çıkar, iki sağlıklı ürün kalır.
+    expect(dossier.products.map((p) => p.name)).toEqual([
+      "Bamboo Cutting Board",
+      "Mini Ice Maker XR-500",
+    ]);
+    const bands = dossier.products.map((p) => p.sellability?.band);
+    expect(bands).toEqual(["ship", "ship"]);
+    expect(bands.filter((band) => band === "ship")).toHaveLength(2);
+    expect(bands.filter((band) => band === "validate")).toHaveLength(0);
+    expect(bands.filter((band) => band === "hold")).toHaveLength(0);
+    // SABİT NOT: dağılım auditTopFive ile YENİDEN HESAPLANMAZ. Beklenen metin
+    // elle yazılır; kod bu metni üretmezse test kırılır.
+    expect(auditNote).toBe("TOP5_AUDIT:2SHIP/0VALIDATE/0HOLD:EVIDENCE_100");
     // Engelli ürün (C3) listede yok: "gönder" sayılan ürün engel taşıyamaz.
     expect(dossier.products.map((p) => p.candidateId)).not.toContain("C3");
     for (const product of dossier.products) {
