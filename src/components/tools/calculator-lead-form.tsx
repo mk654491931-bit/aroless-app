@@ -45,6 +45,7 @@ export function CalculatorLeadForm({
   heading,
   description,
   buttonLabel,
+  signupHref,
 }: {
   calculator: CalculatorKind;
   inputs: Record<string, number | string>;
@@ -52,6 +53,8 @@ export function CalculatorLeadForm({
   heading: string;
   description: string;
   buttonLabel: string;
+  /** Kayıt sonrası dönülecek araç bağlantısı (ücretsiz hesaplayıcıdan kayda yönlendirme). */
+  signupHref?: string;
 }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
@@ -156,6 +159,22 @@ export function CalculatorLeadForm({
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
         E-posta yalnız bu içerik için kullanılır. İstediğiniz zaman çıkabilirsiniz.
       </p>
+      {signupHref && (
+        <div className="mt-4 rounded-xl border border-primary/25 bg-primary/[0.06] p-3">
+          <p className="text-xs font-semibold tracking-tight">
+            Bu hesabı ürün çalışma alanına kaydet
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            Ücretsiz hesap aç; aynı ürünle maliyet, liste ve büyüme araçlarına tek akışta devam et.
+          </p>
+          <a
+            href={signupHref}
+            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+          >
+            Ücretsiz hesap aç <ArrowRight size={13} />
+          </a>
+        </div>
+      )}
     </form>
   );
 }

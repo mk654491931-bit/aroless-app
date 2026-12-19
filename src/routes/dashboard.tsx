@@ -3,6 +3,7 @@ import {
   memo,
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactNode,
@@ -60,10 +61,13 @@ import { TOOL_HUBS } from "@/lib/tools-catalog";
 import {
   buildToolHistoryCsv,
   buildToolReport,
+  filterRunsByProduct,
   formatToolRunTime,
   getToolRunsServerSnapshot,
   getToolRunsSnapshot,
+  productSummaries,
   removeToolRun,
+  runProduct,
   subscribeToolRuns,
   type ToolRun,
 } from "@/lib/tool-report";
@@ -186,7 +190,13 @@ function DashboardPage() {
     getToolRunsSnapshot,
     getToolRunsServerSnapshot,
   );
-  const recentToolRuns = useMemo<ToolRun[]>(() => toolRuns.slice(0, 6), [toolRuns]);
+  const [productFilter, setProductFilter] = useState<string | null>(null);
+  const toolProducts = useMemo(() => productSummaries(toolRuns), [toolRuns]);
+  const filteredToolRuns = useMemo(
+    () => filterRunsByProduct(toolRuns, productFilter),
+    [toolRuns, productFilter],
+  );
+  const recentToolRuns = useMemo<ToolRun[]>(() => filteredToolRuns.slice(0, 6), [filteredToolRuns]);
 
   const favorites = useMemo(() => (favQ.data as FavoriteRow[] | undefined) ?? [], [favQ.data]);
   const analyses = useMemo(() => (anaQ.data as AnalysisRow[] | undefined) ?? [], [anaQ.data]);
@@ -450,6 +460,39 @@ function DashboardPage() {
             )}
           </div>
         </div>
+        {toolProducts.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Ürüne göre:
+            </span>
+            <button
+              type="button"
+              onClick={() => setProductFilter(null)}
+              className={`rounded-full border px-2 py-0.5 text-[10px] transition ${
+                productFilter === null
+                  ? "border-brand/40 bg-brand/15 text-brand"
+                  : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
+              }`}
+            >
+              Tümü ({toolRuns.length})
+            </button>
+            {toolProducts.map((item) => (
+              <button
+                key={item.product}
+                type="button"
+                onClick={() => setProductFilter(item.product)}
+                className={`rounded-full border px-2 py-0.5 text-[10px] transition ${
+                  productFilter?.toLocaleLowerCase("tr-TR") ===
+                  item.product.toLocaleLowerCase("tr-TR")
+                    ? "border-brand/40 bg-brand/15 text-brand"
+                    : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
+                }`}
+              >
+                {item.product} ({item.count})
+              </button>
+            ))}
+          </div>
+        )}
         {recentToolRuns.length === 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-white/15 bg-white/[0.02] p-5 text-center text-xs text-muted-foreground">
             Henüz kaydedilmiş araç analizi yok. Bir araç çalıştır; sonuç burada ve ilgili araçta
@@ -482,6 +525,9 @@ function DashboardPage() {
                     )}
                   </Link>
                   <div className="truncate text-[11px] text-muted-foreground">
+                    {runProduct(run) && (
+                      <span className="text-foreground/70">{runProduct(run)} · </span>
+                    )}
                     {run.result.headline || "Analiz kaydı"}
                   </div>
                 </div>
@@ -516,10 +562,10 @@ function DashboardPage() {
                 </div>
               </div>
             ))}
-            {toolRuns.length > recentToolRuns.length && (
+            {filteredToolRuns.length > recentToolRuns.length && (
               <p className="pt-2 text-[10px] text-muted-foreground">
-                +{toolRuns.length - recentToolRuns.length} daha eski çalışma · CSV ile tamamını
-                indir.
+                +{filteredToolRuns.length - recentToolRuns.length} daha eski çalışma · CSV ile
+                tamamını indir.
               </p>
             )}
           </div>

@@ -14,6 +14,8 @@ import {
 import { openRouterEnvKeys } from "./ai-keys.server";
 import { poolGroupAvailable } from "./ai-pool.server";
 import { withEstimationRules } from "./ai-guidance";
+import { ensureEvidence } from "./tools-evidence";
+import { validateToolResult } from "./tools-schema";
 
 export type ToolSource = {
   label: string;
@@ -44,6 +46,8 @@ export type ToolResult = {
   confidence?: number;
   /** Prompt'a enjekte edilen canlı/ücretsiz kaynaklar (RSS, FX, tedarikçi sayfası). */
   sources?: ToolSource[];
+  /** Çıktının/verinin ait olduğu tarih (YYYY-MM-DD) — kanıt katmanı doldurur. */
+  asOf?: string;
 };
 
 const EMPTY: Omit<ToolResult, "provider"> = {
@@ -222,11 +226,12 @@ function buildRunners(full: string, temperature: number): Record<Provider, () =>
 }
 
 function parseResult(text: string): Partial<ToolResult> | null {
-  const parsed = extractJson<Partial<ToolResult>>(text, {});
+  const parsed = extractJson<unknown>(text, null);
   if (!parsed) return null;
-  const empty =
-    !parsed.headline && !parsed.bullets?.length && !parsed.document && !parsed.metrics?.length;
-  return empty ? null : parsed;
+  // Şema doğrulaması: yanlış tipte/yapıda gelen taslak kabul edilmez; çağıran
+  // taraf sıradaki motoru dener (yedek motor).
+  const checked = validateToolResult(parsed);
+  return checked.ok ? checked.value : null;
 }
 
 /**
@@ -315,16 +320,16 @@ export async function runTool(
   }
 
   const fused = fuse(good);
-  if (!runSynthesis || good.length < 2) return fused;
+  if (!runSynthesis || good.length < 2) return ensureEvidence(fused);
   // Sentez bütçe kaldıysa tek deneme — yoksa fuse yeterli, 504'ten iyidir.
-  if (budgetLeft() < SYNTHESIS_RESERVE_MS) return fused;
+  if (budgetLeft() < SYNTHESIS_RESERVE_MS) return ensureEvidence(fused);
 
   const critic = await withTimeout(synthesize(prompt, good, order), SYNTHESIS_RESERVE_MS).catch(
     () => null,
   );
-  if (!critic) return fused;
+  if (!critic) return ensureEvidence(fused);
 
-  return {
+  return ensureEvidence({
     ...fused,
     ...critic,
     metrics: critic.metrics.length ? critic.metrics : fused.metrics,
@@ -334,7 +339,7 @@ export async function runTool(
     provider: `hibrit: ${good.map((g) => g.provider).join(" + ")} \u2192 sentez`,
     providers: good.map((g) => g.provider),
     confidence: scoreConfidence(good, true),
-  };
+  });
 }
 
 /** Critic/editor pass — tek editör, 12sn timeout, en fazla 2 deneme (504 korumalı). */

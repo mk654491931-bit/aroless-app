@@ -1,7 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, Cpu, Layers, ListTree, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Boxes, Cpu, Layers, ListTree, ShieldCheck, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import {
+  clearToolWorkspace,
+  getToolWorkspaceServerSnapshot,
+  getToolWorkspaceSnapshot,
+  subscribeToolWorkspace,
+} from "@/lib/tool-workspace";
 
 export type HubSection = {
   /** ToolCard'ın DOM id'si; sidebar hash'i ile aynı olmalı. */
@@ -39,6 +45,11 @@ export function HubShell({
   children: ReactNode;
 }) {
   const routerHash = useRouterState({ select: (s) => s.location.hash });
+  const workspace = useSyncExternalStore(
+    subscribeToolWorkspace,
+    getToolWorkspaceSnapshot,
+    getToolWorkspaceServerSnapshot,
+  );
   const [activeId, setActiveId] = useState(() => currentHash() || sections?.[0]?.id || "");
 
   useEffect(() => {
@@ -93,6 +104,25 @@ export function HubShell({
             </span>
           </div>
         </section>
+
+        {workspace?.product && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--accent-active)]/20 bg-[var(--accent-active)]/8 px-3 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-active)]">
+              <Boxes size={12} /> Aktif ürün: {workspace.product}
+            </span>
+            <span className="text-muted-foreground">
+              Sonraki adımlar ve araç bağlantıları bu ürünle açılır.
+            </span>
+            <button
+              type="button"
+              onClick={() => clearToolWorkspace()}
+              className="ms-auto inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-white/10"
+              aria-label="Aktif ürünü temizle"
+            >
+              <X size={10} /> Temizle
+            </button>
+          </div>
+        )}
 
         {sections && sections.length > 0 && (
           <nav

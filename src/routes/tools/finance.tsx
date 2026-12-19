@@ -573,7 +573,7 @@ function FinanceHub() {
       <ToolCard
         id="hs-classifier"
         icon={Landmark}
-        title="HS Kodu & Gümrük Vergisi Bulucu"
+        title="HS Kodu & Gümrük Vergisi"
         description="Ürünün HS/HTS kodunu, hedef pazar gümrük vergisini, VAT'ını ve zorunlu sertifikalarını çıkarır."
         runLabel="Kodu ve Vergiyi Çıkar"
         inputs={hs}

@@ -276,6 +276,7 @@ function LandedCostPage() {
                 heading="Bu hesabı kaydedelim mi?"
                 description="E-posta bırakırsanız aynı yöntemle hazırlanan landed cost ve marj rehberlerini göndeririz."
                 buttonLabel="Gönder"
+                signupHref={`/auth?mode=signup&redirect=${encodeURIComponent("/tools/finance#landed-cost")}`}
                 inputs={{
                   unit: Number(form.unit) || 0,
                   qty: Number(form.qty) || 0,

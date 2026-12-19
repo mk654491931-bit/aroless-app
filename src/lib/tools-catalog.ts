@@ -7,13 +7,17 @@
  * aracı göstermeye devam eder). Bu dosya listeyi TEK yerde tutar.
  *
  * SÖZLEŞME (test: `tools-catalog.test.ts`):
- *   - `TOOL_HUBS` içindeki kimliklerin birleşimi, `tools-prompts.server.ts`
- *     içindeki `ToolId` listesiyle BİREBİR aynı olmalıdır. Araya yeni araç
+ *   - `ai !== false` olan girişlerin kimlikleri, `tools-prompts.server.ts`
+ *     içindeki `ToolId` listesiyle BİREBİR aynı olmalıdır. Araya yeni AI aracı
  *     eklenip buraya yazılmazsa test kırmızıya döner.
  *   - Aynı araç iki modülde birden görünemez (rota çakışması olurdu).
+ *   - AI motoru olmayan uygulama ekranları (`ai: false`) katalogda yer alır ama
+ *     `ToolId` listesine girmez.
  *
  * `route`: aracın gerçekten çalıştığı ekran. Public sayfa bu rotaya link verir;
  * giriş yapmamış ziyaretçiyi uygulamanın kendi kapısı (`ProRouteGate`) karşılar.
+ * Bir modüldeki araçlar farklı ekranlarda çalışıyorsa aracın kendi `href` alanı
+ * kullanılır; yoksa modülün `route` değeri geçerlidir.
  *
  * Metinler (başlık/özet/araç adları) public sayfanın DOM'unda görünür; altı dil
  * karşılıkları `auto-i18n/public-copy.ts` içinde tutulur ve `public-copy.test.ts`
@@ -22,9 +26,14 @@
 import type { ToolId } from "./tools-prompts.server";
 
 export type ToolEntry = {
-  id: ToolId;
+  /** AI araçları için `ToolId`; diğer ekranlar için serbest kimlik. */
+  id: ToolId | string;
   /** Uygulamadaki araç kartıyla aynı ad. */
   label: string;
+  /** `false` ise AI motoru olmayan uygulama ekranı. Varsayılan: AI aracı. */
+  ai?: boolean;
+  /** Aracın kendi ekranı; yoksa modülün `route` değeri kullanılır. */
+  href?: ToolRoute;
 };
 
 /**
@@ -32,7 +41,29 @@ export type ToolEntry = {
  * sayfadaki link yanlış yazılırsa derleme değil, sayfa ölü link verirdi.
  */
 export type ToolRoute =
-  "/tools/sourcing" | "/tools/finance" | "/tools/growth" | "/tools/listing" | "/news";
+  | "/tools/sourcing"
+  | "/tools/finance"
+  | "/tools/growth"
+  | "/tools/listing"
+  | "/news"
+  | "/"
+  | "/dashboard"
+  | "/command-center"
+  | "/compare"
+  | "/notifications"
+  | "/council"
+  | "/trend-radar"
+  | "/radar"
+  | "/discover"
+  | "/roi"
+  | "/audit"
+  | "/studio"
+  | "/multi-customer"
+  | "/hidrojen10"
+  | "/tools/profit-calculator"
+  | "/tools/landed-cost-calculator"
+  | "/competitor-analysis"
+  | "/viral-ads";
 
 export type ToolHub = {
   /** Modül kimliği; public sayfada anchor/link hedefi. */
@@ -46,6 +77,20 @@ export type ToolHub = {
 };
 
 export const TOOL_HUBS: ToolHub[] = [
+  {
+    id: "library",
+    emoji: "📚",
+    title: "Library",
+    summary: "Ürün bulma, panel, komut merkezi, karşılaştırma ve bildirim ekranları.",
+    route: "/",
+    tools: [
+      { id: "product-finder", label: "Ürün Bulucu", ai: false, href: "/" },
+      { id: "dashboard", label: "Dashboard", ai: false, href: "/dashboard" },
+      { id: "command-center", label: "Command Center", ai: false, href: "/command-center" },
+      { id: "compare", label: "Compare Products", ai: false, href: "/compare" },
+      { id: "notifications", label: "Notifications", ai: false, href: "/notifications" },
+    ],
+  },
   {
     id: "sourcing",
     emoji: "📦",
@@ -108,17 +153,132 @@ export const TOOL_HUBS: ToolHub[] = [
     ],
   },
   {
+    id: "council",
+    emoji: "🧠",
+    title: "AI Konsey",
+    summary: "14 AI uzmanının birlikte tartışıp tek karar ürettiği konsey ekranı.",
+    route: "/council",
+    tools: [{ id: "council", label: "14'lü AI Konsey", ai: false, href: "/council" }],
+  },
+  {
+    id: "trend-radar",
+    emoji: "📡",
+    title: "Trend Radar",
+    summary: "Platformlar arası yükselen trendleri tek radarda takip et.",
+    route: "/trend-radar",
+    tools: [
+      { id: "trend-radar", label: "Multi-Platform Trend Radar", ai: false, href: "/trend-radar" },
+    ],
+  },
+  {
+    id: "growth-suite",
+    emoji: "📈",
+    title: "Büyüme Suite",
+    summary: "Kazanan ürün radarı, niş tarama, ROI paneli, mağaza denetimi ve reklam stüdyosu.",
+    route: "/radar",
+    tools: [
+      { id: "win-radar", label: "Kazanan Ürün Radarı", ai: false, href: "/radar" },
+      { id: "discovery", label: "Niş Tarama", ai: false, href: "/discover" },
+      { id: "roi-panel", label: "Kâr / ROI Paneli", ai: false, href: "/roi" },
+      { id: "store-audit", label: "AI Mağaza Denetçisi", ai: false, href: "/audit" },
+      { id: "creative-studio", label: "Reklam Kreatif Stüdyosu", ai: false, href: "/studio" },
+    ],
+  },
+  {
+    id: "multi-customer",
+    emoji: "🧑‍🤝‍🧑",
+    title: "Müşteri Simülasyonu",
+    summary: "Farklı müşteri profillerinin ürüne tepkisini simüle et.",
+    route: "/multi-customer",
+    tools: [{ id: "multi-customer", label: "Multi Customer", ai: false, href: "/multi-customer" }],
+  },
+  {
     id: "news",
     emoji: "📰",
     title: "E-Com News Explainer",
     summary: "Sektör haberini ürün ve fiyat kararına bağlayan açıklayıcı katman.",
     route: "/news",
-    tools: [{ id: "news", label: "News & AI Explainer" }],
+    tools: [
+      { id: "news", label: "News & AI Explainer" },
+      { id: "hidrojen10", label: "Hidrojen10", ai: false, href: "/hidrojen10" },
+    ],
+  },
+  {
+    id: "free-calculators",
+    emoji: "🧮",
+    title: "Ücretsiz Hesaplayıcılar",
+    summary: "Kayıt gerektirmeyen kâr ve landed cost hesaplayıcıları.",
+    route: "/tools/profit-calculator",
+    tools: [
+      {
+        id: "profit-calculator",
+        label: "Kâr hesaplayıcı",
+        ai: false,
+        href: "/tools/profit-calculator",
+      },
+      {
+        id: "landed-cost-calculator",
+        label: "Landed cost hesaplayıcı",
+        ai: false,
+        href: "/tools/landed-cost-calculator",
+      },
+    ],
+  },
+  {
+    id: "competitor-analysis",
+    emoji: "⚔️",
+    title: "Rakip Analizi",
+    summary: "Satıcıları, fiyat trendlerini ve müşteri şikâyetlerini tek ekranda incele.",
+    route: "/competitor-analysis",
+    tools: [
+      { id: "competitor-analysis", label: "Rakip Analizi", ai: false, href: "/competitor-analysis" },
+    ],
+  },
+  {
+    id: "viral-ads",
+    emoji: "🎬",
+    title: "Viral Ads Library",
+    summary: "Gerçek metriklerle sıralanan viral reklam videolarını izle ve reklam planı üret.",
+    route: "/viral-ads",
+    tools: [{ id: "viral-ads", label: "Viral Ads Library", ai: false, href: "/viral-ads" }],
   },
 ];
 
+/**
+ * Menü ve derin bağlantılar için katalog etiketi: aynı araç her yerde tek
+ * adla görünsün diye kenar çubuğu başlığı buradan okunur.
+ */
+export function catalogLabelFor(target: { url?: string; hash?: string }): string | undefined {
+  const url = target.url?.trim();
+  const hash = target.hash?.trim();
+  if (!url) return undefined;
+  if (hash) {
+    for (const hub of TOOL_HUBS) {
+      if (hub.route !== url) continue;
+      const tool = hub.tools.find((item) => item.id === hash);
+      if (tool) return tool.label;
+    }
+  }
+  const byHref = ALL_TOOL_ENTRIES.find((item) => item.href === url);
+  if (byHref) return byHref.label;
+  const hub = TOOL_HUBS.find((item) => item.route === url);
+  if (hub) {
+    if (hash) {
+      const tool = hub.tools.find((item) => item.id === hash);
+      if (tool) return tool.label;
+    }
+    const named = hub.tools.find((item) => item.id === hub.id);
+    return (named ?? hub.tools[0])?.label;
+  }
+  if (hash) return ALL_TOOL_ENTRIES.find((item) => item.id === hash)?.label;
+  return undefined;
+}
+
 /** Katalogdaki tüm araçlar (modül sırası korunur). */
 export const ALL_TOOL_ENTRIES: ToolEntry[] = TOOL_HUBS.flatMap((hub) => hub.tools);
+
+/** AI motoruyla çalışan araçlar (`ToolId` sözleşmesine tabi olanlar). */
+export const AI_TOOL_ENTRIES: ToolEntry[] = ALL_TOOL_ENTRIES.filter((tool) => tool.ai !== false);
 
 /** Araç sayısı — test ve arayüz aynı sayıyı okur. */
 export const TOOL_ENTRY_COUNT = ALL_TOOL_ENTRIES.length;

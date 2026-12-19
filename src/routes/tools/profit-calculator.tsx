@@ -266,6 +266,7 @@ function ProfitPage() {
                 heading="Bu hesabı kaydedelim mi?"
                 description="E-posta bırakırsanız kanala göre marj ve fiyatlama rehberlerini göndeririz."
                 buttonLabel="Gönder"
+                signupHref={`/auth?mode=signup&redirect=${encodeURIComponent("/tools/finance#price-strategy")}`}
                 inputs={{
                   price: Number(form.price) || 0,
                   cost: Number(form.cost) || 0,

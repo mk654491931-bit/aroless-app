@@ -21,6 +21,17 @@ import { ArrowRight, BadgeCheck, Coins, FileText, Wrench } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { TOOL_ENTRY_COUNT, TOOL_HUBS } from "@/lib/tools-catalog";
 
+const FREE_CALC_HUB = TOOL_HUBS.find((hub) => hub.id === "free-calculators");
+const MODULE_HUBS = TOOL_HUBS.filter((hub) => hub.id !== "free-calculators");
+
+/** Ücretsiz hesaplayıcı kartlarının kısa açıklamaları (rota başına). */
+const CALC_BODY: Record<string, string> = {
+  "/tools/landed-cost-calculator":
+    "Mal bedeli, navlun, gümrük ve ek ücretlerle birim maliyeti ve maliyet çarpanını görün.",
+  "/tools/profit-calculator":
+    "Komisyon, kargo, iade ve reklam düştükten sonra 8 kanalda net kârı ve marjı görün.",
+};
+
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card/40 px-4 py-3">
@@ -93,7 +104,7 @@ export function ToolsShowcasePage() {
           </Link>
         </div>
         <div className="mt-6 grid max-w-md gap-3 sm:grid-cols-2">
-          <Stat value={TOOL_ENTRY_COUNT} label="AI araç" />
+          <Stat value={TOOL_ENTRY_COUNT} label="araç" />
           <Stat value={TOOL_HUBS.length} label="araç modülü" />
         </div>
       </header>
@@ -114,35 +125,29 @@ export function ToolsShowcasePage() {
           </span>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {[
-            {
-              to: "/tools/landed-cost-calculator",
-              title: "Landed cost hesaplayıcı",
-              body: "Mal bedeli, navlun, gümrük ve ek ücretlerle birim maliyeti ve maliyet çarpanını görün.",
-              meta: "5 girdi · döküm tablosu",
-            },
-            {
-              to: "/tools/profit-calculator",
-              title: "Kâr hesaplayıcı",
-              body: "Komisyon, kargo, iade ve reklam düştükten sonra 8 kanalda net kârı ve marjı görün.",
-              meta: "8 kanal · başabaş fiyat",
-            },
-          ].map((card) => (
-            <Link
-              key={card.to}
-              to={card.to}
-              className="group flex flex-col rounded-2xl border border-border bg-card/40 p-5 transition-colors hover:bg-accent/10"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-base font-bold tracking-tight">{card.title}</h3>
-                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{card.body}</p>
-              <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                {card.meta}
-              </p>
-            </Link>
-          ))}
+          {(FREE_CALC_HUB?.tools ?? []).map((tool) => {
+            const to = tool.href ?? FREE_CALC_HUB?.route ?? "/tools";
+            return (
+              <Link
+                key={tool.id}
+                to={to}
+                className="group flex flex-col rounded-2xl border border-border bg-card/40 p-5 transition-colors hover:bg-accent/10"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-base font-bold tracking-tight">{tool.label}</h3>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {CALC_BODY[to]}
+                </p>
+                <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  {to === "/tools/landed-cost-calculator"
+                    ? "5 girdi · döküm tablosu"
+                    : "8 kanal · başabaş fiyat"}
+                </p>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -154,7 +159,7 @@ export function ToolsShowcasePage() {
           Bulucu'yu kapsar; Starter, Pro ve Business paketlerinde tüm araç modülleri açılır.
         </p>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {TOOL_HUBS.map((hub) => (
+          {MODULE_HUBS.map((hub) => (
             <div
               key={hub.id}
               className="flex flex-col rounded-2xl border border-border bg-card/40 p-5 transition-colors hover:bg-accent/10"

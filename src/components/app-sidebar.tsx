@@ -15,6 +15,7 @@ import { useEntitlements, FREE_ITEMS } from "@/hooks/use-entitlements";
 import { usePlanUsage } from "@/hooks/use-plan-usage";
 import { planLabelFor, usageLabelFor } from "@/lib/plan-usage";
 import { isSidebarItemActive } from "@/lib/sidebar-active";
+import { catalogLabelFor } from "@/lib/tools-catalog";
 import {
   Package,
   Coins,
@@ -342,6 +343,9 @@ export function AppSidebar({ onUpgrade }: { onUpgrade: () => void }) {
   const { isPaid, isAdmin, tier } = useEntitlements();
   const planUsage = usePlanUsage();
 
+  // Başlıklar katalogdan gelir: menü, /tools sayfası ve araç kartı aynı adı kullanır.
+  const titleFor = (item: Item) =>
+    catalogLabelFor({ url: item.url, hash: item.hash }) ?? item.title;
   const unlocked = isPaid || isAdmin;
   const itemLocked = (item: Item) => !unlocked && !FREE_ITEMS.includes(item.key);
 
@@ -498,7 +502,7 @@ export function AppSidebar({ onUpgrade }: { onUpgrade: () => void }) {
                     <SidebarMenuItem key={item.title}>
                       {renderItem(
                         item,
-                        t(`nav.${item.key}`, { defaultValue: item.title }),
+                        t(`nav.${item.key}`, { defaultValue: titleFor(item) }),
                         iconOnly,
                         isSidebarItemActive(item, { pathname, hash: currentHash }, index),
                       )}

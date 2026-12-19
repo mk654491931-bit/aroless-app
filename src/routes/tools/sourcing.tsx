@@ -169,7 +169,7 @@ function SourcingHub() {
       <ToolCard
         id="review-spec-sheet"
         icon={ClipboardList}
-        title="Negative Review ➔ Spec Sheet"
+        title="Review ➔ Spec Sheet"
         description="Rakibin 1 yıldızlı yorumlarını fabrikaya gönderilecek üretim şartnamesine çevirir."
         runLabel="Spec Sheet Üret"
         inputs={spec}

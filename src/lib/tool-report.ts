@@ -21,6 +21,8 @@ export type ToolRunMetric = {
   tone?: "profit" | "warning" | "action" | "neutral";
 };
 
+import { evidenceSummary } from "./tools-evidence";
+
 export type ToolRunSource = { label: string; url?: string; fetchedAt?: string };
 
 export type ToolRunResult = {
@@ -38,6 +40,8 @@ export type ToolRunResult = {
   providers?: string[];
   confidence?: number;
   sources?: ToolRunSource[];
+  /** Verinin/çıktının ait olduğu tarih (YYYY-MM-DD). */
+  asOf?: string;
 };
 
 export type ToolRun = {
@@ -48,8 +52,12 @@ export type ToolRun = {
   ranAt: string;
   /** Analizi üreten girdiler; raporun tekrar çalıştırılabilir olması için. */
   input: Record<string, string>;
+  /** Çalışmanın bağlı olduğu ürün (ürün bazlı geçmiş için). */
+  product?: string;
   result: ToolRunResult;
 };
+
+export type ProductSummary = { product: string; count: number; lastRunAt: string };
 
 const STORAGE_KEY = "aroless:tool-runs:v1";
 const CHANGE_EVENT = "aroless:tool-runs-changed";
@@ -166,6 +174,9 @@ function normalizeResult(raw: unknown): ToolRunResult | null {
     providers: asStringArray(value.providers, 8),
     confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(100, confidence)) : undefined,
     sources,
+    ...(typeof value.asOf === "string" && value.asOf.trim()
+      ? { asOf: value.asOf.trim().slice(0, 40) }
+      : {}),
   };
 }
 
@@ -186,7 +197,10 @@ function normalizeRun(raw: unknown): ToolRun | null {
       input[String(key).slice(0, 40)] = String(item ?? "").slice(0, MAX_INPUT_CHARS);
     }
   }
-  return { id, toolId, title, ranAt, input, result };
+  const rawProduct =
+    typeof value.product === "string" ? value.product.trim() : (input.product ?? "").trim();
+  const product = rawProduct ? rawProduct.slice(0, 120) : undefined;
+  return { id, toolId, title, ranAt, input, ...(product ? { product } : {}), result };
 }
 
 function readRuns(): readonly ToolRun[] {
@@ -228,6 +242,7 @@ export function saveToolRun(input: {
   input: Record<string, string>;
   result: ToolRunResult;
   ranAt?: string;
+  product?: string;
 }): ToolRun | null {
   const result = normalizeResult(input.result);
   if (!result) return null;
@@ -236,12 +251,15 @@ export function saveToolRun(input: {
   for (const [key, value] of Object.entries(input.input).slice(0, 20)) {
     cleanInput[String(key).slice(0, 40)] = String(value ?? "").slice(0, MAX_INPUT_CHARS);
   }
+  const rawProduct = (input.product ?? cleanInput.product ?? "").trim();
+  const product = rawProduct ? rawProduct.slice(0, 120) : undefined;
   const run: ToolRun = {
     id: `${input.toolId}:${ranAt}`,
     toolId: String(input.toolId).slice(0, 80),
     title: String(input.title).slice(0, 120),
     ranAt,
     input: cleanInput,
+    ...(product ? { product } : {}),
     result,
   };
   const next = [run, ...readRuns().filter((item) => item.id !== run.id)].slice(0, MAX_RUNS);
@@ -255,6 +273,40 @@ export function listToolRuns(): readonly ToolRun[] {
 
 export function latestToolRun(toolId: string): ToolRun | null {
   return readRuns().find((run) => run.toolId === toolId) ?? null;
+}
+
+/** Çalışmanın ürün bağlamı (kayıtlı alandan ya da girdilerden). */
+export function runProduct(run: ToolRun): string | undefined {
+  const product = (run.product ?? run.input.product ?? "").trim();
+  return product ? product.slice(0, 120) : undefined;
+}
+
+/** Ürün bazında çalışma özetleri — en son çalışılan ürün başta. */
+export function productSummaries(runs: readonly ToolRun[]): ProductSummary[] {
+  const map = new Map<string, ProductSummary>();
+  for (const run of runs) {
+    const product = runProduct(run);
+    if (!product) continue;
+    const key = product.toLocaleLowerCase("tr-TR");
+    const existing = map.get(key);
+    if (existing) {
+      existing.count += 1;
+      if (run.ranAt > existing.lastRunAt) existing.lastRunAt = run.ranAt;
+    } else {
+      map.set(key, { product, count: 1, lastRunAt: run.ranAt });
+    }
+  }
+  return [...map.values()].sort((a, b) => (a.lastRunAt < b.lastRunAt ? 1 : -1));
+}
+
+/** Seçili ürünün çalışmalarını süzer; boş seçimde tümünü döner. */
+export function filterRunsByProduct(
+  runs: readonly ToolRun[],
+  product: string | null | undefined,
+): readonly ToolRun[] {
+  const needle = (product ?? "").trim().toLocaleLowerCase("tr-TR");
+  if (!needle) return runs;
+  return runs.filter((run) => runProduct(run)?.toLocaleLowerCase("tr-TR") === needle);
 }
 
 export function removeToolRun(id: string): void {
@@ -322,6 +374,14 @@ export function tableToTsv(table: { columns: string[]; rows: string[][] }): stri
 /** Panoya/rapora giden tam metin; belge varsa aynen korunur. */
 export function buildToolReport(run: ToolRun): string {
   const { result } = run;
+  const evidence = evidenceSummary({
+    sources: result.sources,
+    assumptions: result.assumptions,
+    confidence: result.confidence,
+    score: result.score,
+    asOf: result.asOf,
+    ranAt: run.ranAt,
+  });
   const lines: string[] = [
     `# ${run.title}`,
     "",
@@ -332,6 +392,14 @@ export function buildToolReport(run: ToolRun): string {
   if (typeof result.confidence === "number" && result.confidence > 0) {
     lines.push(`- **Güven:** %${result.confidence}`);
   }
+  lines.push(
+    `- **Veri tarihi:** ${evidence.asOf}`,
+    `- **Kanıt:** ${
+      evidence.level === "live"
+        ? `${evidence.sourceCount} canlı kaynak`
+        : "canlı kaynak yok (model tahmini)"
+    }`,
+  );
   if (typeof result.score === "number" && result.score > 0) {
     lines.push(`- **Skor:** ${result.score}/100`);
   }
@@ -410,6 +478,7 @@ export function buildToolHistoryCsv(runs: readonly ToolRun[]): string {
     "calisma",
     "arac",
     "baslik",
+    "urun",
     "karar",
     "skor",
     "motor",
@@ -421,6 +490,7 @@ export function buildToolHistoryCsv(runs: readonly ToolRun[]): string {
     run.ranAt,
     run.toolId,
     run.title,
+    runProduct(run) ?? "",
     run.result.verdict ?? "",
     run.result.score ?? "",
     run.result.provider,

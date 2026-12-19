@@ -56,6 +56,8 @@ export const Route = createFileRoute("/api/public/tool")({
           const { buildPrompt, TOOL_PROVIDER } = await import("@/lib/tools-prompts.server");
           const { TOOL_AI_PROFILES } = await import("@/lib/tools-routing");
           const { runTool, runConsensus } = await import("@/lib/tools-ai.server");
+          const { ensureEvidence } = await import("@/lib/tools-evidence");
+          const { validateToolResult } = await import("@/lib/tools-schema");
           const { cacheGet, cacheKey, cacheSet } = await import("@/lib/ai-cache.server");
           const { isCacheableToolResult, toolCacheParts, toolCacheTtlMs } =
             await import("@/lib/tools-cache.server");
@@ -74,10 +76,17 @@ export const Route = createFileRoute("/api/public/tool")({
             const context = await buildToolContext(tool, input);
             const prompt = context?.text ? `${basePrompt}\n\n${context.text}` : basePrompt;
             const result = await run(prompt);
-            if (!context?.sources.length || !result || typeof result !== "object") return result;
-            const previous = (result as { sources?: unknown }).sources;
+            if (!result || typeof result !== "object") return result;
+            const rec = result as Record<string, unknown>;
+            // Haber ve konsensüs kendi özel şeklini döner; onlara dokunma.
+            if ("items" in rec || "engines" in rec || "hybrid" in rec) return result;
+            const previous = rec.sources;
             const existing = Array.isArray(previous) ? previous : [];
-            return { ...(result as object), sources: [...context.sources, ...existing] } as T;
+            const merged = context?.sources.length
+              ? { ...rec, sources: [...context.sources, ...existing] }
+              : rec;
+            // KANIT KATMANI: kaynak, tarih, varsayım ve güven her çıktıda olmalı.
+            return ensureEvidence(merged, { ranAt: new Date().toISOString() }) as T;
           };
 
           // Bütçe platformdan gelir (Vercel 300 sn → 90 sn'lik araç bütçesi),
@@ -173,7 +182,8 @@ export const Route = createFileRoute("/api/public/tool")({
             return respond(await computeCached(() => withBudget(runConsensus(basePrompt))));
           }
           if (tool === "news") {
-            const { callGemini, callLovableAI, extractJson } = await import("@/lib/ai.server");
+            const { callGemini, callGroq, callLovableAI, extractJson } =
+              await import("@/lib/ai.server");
             const readItems = (text: string) => {
               const parsed = extractJson<{ items?: unknown[] }>(text, {});
               const items = Array.isArray(parsed.items) ? parsed.items.slice(0, 8) : [];
@@ -200,9 +210,14 @@ export const Route = createFileRoute("/api/public/tool")({
                         ),
                       };
                     } catch {
-                      return {
-                        items: readItems(await withBudget(callLovableAI(groundedPrompt, 0.5))),
-                      };
+                      // Yedek motor sırası: Gemini → AI Gateway → Groq.
+                      try {
+                        return {
+                          items: readItems(await withBudget(callLovableAI(groundedPrompt, 0.5))),
+                        };
+                      } catch {
+                        return { items: readItems(await withBudget(callGroq(groundedPrompt, 0.5))) };
+                      }
                     }
                   }),
                 ),
@@ -221,8 +236,8 @@ export const Route = createFileRoute("/api/public/tool")({
           }
           return respond(
             await computeCached(() =>
-              runGrounded((groundedPrompt) =>
-                withBudget(
+              runGrounded(async (groundedPrompt) => {
+                const result = await withBudget(
                   runTool(
                     groundedPrompt,
                     TOOL_PROVIDER[tool] ?? "gemini",
@@ -230,8 +245,12 @@ export const Route = createFileRoute("/api/public/tool")({
                     budgetMs - 2_000,
                     { maxDrafts: profile.maxDrafts, synthesize: profile.synthesize },
                   ),
-                ),
-              ),
+                );
+                // Son kapı: şemaya uymayan gövde kullanıcıya ulaşmasın; hata
+                // fırlatınca computeCached jetonu iade eder.
+                if (!validateToolResult(result).ok) throw new Error("INVALID_TOOL_RESULT");
+                return result;
+              }),
             ),
           );
         } catch (e) {
@@ -260,10 +279,10 @@ export const Route = createFileRoute("/api/public/tool")({
               },
             );
           }
-          if (msg === "CONSENSUS_NO_ENGINE" || msg === "NEWS_EMPTY") {
+          if (msg === "CONSENSUS_NO_ENGINE" || msg === "NEWS_EMPTY" || msg === "INVALID_TOOL_RESULT") {
             return jsonError(
               503,
-              "AI sonucu boş döndü; bu iş için düşülen jeton iade edildi. 20-30 sn sonra tekrar deneyin.",
+              "AI sonucu beklenen biçimde gelmedi; bu iş için düşülen jeton iade edildi. 20-30 sn sonra tekrar deneyin.",
               e,
             );
           }

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ALL_TOOL_ENTRIES, TOOL_ENTRY_COUNT, TOOL_HUBS } from "@/lib/tools-catalog";
+import { AI_TOOL_ENTRIES, ALL_TOOL_ENTRIES, TOOL_ENTRY_COUNT, TOOL_HUBS } from "@/lib/tools-catalog";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -54,9 +54,21 @@ describe("ToolsShowcasePage", () => {
   it("her modülü başlığı, özeti ve gerçek rota linkiyle gösterir", () => {
     const out = html();
     for (const hub of TOOL_HUBS) {
+      if (hub.id === "free-calculators") continue;
       expect(out, hub.id).toContain(escaped(hub.title));
       expect(out, hub.id).toContain(escaped(hub.summary));
       expect(out, hub.id).toContain(`href="${hub.route}"`);
+    }
+  });
+
+  it("ücretsiz hesaplayıcılar bir kez ve gerçek linkleriyle görünür", () => {
+    const out = html();
+    const hub = TOOL_HUBS.find((h) => h.id === "free-calculators");
+    expect(hub).toBeTruthy();
+    for (const tool of hub!.tools) {
+      const label = escaped(tool.label);
+      expect(out.split(label).length - 1, String(tool.id)).toBe(1);
+      expect(out).toContain(`href="${tool.href ?? hub!.route}"`);
     }
   });
 
@@ -66,7 +78,8 @@ describe("ToolsShowcasePage", () => {
       (t) => t.id,
     );
     expect(missing).toEqual([]);
-    expect(TOOL_ENTRY_COUNT).toBe(23);
+    expect(AI_TOOL_ENTRIES).toHaveLength(23);
+    expect(TOOL_ENTRY_COUNT).toBe(ALL_TOOL_ENTRIES.length);
   });
 
   it("sayılar koddan gelir (araç sayısı ve modül sayısı)", () => {

@@ -3,10 +3,13 @@ import {
   buildToolHistoryCsv,
   buildToolReport,
   clearToolRuns,
+  filterRunsByProduct,
   formatToolRunTime,
   latestToolRun,
   listToolRuns,
+  productSummaries,
   removeToolRun,
+  runProduct,
   saveToolRun,
   tableToTsv,
   type ToolRunResult,
@@ -60,6 +63,8 @@ describe("tool-report", () => {
     expect(report).toContain("SAYIN TEDARİKÇİ");
     expect(report).toContain("**product:** Yoga bloğu");
     expect(report).toContain("Canlı FX");
+    expect(report).toContain("**Veri tarihi:**");
+    expect(report).toContain("**Kanıt:** 1 canlı kaynak");
     // Tablo hücresindeki boru karakteri Markdown'u bozmamalı.
     expect(report).not.toContain("| Metrik | Değer |\n| --- | --- |\n| Maks. COGS | $9.40 | Kanal");
   });
@@ -96,6 +101,38 @@ describe("tool-report", () => {
     const csv = buildToolHistoryCsv([run]);
     expect(csv.split("\n")[0]).toContain("calisma,arac,baslik");
     expect(csv).toContain('"Marj ""31"", iyi"');
+  });
+
+  it("canlı kaynak yoksa raporda model tahmini yazılır", () => {
+    const run = saveToolRun({
+      ...RUN_INPUT,
+      result: { ...RESULT, sources: [], confidence: undefined },
+    })!;
+    const report = buildToolReport(run);
+    expect(report).toContain("**Kanıt:** canlı kaynak yok (model tahmini)");
+  });
+
+  it("çalışmaları ürüne göre gruplar ve süzer", () => {
+    saveToolRun(RUN_INPUT);
+    saveToolRun({
+      ...RUN_INPUT,
+      toolId: "landed-cost",
+      ranAt: "2026-11-25T11:00:00.000Z",
+      input: { product: "Pilates minderi", cost: "8.50" },
+    });
+    saveToolRun({
+      ...RUN_INPUT,
+      toolId: "price-strategy",
+      ranAt: "2026-11-25T12:00:00.000Z",
+    });
+    const runs = listToolRuns();
+    const summaries = productSummaries(runs);
+    expect(summaries.map((s) => s.product)).toEqual(["Yoga bloğu", "Pilates minderi"]);
+    expect(summaries[0].count).toBe(2);
+    const yoga = filterRunsByProduct(runs, "yoga bloğu");
+    expect(yoga).toHaveLength(2);
+    expect(yoga.every((run) => runProduct(run) === "Yoga bloğu")).toBe(true);
+    expect(filterRunsByProduct(runs, null)).toHaveLength(3);
   });
 
   it("zaman etiketini insan diline çevirir", () => {

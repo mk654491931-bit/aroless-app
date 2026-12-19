@@ -532,7 +532,7 @@ function GrowthHub() {
       <ToolCard
         id="bundle-booster"
         icon={PackagePlus}
-        title="AI Bundle & AOV Booster"
+        title="Bundle & AOV Booster"
         description="Düşük maliyetli tamamlayıcı ürünlerle sepet ortalamasını yükselt."
         runLabel="Bundle Önerileri Getir"
         inputs={bundle}
@@ -680,7 +680,7 @@ function GrowthHub() {
       <ToolCard
         id="arbitrage-matrix"
         icon={Globe2}
-        title="Cross-Border Arbitrage Matrix"
+        title="Arbitrage Matrix"
         description="Amazon US, Amazon EU ve TikTok Shop marjlarını yan yana karşılaştırır."
         runLabel="Pazar Matrisini Çıkar"
         inputs={arb}

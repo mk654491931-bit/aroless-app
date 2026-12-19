@@ -1,12 +1,14 @@
 import { getUiLang } from "@/lib/auto-i18n/lang";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  ArrowRight,
   Loader2,
   Sparkles,
   AlertTriangle,
   Copy,
   Check,
   ShieldAlert,
+  ShieldCheck,
   ListChecks,
   Info,
   Cpu,
@@ -43,6 +45,9 @@ import {
   tableToTsv,
   type ToolRun,
 } from "@/lib/tool-report";
+import { evidenceSummary } from "@/lib/tools-evidence";
+import { getToolWorkspace, rememberWorkspaceFromInputs } from "@/lib/tool-workspace";
+import { nextStepsFor } from "@/lib/tool-chain";
 
 export type ToolResult = {
   headline: string;
@@ -59,6 +64,8 @@ export type ToolResult = {
   providers?: string[];
   confidence?: number;
   sources?: { label: string; url?: string; fetchedAt?: string }[];
+  /** Verinin/çıktının ait olduğu tarih (YYYY-MM-DD). */
+  asOf?: string;
 };
 export async function callTool(tool: string, input: Record<string, string>): Promise<ToolResult> {
   const res = await apiFetch("/api/public/tool", {
@@ -249,6 +256,8 @@ export function ToolCard({
         input: inputs,
         result: next,
       });
+      // Çalışma alanı: bu ürünü aktif ürün yap ki diğer modüller aynı bağlamla açılsın.
+      rememberWorkspaceFromInputs(inputs, saved?.ranAt);
       setLastRunAt(saved?.ranAt ?? new Date().toISOString());
     } catch (e) {
       setError((e as Error).message);
@@ -273,6 +282,19 @@ export function ToolCard({
       result,
     };
   }, [inputs, lastRunAt, result, title, toolId]);
+
+  const activeProduct = inputs.product?.trim() || getToolWorkspace()?.product || undefined;
+  const nextSteps = result && !loading ? nextStepsFor(toolId, activeProduct) : [];
+  const evidence = result
+    ? evidenceSummary({
+        sources: result.sources,
+        assumptions: result.assumptions,
+        confidence: result.confidence,
+        score: result.score,
+        asOf: result.asOf,
+        ranAt: lastRunAt ?? undefined,
+      })
+    : null;
 
   const copyDoc = async () => {
     if (!result?.document) return;
@@ -449,6 +471,32 @@ export function ToolCard({
                 </Button>
               </div>
 
+              {evidence && (
+                <div
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-2.5 py-2 text-[10px] ${
+                    evidence.level === "live"
+                      ? "border-[var(--profit)]/25 bg-[var(--profit)]/8 text-[var(--profit)]"
+                      : "border-[var(--warning)]/25 bg-[var(--warning)]/8 text-[var(--warning)]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <ShieldCheck size={11} />
+                    {evidence.level === "live"
+                      ? `${evidence.sourceCount} canlı kaynak`
+                      : "Canlı kaynak yok · model tahmini"}
+                  </span>
+                  <span className="text-muted-foreground">Veri tarihi: {evidence.asOf}</span>
+                  {evidence.confidence !== null && (
+                    <span className="text-muted-foreground">Güven: %{evidence.confidence}</span>
+                  )}
+                  {evidence.assumptions.length > 0 && (
+                    <span className="text-muted-foreground">
+                      {evidence.assumptions.length} varsayım (aşağıda)
+                    </span>
+                  )}
+                </div>
+              )}
+
               {result.metrics.length > 0 && (
                 <div className="grid grid-cols-2 gap-2">
                   {result.metrics.map((m, i) => (
@@ -567,7 +615,7 @@ export function ToolCard({
               {(result.sources ?? []).length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
-                    Canlı kaynak
+                    Kaynaklar
                   </span>
                   {(result.sources ?? []).map((source) =>
                     source.url ? (
@@ -592,6 +640,30 @@ export function ToolCard({
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {nextSteps.length > 0 && (
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <ArrowRight size={11} /> Sonraki adım
+                {activeProduct && (
+                  <span className="font-normal normal-case tracking-normal text-muted-foreground/70">
+                    Ürün: {activeProduct}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {nextSteps.map((step) => (
+                  <a
+                    key={step.toolId}
+                    href={step.href}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-active)]/25 bg-[var(--accent-active)]/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-active)] transition-colors hover:bg-[var(--accent-active)]/20"
+                  >
+                    {step.label} <ArrowRight size={11} />
+                  </a>
+                ))}
+              </div>
             </div>
           )}
           <AiDisclaimer />
