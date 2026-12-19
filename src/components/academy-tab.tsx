@@ -1083,7 +1083,7 @@ export function AcademyTab() {
                             }`}
                           >
                             <span
-                              className={`grid size-6 shrink-0 place-items-center rounded-md text-[10px] font-bold ${done ? "bg-[oklch(0.75_0.19_150)]/20 text-[oklch(0.75_0.19_150)]" : "bg-white/10"}`}
+                              className={`grid size-6 shrink-0 place-items-center rounded-md text-[10px] font-bold ${done ? "bg-profit/20 text-profit" : "bg-white/10"}`}
                             >
                               {done ? <Check size={12} /> : d.day}
                             </span>
@@ -1120,7 +1120,7 @@ export function AcademyTab() {
         {/* Lesson pane */}
         <div className="space-y-4">
           <div
-            className={`glass relative overflow-hidden rounded-2xl p-5 ${celebrate ? "ring-2 ring-[oklch(0.75_0.19_150)]/60" : ""}`}
+            className={`glass relative overflow-hidden rounded-2xl p-5 ${celebrate ? "ring-2 ring-profit/60" : ""}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1131,7 +1131,7 @@ export function AcademyTab() {
                 <p className="mt-1 text-sm text-muted-foreground">{day.goal}</p>
               </div>
               {finished && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-2.5 py-1 text-[11px] font-semibold text-[oklch(0.75_0.19_150)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-profit/40 bg-profit/10 px-2.5 py-1 text-[11px] font-semibold text-profit">
                   <Check size={12} /> Tamamlandı
                 </span>
               )}
@@ -1230,10 +1230,10 @@ export function AcademyTab() {
                   <button
                     key={key}
                     onClick={() => toggleTask(key)}
-                    className={`flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${on ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10" : "border-white/10 hover:bg-white/5"}`}
+                    className={`flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${on ? "border-profit/40 bg-profit/10" : "border-white/10 hover:bg-white/5"}`}
                   >
                     {on ? (
-                      <Check size={16} className="mt-0.5 shrink-0 text-[oklch(0.75_0.19_150)]" />
+                      <Check size={16} className="mt-0.5 shrink-0 text-profit" />
                     ) : (
                       <CircleDashed size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                     )}
@@ -1248,7 +1248,7 @@ export function AcademyTab() {
               })}
             </div>
             <p className="mt-3 flex items-start gap-2 rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[oklch(0.80_0.16_60)]" />
+              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-warning" />
               <span>
                 <span className="font-semibold">Sık yapılan hata: </span>
                 {day.mistake}
@@ -1283,9 +1283,9 @@ export function AcademyTab() {
                   answered === undefined
                     ? "border-white/10 hover:bg-white/5"
                     : i === day.quiz.answer
-                      ? "border-[oklch(0.75_0.19_150)]/50 bg-[oklch(0.75_0.19_150)]/10"
+                      ? "border-profit/50 bg-profit/10"
                       : chosen
-                        ? "border-[oklch(0.68_0.20_25)]/50 bg-[oklch(0.68_0.20_25)]/10"
+                        ? "border-destructive/50 bg-destructive/10"
                         : "border-white/10 opacity-60";
                 return (
                   <button
@@ -1301,7 +1301,7 @@ export function AcademyTab() {
             {answered !== undefined && (
               <div className="mt-3 text-xs text-muted-foreground">
                 <span
-                  className={`font-semibold ${correct ? "text-[oklch(0.75_0.19_150)]" : "text-[oklch(0.72_0.19_25)]"}`}
+                  className={`font-semibold ${correct ? "text-profit" : "text-destructive"}`}
                 >
                   {correct ? "Doğru. " : "Tam değil. "}
                 </span>
@@ -1344,8 +1344,8 @@ export function AcademyTab() {
           </div>
 
           {completedDays === DAYS.length && (
-            <div className="glass flex items-center gap-3 rounded-2xl border border-[oklch(0.85_0.18_90)]/40 p-5">
-              <Trophy size={22} className="text-[oklch(0.85_0.18_90)]" />
+            <div className="glass flex items-center gap-3 rounded-2xl border border-warning/40 p-5">
+              <Trophy size={22} className="text-warning" />
               <div>
                 <p className="text-sm font-semibold">Program tamamlandı 🎓</p>
                 <p className="text-xs text-muted-foreground">

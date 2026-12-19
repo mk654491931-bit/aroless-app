@@ -24,7 +24,7 @@ export function BrandLogo({ subtitle = "AI Commerce OS", linkTo = "/", size = "m
         height={h}
         fetchPriority={size === "sm" ? "low" : "high"}
         decoding="async"
-        className="shrink-0 object-contain drop-shadow-[0_4px_18px_oklch(0.62_0.19_290/0.5)] transition-transform duration-500 group-hover:scale-[1.06]"
+        className="shrink-0 object-contain drop-shadow-[0_4px_18px_oklch(0_0_0/0.35)] transition-transform duration-500 group-hover:scale-[1.06]"
         style={{ height: h, width: h }}
       />
       <span className="leading-none pr-1.5">

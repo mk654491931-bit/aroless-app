@@ -244,7 +244,7 @@ export function AppTopbar() {
                     className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs transition hover:bg-white/10 sm:inline-flex"
                     title={`Harcanabilir jeton: ${creditsLabel} (${breakdownLabel}) / Aylık kota: ${quota.credits} — detay için tıkla`}
                   >
-                    <Coins size={13} className="text-[oklch(0.85_0.18_90)]" />
+                    <Coins size={13} className="text-warning" />
                     <span className="font-semibold">{creditsLabel}</span>
                     <span className="text-[10px] text-muted-foreground">/ {quota.credits}</span>
                     <ChevronDown size={10} className="text-white/40" />
@@ -253,7 +253,7 @@ export function AppTopbar() {
                 <PopoverContent
                   align="end"
                   sideOffset={8}
-                  className="w-[min(300px,calc(100vw-1.5rem))] border-white/10 bg-[#141a2a] p-0 text-white shadow-xl"
+                  className="w-[min(300px,calc(100vw-1.5rem))] border-white/10 bg-popover p-0 text-popover-foreground shadow-xl"
                 >
                   <div className="space-y-3 p-4">
                     <div className="flex items-center justify-between">
@@ -268,7 +268,7 @@ export function AppTopbar() {
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-3">
                         <span className="inline-flex items-center gap-1.5 text-xs text-white/70">
-                          <Coins size={12} className="text-[oklch(0.85_0.18_90)]" /> Harcanabilir
+                          <Coins size={12} className="text-warning" /> Harcanabilir
                           jeton
                         </span>
                         <span className="font-mono text-xs font-semibold">{creditsLabel}</span>
@@ -287,7 +287,7 @@ export function AppTopbar() {
                             kind: "credits" as const,
                             label: "Bulucu",
                             Icon: Coins,
-                            tone: "text-[oklch(0.85_0.18_90)]",
+                            tone: "text-warning",
                           },
                           {
                             kind: "toolRuns" as const,
@@ -342,13 +342,13 @@ export function AppTopbar() {
                     className="inline-flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs sm:hidden"
                     title={`Jeton ${creditsLabel} (${breakdownLabel}) — detay için tıkla`}
                   >
-                    <Coins size={12} className="text-[oklch(0.85_0.18_90)]" /> {creditsLabel}
+                    <Coins size={12} className="text-warning" /> {creditsLabel}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
                   sideOffset={8}
-                  className="w-[min(300px,calc(100vw-1.5rem))] border-white/10 bg-[#141a2a] p-0 text-white shadow-xl"
+                  className="w-[min(300px,calc(100vw-1.5rem))] border-white/10 bg-popover p-0 text-popover-foreground shadow-xl"
                 >
                   <div className="space-y-3 p-4">
                     <p className="text-xs font-semibold tracking-wide text-white/90">
@@ -400,7 +400,7 @@ export function AppTopbar() {
                 }
               >
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
-                  <Coins size={10} className="text-[oklch(0.85_0.18_90)]" />
+                  <Coins size={10} className="text-warning" />
                   {usageLabel("credits", true)}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
@@ -429,7 +429,7 @@ export function AppTopbar() {
           {affiliate.show ? (
             <Link
               to="/affiliate-panel"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-2.5 py-1 text-[11px] font-medium text-[oklch(0.85_0.12_150)] transition hover:bg-[oklch(0.75_0.19_150)]/20"
+              className="inline-flex items-center gap-1.5 rounded-full border border-profit/40 bg-profit/10 px-2.5 py-1 text-[11px] font-medium text-profit transition hover:bg-profit/20"
               title={t("affiliate.badge_title", {
                 unpaid: affiliateMoney(affiliateUnpaid),
                 paid: affiliateMoney(affiliate.paidCents),

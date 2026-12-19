@@ -83,7 +83,7 @@ function MarketRadar({ bars }: { bars: { label: string; value: number }[] }) {
           </div>
           <div className="h-2 rounded-full bg-white/5 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]"
+              className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2"
               style={{ width: `${Math.max(2, Math.min(100, b.value))}%` }}
             />
           </div>
@@ -310,10 +310,10 @@ export function ProductDeepDiveModal({
               <select
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+                className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5 text-xs outline-none focus:border-brand"
               >
                 {TARGET_COUNTRIES.map((tc) => (
-                  <option key={tc.code} value={tc.code} className="bg-[oklch(0.20_0.035_255)]">
+                  <option key={tc.code} value={tc.code} className="bg-popover">
                     {tc.flag} {tc.label}
                   </option>
                 ))}
@@ -491,7 +491,7 @@ export function ProductDeepDiveModal({
                   onChange={(e) =>
                     set(e.target.value === "" ? "" : Math.max(0, Number(e.target.value) || 0))
                   }
-                  className="mt-1 w-full rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="mt-1 w-full rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-brand"
                 />
               </label>
             ))}
@@ -566,7 +566,7 @@ export function ProductDeepDiveModal({
             <>
               <div className="grid md:grid-cols-2 gap-3 text-xs">
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                  <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] mb-1 flex items-center gap-1.5">
+                  <div className="text-[10px] uppercase tracking-wider text-brand mb-1 flex items-center gap-1.5">
                     <Target size={11} /> Groq — Talep &amp; Rekabet (
                     {measured(h.ai_1_score, "/100")})
                   </div>
@@ -575,7 +575,7 @@ export function ProductDeepDiveModal({
                   </p>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                  <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] mb-1 flex items-center gap-1.5">
+                  <div className="text-[10px] uppercase tracking-wider text-brand mb-1 flex items-center gap-1.5">
                     <Truck size={11} /> Gemini — Lojistik &amp; Vergi (
                     {measured(h.ai_2_score, "/100")})
                   </div>
@@ -640,7 +640,7 @@ export function ProductDeepDiveModal({
                 search: { q: intelQuery || product.name, country },
               })
             }
-            className="rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-3 py-2 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+            className="rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-2 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
           >
             <Swords size={13} /> Rakipleri Analiz Et
           </button>

@@ -141,7 +141,7 @@ export function CapabilitySimulator() {
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0F1117]/70 shadow-[0_40px_120px_-50px_rgba(16,185,129,0.15)] backdrop-blur-xl">
+    <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b0c0b]/70 shadow-[0_40px_120px_-50px_rgba(16,185,129,0.15)] backdrop-blur-xl">
       {/* Header / vertical pills */}
       <div className="border-b border-white/10 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

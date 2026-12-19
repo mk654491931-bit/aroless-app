@@ -59,7 +59,7 @@ export function AdminPromoUsers() {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="E-posta, kod veya paket ara…"
-              className="w-56 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-7 pr-3 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="w-56 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-7 pr-3 text-xs outline-none focus:border-brand"
             />
           </div>
           <span className="text-xs text-muted-foreground">
@@ -155,7 +155,7 @@ export function AdminPromoUsers() {
                       className={`text-[10px] px-2 py-0.5 rounded-full border ${
                         r.current_tier === "Free"
                           ? "border-white/10 bg-white/5 text-muted-foreground"
-                          : "border-[oklch(0.62_0.17_255)]/50 bg-[oklch(0.62_0.17_255)]/15"
+                          : "border-brand/50 bg-brand/15"
                       }`}
                       title={r.subscription_status}
                     >

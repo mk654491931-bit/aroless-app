@@ -163,7 +163,7 @@ export function ResultsToolbar({
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder="Sonuçlarda ara — ürün adı, kitle veya platform"
-          className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-8 py-2 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+          className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-8 py-2 text-xs outline-none focus:border-brand"
         />
         {query && (
           <button
@@ -189,7 +189,7 @@ export function ResultsToolbar({
               data-active={sortBy === s.id}
               className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-xs transition sm:min-h-0 ${
                 sortBy === s.id
-                  ? "border-[oklch(0.62_0.17_255)] bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 text-foreground"
+                  ? "border-brand bg-gradient-to-r from-brand/25 to-brand-2/25 text-foreground"
                   : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
               }`}
             >

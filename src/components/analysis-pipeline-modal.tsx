@@ -147,7 +147,7 @@ export function AnalysisPipelineModal({
       <div className="m-auto w-full max-w-5xl grid gap-2.5 sm:gap-4 lg:grid-cols-2 lg:items-start">
         <div className="glass rounded-2xl flex flex-col overflow-hidden min-h-0 lg:max-h-[calc(100vh-2.5rem)] p-4 sm:p-6">
           <div className="flex flex-shrink-0 items-center gap-3 mb-5">
-            <div className="h-10 w-10 rounded-lg glow bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg glow bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
               <Sparkles size={18} className="text-white animate-pulse" />
             </div>
             <div className="min-w-0 flex-1">
@@ -163,12 +163,12 @@ export function AnalysisPipelineModal({
                 ) : remaining > 0 ? (
                   <span>~{remaining.toFixed(0)}s kaldı</span>
                 ) : (
-                  <span className="animate-pulse text-[oklch(0.88_0.10_255)]">son adımlar…</span>
+                  <span className="animate-pulse text-brand">son adımlar…</span>
                 )}
               </div>
             </div>
             {engine && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.62_0.17_255)]/45 bg-[oklch(0.62_0.17_255)]/12 px-2.5 py-1 text-[10px] font-semibold text-[oklch(0.86_0.10_255)] max-w-[9rem] truncate">
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-brand/45 bg-brand/12 px-2.5 py-1 text-[10px] font-semibold text-brand max-w-[9rem] truncate">
                 <Cpu size={10} /> {engine}
               </span>
             )}
@@ -185,11 +185,11 @@ export function AnalysisPipelineModal({
           </div>
           <div className="flex-shrink-0 h-2 w-full rounded-full bg-white/5 overflow-hidden mb-3">
             <div
-              className="h-full bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] transition-all duration-200"
+              className="h-full bg-gradient-to-r from-brand to-brand-2 transition-all duration-200"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="mb-4 flex flex-shrink-0 items-center gap-2 text-xs text-[oklch(0.88_0.10_255)]">
+          <div className="mb-4 flex flex-shrink-0 items-center gap-2 text-xs text-brand">
             <Loader2 size={12} className="animate-spin" />
             <span className="truncate">{steps[stepIdx]}</span>
           </div>
@@ -203,7 +203,7 @@ export function AnalysisPipelineModal({
                   className={`flex items-center gap-2.5 text-sm transition ${complete ? "text-foreground" : active ? "text-foreground" : "text-muted-foreground/60"}`}
                 >
                   <span
-                    className={`flex-shrink-0 h-5 w-5 rounded-full flex items-center justify-center border ${complete ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-300" : active ? "border-[oklch(0.62_0.17_255)] bg-[oklch(0.62_0.17_255)]/20 animate-pulse-soft" : "border-white/10 bg-white/5"}`}
+                    className={`flex-shrink-0 h-5 w-5 rounded-full flex items-center justify-center border ${complete ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-300" : active ? "border-brand bg-brand/20 animate-pulse-soft" : "border-white/10 bg-white/5"}`}
                   >
                     {complete ? (
                       <Check size={11} />
@@ -240,7 +240,7 @@ export function AnalysisPipelineModal({
             yalnızca ürün kartlarında, hat gerçekten koştuktan sonra görünür. */}
         <div className="glass rounded-2xl flex flex-col overflow-hidden min-h-0 lg:max-h-[calc(100vh-2.5rem)] p-4 sm:p-6">
           <div className="flex flex-shrink-0 items-center gap-3 mb-4">
-            <div className="h-10 w-10 rounded-lg glow bg-gradient-to-br from-emerald-500 to-[oklch(0.52_0.15_262)] flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg glow bg-gradient-to-br from-emerald-500 to-brand-2 flex items-center justify-center">
               <Users size={18} className="text-white" />
             </div>
             <div className="min-w-0 flex-1">

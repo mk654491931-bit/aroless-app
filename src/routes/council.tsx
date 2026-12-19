@@ -67,7 +67,7 @@ function StageList({ active }: { active: number }) {
             key={s.label}
             className={`flex items-center gap-3 text-sm ${i > active ? "opacity-40" : ""}`}
           >
-            <span className="h-7 w-7 shrink-0 rounded-lg bg-[oklch(0.62_0.17_255)]/15 flex items-center justify-center">
+            <span className="h-7 w-7 shrink-0 rounded-lg bg-brand/15 flex items-center justify-center">
               {done ? (
                 <Check size={14} className="text-emerald-400" />
               ) : i === active ? (
@@ -87,7 +87,7 @@ function StageList({ active }: { active: number }) {
 function ScoreRing({ score }: { score: number }) {
   return (
     <div className="flex items-center gap-4">
-      <div className="relative h-24 w-24 rounded-full grid place-items-center bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]">
+      <div className="relative h-24 w-24 rounded-full grid place-items-center bg-gradient-to-br from-brand to-brand-2">
         <div className="h-[86px] w-[86px] rounded-full bg-background grid place-items-center">
           <div className="text-center">
             <div className="text-2xl font-extrabold">{score}</div>
@@ -181,7 +181,7 @@ function CouncilPage() {
     >
       <div className="mx-auto w-full max-w-4xl space-y-6 py-6">
         <div className="flex items-center gap-2">
-          <Brain className="text-[oklch(0.75_0.16_255)]" />
+          <Brain className="text-brand" />
           <h1 className="text-xl font-extrabold">Konsey Analizi</h1>
           <CreditCost amount={1} />
         </div>
@@ -212,7 +212,7 @@ function CouncilPage() {
           <button
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending || query.trim().length < 2}
-            className="rounded-xl px-5 py-3 text-sm font-semibold text-white bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] disabled:opacity-50"
+            className="rounded-xl px-5 py-3 text-sm font-semibold text-white bg-gradient-to-br from-brand to-brand-2 disabled:opacity-50"
           >
             {mutation.isPending ? "Konsey çalışıyor…" : "Konseyi çalıştır"}
           </button>
@@ -290,28 +290,28 @@ function CouncilPage() {
                 <Link
                   to="/tools/growth"
                   search={{ product: report.query }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.9_0.12_255)] hover:bg-[oklch(0.62_0.17_255)]/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/20"
                 >
                   Büyüme planı <ArrowUpRight size={12} />
                 </Link>
                 <Link
                   to="/tools/listing"
                   search={{ product: report.query }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.9_0.12_255)] hover:bg-[oklch(0.62_0.17_255)]/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/20"
                 >
                   Listing ve fiyat <ArrowUpRight size={12} />
                 </Link>
                 <Link
                   to="/tools/finance"
                   search={{ product: report.query }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.9_0.12_255)] hover:bg-[oklch(0.62_0.17_255)]/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/20"
                 >
                   Finans ve maliyet <ArrowUpRight size={12} />
                 </Link>
                 <Link
                   to="/studio"
                   search={{ product: report.query }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1.5 text-xs font-semibold text-[oklch(0.9_0.12_255)] hover:bg-[oklch(0.62_0.17_255)]/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/20"
                 >
                   Reklam kreatifi <ArrowUpRight size={12} />
                 </Link>
@@ -341,7 +341,7 @@ function CouncilPage() {
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]"
+                        className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2"
                         style={{ width: `${t.score}%` }}
                       />
                     </div>

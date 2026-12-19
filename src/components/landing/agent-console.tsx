@@ -116,7 +116,7 @@ export function AgentConsole() {
   }, [lines]);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0F1117]/80 shadow-[0_30px_90px_-30px_rgba(99,102,241,0.35)] backdrop-blur-xl">
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0c0b]/80 shadow-[0_30px_90px_-30px_rgba(99,102,241,0.35)] backdrop-blur-xl">
       {/* Top status bar */}
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">

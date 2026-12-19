@@ -37,7 +37,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 0.25,
     adEfficiency: 1,
     ratingSensitivity: 0.8,
-    accent: "oklch(0.72 0.17 155)",
+    accent: "var(--profit)",
     blurb: "You own the traffic. No marketplace crowd, no marketplace rules.",
   },
   "Amazon FBA": {
@@ -48,7 +48,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 1.5,
     adEfficiency: 1.15,
     ratingSensitivity: 1.4,
-    accent: "oklch(0.78 0.16 75)",
+    accent: "var(--warning)",
     blurb: "Huge built-in demand, brutal fees, ratings decide everything.",
   },
   "Amazon FBM": {
@@ -59,7 +59,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 1.1,
     adEfficiency: 1.05,
     ratingSensitivity: 1.5,
-    accent: "oklch(0.78 0.16 75)",
+    accent: "var(--warning)",
     blurb: "Same demand as FBA, you ship it — cheaper, riskier on late delivery.",
   },
   Trendyol: {
@@ -70,7 +70,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 1.25,
     adEfficiency: 1.1,
     ratingSensitivity: 1.3,
-    accent: "oklch(0.68 0.2 25)",
+    accent: "var(--destructive)",
     blurb: "Price-war marketplace. Campaigns and cargo speed drive the buy box.",
   },
   "TikTok Shop": {
@@ -81,7 +81,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 1.0,
     adEfficiency: 1.35,
     ratingSensitivity: 1.1,
-    accent: "oklch(0.72 0.19 330)",
+    accent: "var(--brand)",
     blurb: "Cheapest impressions on earth — if the creative hooks in 3 seconds.",
   },
   Etsy: {
@@ -92,7 +92,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 0.85,
     adEfficiency: 0.85,
     ratingSensitivity: 1.2,
-    accent: "oklch(0.74 0.15 45)",
+    accent: "var(--warning)",
     blurb: "Handmade/craft intent, higher AOV tolerance, slower volume.",
   },
   WooCommerce: {
@@ -103,7 +103,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 0.2,
     adEfficiency: 0.95,
     ratingSensitivity: 0.75,
-    accent: "oklch(0.62 0.17 255)",
+    accent: "var(--brand)",
     blurb: "Full control, lowest fees, zero free traffic. Everything is on you.",
   },
   eBay: {
@@ -114,7 +114,7 @@ export const PLATFORM_PRESETS: Record<SimPlatform, PlatformPreset> = {
     organicPull: 0.95,
     adEfficiency: 0.9,
     ratingSensitivity: 1.25,
-    accent: "oklch(0.72 0.17 250)",
+    accent: "var(--brand-2)",
     blurb: "Bargain hunters. Feedback score is your entire conversion rate.",
   },
 };

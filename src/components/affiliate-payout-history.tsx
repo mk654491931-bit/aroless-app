@@ -89,13 +89,13 @@ export function AffiliatePayoutHistory({
 
   const tone =
     status.state === "paid"
-      ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10"
+      ? "border-profit/40 bg-profit/10"
       : "border-white/10 bg-white/[0.03]";
   const icon =
     status.state === "paid" ? (
-      <Check size={16} className="text-[oklch(0.8_0.15_150)]" />
+      <Check size={16} className="text-profit" />
     ) : status.blocker === "details" ? (
-      <CircleAlert size={16} className="text-[oklch(0.82_0.15_70)]" />
+      <CircleAlert size={16} className="text-warning" />
     ) : (
       <CalendarClock size={16} className="text-muted-foreground" />
     );
@@ -192,7 +192,7 @@ export function AffiliatePayoutHistory({
         )}
 
         {summary.payouts_truncated && (
-          <p className="mt-2 text-[11px] leading-relaxed text-[oklch(0.82_0.15_70)]">
+          <p className="mt-2 text-[11px] leading-relaxed text-warning">
             {t("affiliate.history_truncated")}
           </p>
         )}

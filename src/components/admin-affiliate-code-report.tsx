@@ -41,7 +41,7 @@ export function AdminAffiliateCodeReport() {
     <section className="glass rounded-2xl overflow-hidden">
       <div className="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold flex items-center gap-2">
-          <ChartColumnBig size={16} className="text-[oklch(0.62_0.17_255)]" /> Kod Bazlı Getiri
+          <ChartColumnBig size={16} className="text-brand" /> Kod Bazlı Getiri
           Raporu
         </h2>
         <span className="text-xs text-muted-foreground">
@@ -70,7 +70,7 @@ export function AdminAffiliateCodeReport() {
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1">
             <Wallet size={11} /> Ödenebilir toplam
           </div>
-          <div className="text-lg font-bold text-[oklch(0.8_0.15_150)]">
+          <div className="text-lg font-bold text-profit">
             {money(totals?.payable_cents ?? 0)}
           </div>
           <div className="text-[10px] text-muted-foreground">
@@ -148,7 +148,7 @@ export function AdminAffiliateCodeReport() {
                         {r.code}
                       </code>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-[oklch(0.82_0.15_70)]">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-warning">
                         <TriangleAlert size={11} /> kod verilmemiş
                       </span>
                     )}
@@ -179,7 +179,7 @@ export function AdminAffiliateCodeReport() {
                     )}
                   </Td>
                   <Td className="text-right">
-                    <div className="font-semibold text-[oklch(0.8_0.15_150)]">
+                    <div className="font-semibold text-profit">
                       {money(r.payable_cents)}
                     </div>
                     {!r.balance_owned && r.affiliate_id ? (
@@ -198,12 +198,12 @@ export function AdminAffiliateCodeReport() {
                         Bakiye {r.affiliate_email ?? "aynı affiliate"} satırında
                       </span>
                     ) : r.payout_missing.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.82_0.15_70)]/40 bg-[oklch(0.82_0.15_70)]/10 px-2 py-0.5 text-[10px] text-[oklch(0.82_0.15_70)]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] text-warning">
                         <TriangleAlert size={10} /> Ödeme bilgisi eksik:{" "}
                         {r.payout_missing.join(", ")}
                       </span>
                     ) : r.eligible ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-2 py-0.5 text-[10px] text-[oklch(0.75_0.19_150)]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-profit/40 bg-profit/10 px-2 py-0.5 text-[10px] text-profit">
                         <Banknote size={10} /> Ödemeye hazır
                       </span>
                     ) : (

@@ -280,11 +280,11 @@ function ScenarioLab({
             onChange={(event) => setPlatform(event.target.value)}
             className="mt-2 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] outline-none focus:border-[var(--accent-active)]"
           >
-            <option value="" className="bg-[oklch(0.20_0.035_255)]">
+            <option value="" className="bg-popover">
               Baz / ölçülmedi
             </option>
             {SCENARIO_CHANNELS.map((channel) => (
-              <option key={channel} value={channel} className="bg-[oklch(0.20_0.035_255)]">
+              <option key={channel} value={channel} className="bg-popover">
                 {channel}
               </option>
             ))}
@@ -640,7 +640,7 @@ function ProductSummary({
                   className="max-w-[240px] rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-foreground outline-none focus:border-[var(--accent-active)]"
                 >
                   {recent.map((item) => (
-                    <option key={item.key} value={item.key} className="bg-[oklch(0.20_0.035_255)]">
+                    <option key={item.key} value={item.key} className="bg-popover">
                       {item.name}
                     </option>
                   ))}
@@ -937,13 +937,13 @@ function PersonaExplorer({ result }: { result: MultiCustomerResult }) {
           onChange={(event) => update(setDecision, event.target.value as "all" | "buy" | "no")}
           className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent-active)]"
         >
-          <option value="all" className="bg-[oklch(0.20_0.035_255)]">
+          <option value="all" className="bg-popover">
             Tüm kararlar
           </option>
-          <option value="buy" className="bg-[oklch(0.20_0.035_255)]">
+          <option value="buy" className="bg-popover">
             Sadece alır
           </option>
-          <option value="no" className="bg-[oklch(0.20_0.035_255)]">
+          <option value="no" className="bg-popover">
             Sadece almaz
           </option>
         </select>
@@ -952,11 +952,11 @@ function PersonaExplorer({ result }: { result: MultiCustomerResult }) {
           onChange={(event) => update(setStyle, event.target.value)}
           className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent-active)]"
         >
-          <option value="all" className="bg-[oklch(0.20_0.035_255)]">
+          <option value="all" className="bg-popover">
             Tüm karar tarzları
           </option>
           {styles.map((option) => (
-            <option key={option} value={option} className="bg-[oklch(0.20_0.035_255)]">
+            <option key={option} value={option} className="bg-popover">
               {option}
             </option>
           ))}

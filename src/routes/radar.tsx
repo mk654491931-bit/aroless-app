@@ -71,8 +71,8 @@ const COUNTRIES = [
 function scoreColor(v: number) {
   if (v >= 80) return "var(--profit)";
   if (v >= 65) return "var(--accent-active)";
-  if (v >= 50) return "oklch(0.85 0.18 90)";
-  return "oklch(0.7 0.02 260)";
+  if (v >= 50) return "var(--warning)";
+  return "var(--muted-foreground)";
 }
 
 function RadarCard({ item, rank }: { item: RadarItem; rank: number }) {

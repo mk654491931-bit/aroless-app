@@ -40,7 +40,7 @@ export function LanguageSwitcher(): ReactElement {
         align="end"
         sideOffset={6}
         data-no-translate
-        className="w-[11rem] border-white/10 bg-[oklch(0.20_0.035_255)] p-1 text-white"
+        className="w-[11rem] border-white/10 bg-popover p-1 text-popover-foreground"
       >
         <div role="listbox" aria-label={t("language")} className="flex flex-col">
           {LANGUAGES.map((l) => (
@@ -54,7 +54,7 @@ export function LanguageSwitcher(): ReactElement {
                 setOpen(false);
               }}
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm hover:bg-white/5 ${
-                l.code === active.code ? "text-[oklch(0.85_0.15_255)]" : ""
+                l.code === active.code ? "text-brand" : ""
               }`}
             >
               <span>{l.flag}</span>

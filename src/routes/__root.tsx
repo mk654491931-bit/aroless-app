@@ -113,7 +113,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Ürün bulucu, trend radarı, kâr hesabı ve rakip analizi tek çalışma alanında. Kaynağı görünen verilerle daha bilinçli ürün kararları verin.",
       },
-      { name: "theme-color", content: "#0b0f1a" },
+      { name: "theme-color", content: "#08090a" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Aroless" },

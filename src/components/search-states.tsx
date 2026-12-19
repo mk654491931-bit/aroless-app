@@ -283,7 +283,7 @@ export function SearchErrorCard({
             <button
               type="button"
               onClick={onRetry}
-              className="press inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+              className="press inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
             >
               <RefreshCw size={15} /> {retryLabel}
             </button>
@@ -349,7 +349,7 @@ export function NoResultsCard({
             <button
               type="button"
               onClick={onRetry}
-              className="press inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+              className="press inline-flex min-h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5"
             >
               <RefreshCw size={15} /> Aynı nişle tekrar dene
             </button>
@@ -383,7 +383,7 @@ export function FinderIntroCard({
       <div className="relative inline-flex">
         <div className="absolute inset-0 rounded-full bg-[var(--brand)]/20 blur-2xl animate-pulse-soft" />
         <div className="relative grid h-20 w-20 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--brand)]/10 to-[var(--brand-2)]/10">
-          <Sparkles size={32} className="text-[oklch(0.68_0.15_255)]" />
+          <Sparkles size={32} className="text-brand" />
         </div>
       </div>
       <div>
@@ -494,7 +494,7 @@ export function SearchProgress({ label }: { label: string }) {
 
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] transition-all duration-700"
+            className="h-full bg-gradient-to-r from-brand to-brand-2 transition-all duration-700"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -507,7 +507,7 @@ export function SearchProgress({ label }: { label: string }) {
                 i < stageIdx
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                   : i === stageIdx
-                    ? "border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/15 text-[oklch(0.85_0.15_255)] animate-pulse-soft"
+                    ? "border-brand/40 bg-brand/15 text-brand animate-pulse-soft"
                     : "border-white/10 bg-white/5 text-muted-foreground"
               }`}
               title={s}

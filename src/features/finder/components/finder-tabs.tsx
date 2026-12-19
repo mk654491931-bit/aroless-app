@@ -96,14 +96,14 @@ function KitView({ kit }: { kit: SeoKit }) {
           <div className="grid md:grid-cols-2 gap-3">
             {kit.ad_copy.map((a, i) => (
               <div key={i} className="rounded-lg border border-white/10 bg-white/5 p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[oklch(0.68_0.15_255)] mb-1">
+                <div className="text-[11px] uppercase tracking-wider text-brand mb-1">
                   {a.platform}
                 </div>
                 <div className="text-sm font-semibold">{a.hook}</div>
                 <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">
                   {a.primary}
                 </p>
-                <div className="text-[11px] mt-2 inline-block rounded-full bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 border border-white/10 px-2 py-0.5">
+                <div className="text-[11px] mt-2 inline-block rounded-full bg-gradient-to-r from-brand/25 to-brand-2/25 border border-white/10 px-2 py-0.5">
                   CTA: {a.cta}
                 </div>
                 <CopyButton text={`${a.hook}\n\n${a.primary}\n\n${a.cta}`} />
@@ -186,21 +186,21 @@ export function SeoTab({
             value={product}
             onChange={(e) => setProduct(e.target.value)}
             placeholder="Product name (e.g. Portable Ice Maker XR-500)"
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           />
           <input
             value={audience}
             onChange={(e) => setAudience(e.target.value)}
             placeholder="Target audience (optional)"
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           />
           <select
             value={platform}
             onChange={(e) => setPlatform(e.target.value as Platform)}
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           >
             {PLATFORMS.map((p) => (
-              <option key={p} className="bg-[oklch(0.20_0.035_255)]">
+              <option key={p} className="bg-popover">
                 {p}
               </option>
             ))}
@@ -210,7 +210,7 @@ export function SeoTab({
           <button
             type="submit"
             disabled={mut.isPending}
-            className="rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-5 py-2.5 text-sm font-semibold text-white glow disabled:opacity-60 flex items-center gap-2"
+            className="rounded-lg bg-gradient-to-r from-brand to-brand-2 px-5 py-2.5 text-sm font-semibold text-white glow disabled:opacity-60 flex items-center gap-2"
           >
             {mut.isPending ? (
               <>
@@ -235,7 +235,7 @@ export function SeoTab({
         )}
         {!mut.isPending && !kit && (
           <div className="text-center text-sm text-muted-foreground py-16">
-            <Wand2 className="mx-auto mb-3 text-[oklch(0.68_0.15_255)]" />
+            <Wand2 className="mx-auto mb-3 text-brand" />
             Enter a product to generate a complete SEO & ad-copy kit.
           </div>
         )}
@@ -259,7 +259,7 @@ function ScriptCard({ s }: { s: CreativeScript }) {
   return (
     <article className="premium-card grain rounded-xl p-5 flex flex-col">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[11px] uppercase tracking-wider text-[oklch(0.68_0.15_255)] flex items-center gap-1">
+        <div className="text-[11px] uppercase tracking-wider text-brand flex items-center gap-1">
           <Film size={12} /> {s.format}
         </div>
         <div className="text-[10px] rounded-full bg-white/5 border border-white/10 px-2 py-0.5">
@@ -288,7 +288,7 @@ function ScriptCard({ s }: { s: CreativeScript }) {
             </ul>
           </Section>
         )}
-        <div className="text-xs inline-block rounded-full bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 border border-white/10 px-3 py-1">
+        <div className="text-xs inline-block rounded-full bg-gradient-to-r from-brand/25 to-brand-2/25 border border-white/10 px-3 py-1">
           CTA: {s.cta}
         </div>
         {s.hashtags?.length > 0 && (
@@ -379,21 +379,21 @@ export function CreativeTab({
             value={product}
             onChange={(e) => setProduct(e.target.value)}
             placeholder="Product name"
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           />
           <input
             value={audience}
             onChange={(e) => setAudience(e.target.value)}
             placeholder="Audience (optional)"
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           />
           <select
             value={platform}
             onChange={(e) => setPlatform(e.target.value as Platform)}
-            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="rounded-lg bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           >
             {PLATFORMS.map((p) => (
-              <option key={p} className="bg-[oklch(0.20_0.035_255)]">
+              <option key={p} className="bg-popover">
                 {p}
               </option>
             ))}
@@ -403,7 +403,7 @@ export function CreativeTab({
           <button
             type="submit"
             disabled={mut.isPending}
-            className="rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-5 py-2.5 text-sm font-semibold text-white glow disabled:opacity-60 flex items-center gap-2"
+            className="rounded-lg bg-gradient-to-r from-brand to-brand-2 px-5 py-2.5 text-sm font-semibold text-white glow disabled:opacity-60 flex items-center gap-2"
           >
             {mut.isPending ? (
               <>
@@ -428,7 +428,7 @@ export function CreativeTab({
         )}
         {!mut.isPending && scripts.length === 0 && (
           <div className="text-center text-sm text-muted-foreground py-16">
-            <Film className="mx-auto mb-3 text-[oklch(0.68_0.15_255)]" />
+            <Film className="mx-auto mb-3 text-brand" />
             Enter a product to generate viral short-form video scripts.
           </div>
         )}
@@ -523,7 +523,7 @@ export function LibraryTab({
 
       {!loading && favorites.length === 0 && (
         <div className="text-center text-sm text-muted-foreground py-16">
-          <Bookmark className="mx-auto mb-3 text-[oklch(0.68_0.15_255)]" />
+          <Bookmark className="mx-auto mb-3 text-brand" />
           Your library is empty. Tap the heart icon on any product to save it here.
         </div>
       )}
@@ -554,7 +554,7 @@ export function LibraryTab({
                   {f.tags?.map((tag) => (
                     <span
                       key={tag}
-                      className="text-[10px] px-1.5 py-0.5 rounded-full border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 text-[oklch(0.78_0.13_255)]"
+                      className="text-[10px] px-1.5 py-0.5 rounded-full border border-brand/30 bg-brand/10 text-brand"
                     >
                       {tag}
                     </span>
@@ -616,7 +616,7 @@ export function LibraryTab({
                   </button>
                   <button
                     onClick={() => onCreative(p.name)}
-                    className="rounded-lg border border-white/10 bg-gradient-to-r from-[oklch(0.62_0.17_255)]/20 to-[oklch(0.52_0.15_262)]/20 hover:from-[oklch(0.62_0.17_255)]/35 hover:to-[oklch(0.52_0.15_262)]/35 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5"
+                    className="rounded-lg border border-white/10 bg-gradient-to-r from-brand/20 to-brand-2/20 hover:from-brand/35 hover:to-brand-2/35 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5"
                   >
                     <Film size={12} /> Reels
                   </button>

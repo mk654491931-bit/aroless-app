@@ -3,8 +3,8 @@ import { Coins, Gamepad2, Gift } from "lucide-react";
 type Kind = "credit" | "sim" | "free";
 
 const STYLES: Record<Kind, string> = {
-  credit: "border-[oklch(0.85_0.18_90)]/40 bg-[oklch(0.85_0.18_90)]/10 text-[oklch(0.88_0.16_90)]",
-  sim: "border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/10 text-[oklch(0.86_0.10_255)]",
+  credit: "border-warning/40 bg-warning/10 text-warning",
+  sim: "border-brand/40 bg-brand/10 text-brand",
   free: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
 };
 

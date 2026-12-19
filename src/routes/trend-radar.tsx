@@ -124,12 +124,12 @@ type Synthesis = {
 };
 
 const SOURCES: { id: TrendSource; label: string; color: string }[] = [
-  { id: "Google", label: "Google", color: "#38bdf8" },
-  { id: "Amazon", label: "Amazon", color: "#f59e0b" },
-  { id: "TikTok", label: "TikTok", color: "#f43f5e" },
-  { id: "Yandex", label: "Yandex", color: "#a78bfa" },
-  { id: "RSS", label: "RSS / Webhook", color: "#34d399" },
-  { id: "GitHub", label: "GitHub Repos", color: "#a855f7" },
+  { id: "Google", label: "Google", color: "#1f9d61" },
+  { id: "Amazon", label: "Amazon", color: "#0b6b43" },
+  { id: "TikTok", label: "TikTok", color: "#6b756f" },
+  { id: "Yandex", label: "Yandex", color: "#2f3a34" },
+  { id: "RSS", label: "RSS / Webhook", color: "#4f8f70" },
+  { id: "GitHub", label: "GitHub Repos", color: "#0b0d0c" },
 ];
 const REGIONS = ["GLOBAL", "US", "GB", "DE", "FR", "TR", "CA", "AU", "NL", "IT", "ES"];
 const CATEGORIES = ["General", "Electronics", "Home", "Beauty", "Sports", "Toys", "Pet", "Fashion"];
@@ -150,7 +150,7 @@ async function api(body: Record<string, unknown>) {
   return j;
 }
 
-const srcColor = (s: string) => SOURCES.find((x) => x.id === s)?.color ?? "#94a3b8";
+const srcColor = (s: string) => SOURCES.find((x) => x.id === s)?.color ?? "#6b756f";
 
 /** Tarama/analiz sonucunu sekme içinde sakla: modül yeniden açıldığında boş görünmesin. */
 const FEED_TTL_MS = 6 * 60 * 60 * 1000;
@@ -196,7 +196,7 @@ function StatusDot({ ok }: { ok: boolean }) {
 function ScoreRing({ value }: { value: number }) {
   const r = 22,
     c = 2 * Math.PI * r;
-  const tone = value >= 75 ? "#34d399" : value >= 55 ? "#38bdf8" : "#f59e0b";
+  const tone = value >= 75 ? "#1f9d61" : value >= 55 ? "#6b756f" : "#d9534f";
   return (
     <svg viewBox="0 0 60 60" className="size-14 -rotate-90">
       <circle
@@ -465,7 +465,7 @@ function TrendRadar() {
       subtitle="Google, Amazon, TikTok, Yandex ve GitHub sinyalleri + açık RSS/webhook akışları; Gemini, Groq, OpenRouter, Hugging Face, Cerebras ve SambaNova anahtar havuzuyla tek bir talep skorunda birleşiyor."
     >
       {/* ------------------------------------------------ live control panel */}
-      <Card className="lg:col-span-2 border-white/10 bg-slate-950/60">
+      <Card className="lg:col-span-2">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <RadioTower size={16} className="text-cyan-400" /> Live Automated Sync & AI Control
@@ -594,7 +594,7 @@ function TrendRadar() {
             <Button
               onClick={runAnalysis}
               disabled={analyzing}
-              className="bg-cyan-500 text-slate-950 hover:bg-cyan-400"
+              className="bg-[var(--brand)] text-white hover:brightness-110"
             >
               {analyzing ? <Loader2 className="animate-spin" size={15} /> : <Sparkles size={15} />}{" "}
               Run Deep AI Analysis
@@ -617,7 +617,7 @@ function TrendRadar() {
       </Card>
 
       {/* -------------------------------------------------- AI synthesis hero */}
-      <Card className="lg:col-span-2 border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-950/60 to-slate-950/60">
+      <Card className="lg:col-span-2">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Brain size={16} className="text-cyan-400" /> AI Cross-Platform Synthesis
@@ -748,7 +748,7 @@ function TrendRadar() {
       </Card>
 
       {/* ------------------------------------------------------------ charts */}
-      <Card className="border-white/10 bg-slate-950/60">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <TrendingUp size={16} className="text-emerald-400" /> Multi-Source Growth Comparison
@@ -762,11 +762,11 @@ function TrendRadar() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={growthChart}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.07)" />
-                <XAxis dataKey="rank" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
+                <XAxis dataKey="rank" stroke="#6b756f" fontSize={11} />
+                <YAxis stroke="#6b756f" fontSize={11} />
                 <RTooltip
                   contentStyle={{
-                    background: "#0f172a",
+                    background: "#0b0c0b",
                     border: "1px solid rgba(255,255,255,.12)",
                     borderRadius: 10,
                     fontSize: 12,
@@ -792,7 +792,7 @@ function TrendRadar() {
         </CardContent>
       </Card>
 
-      <Card className="border-white/10 bg-slate-950/60">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Globe size={16} className="text-violet-400" /> Platform Distribution Matrix
@@ -818,7 +818,7 @@ function TrendRadar() {
                   </Pie>
                   <RTooltip
                     contentStyle={{
-                      background: "#0f172a",
+                      background: "#0b0c0b",
                       border: "1px solid rgba(255,255,255,.12)",
                       borderRadius: 10,
                       fontSize: 12,
@@ -829,11 +829,11 @@ function TrendRadar() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={distribution}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.07)" />
-                  <XAxis dataKey="id" stroke="#64748b" fontSize={10} />
-                  <YAxis stroke="#64748b" fontSize={10} />
+                  <XAxis dataKey="id" stroke="#6b756f" fontSize={10} />
+                  <YAxis stroke="#6b756f" fontSize={10} />
                   <RTooltip
                     contentStyle={{
-                      background: "#0f172a",
+                      background: "#0b0c0b",
                       border: "1px solid rgba(255,255,255,.12)",
                       borderRadius: 10,
                       fontSize: 12,
@@ -854,7 +854,7 @@ function TrendRadar() {
       </Card>
 
       {/* --------------------------------------------------------- trend feed */}
-      <Card className="lg:col-span-2 border-white/10 bg-slate-950/60">
+      <Card className="lg:col-span-2">
         <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">

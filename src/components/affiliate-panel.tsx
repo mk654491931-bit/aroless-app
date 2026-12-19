@@ -28,15 +28,15 @@ import { DEFAULT_COMMISSION_RATE_PCT, type PayoutMethod } from "@/lib/affiliate"
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   pending: {
     label: "İncelemede",
-    cls: "border-[oklch(0.72_0.15_70)]/50 bg-[oklch(0.72_0.15_70)]/10 text-[oklch(0.82_0.15_70)]",
+    cls: "border-warning/50 bg-warning/10 text-warning",
   },
   verified: {
     label: "Onaylı Affiliate",
-    cls: "border-[oklch(0.75_0.19_150)]/50 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.75_0.19_150)]",
+    cls: "border-profit/50 bg-profit/10 text-profit",
   },
   revoked: {
     label: "Askıya alındı",
-    cls: "border-[oklch(0.68_0.20_25)]/50 bg-[oklch(0.68_0.20_25)]/10 text-[oklch(0.72_0.19_25)]",
+    cls: "border-destructive/50 bg-destructive/10 text-destructive",
   },
 };
 
@@ -169,10 +169,10 @@ export function AffiliatePanel() {
   };
 
   return (
-    <div className="glass rounded-2xl p-5 border border-[oklch(0.62_0.17_255)]/20">
+    <div className="glass rounded-2xl p-5 border border-brand/20">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <Megaphone size={18} className="text-[oklch(0.62_0.17_255)]" />
+          <Megaphone size={18} className="text-brand" />
           <h2 className="font-semibold">Affiliate Programı · Mikro-influencer</h2>
         </div>
         {status && meta && (
@@ -232,7 +232,7 @@ export function AffiliatePanel() {
                     onChange={(e) => setAudience(e.target.value)}
                     maxLength={300}
                     placeholder="Ör. ABD'li e-ticaret satıcıları, ~25K takipçi"
-                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                   />
                 </label>
                 <label className="text-xs">
@@ -244,7 +244,7 @@ export function AffiliatePanel() {
                     onChange={(e) => setChannels(e.target.value)}
                     maxLength={300}
                     placeholder="Ör. YouTube + newsletter"
-                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                   />
                 </label>
                 <label className="text-xs sm:col-span-2">
@@ -256,7 +256,7 @@ export function AffiliatePanel() {
                     onChange={(e) => setSocialHandle(e.target.value)}
                     maxLength={160}
                     placeholder="@kanalim veya kanal linki"
-                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                    className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                   />
                 </label>
               </div>
@@ -272,7 +272,7 @@ export function AffiliatePanel() {
                     href="/legal/affiliate-program-sartlari"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-[oklch(0.75_0.17_255)] underline underline-offset-2"
+                    className="font-medium text-brand underline underline-offset-2"
                   >
                     Affiliate program şartlarını
                   </a>{" "}
@@ -289,7 +289,7 @@ export function AffiliatePanel() {
               <button
                 type="submit"
                 disabled={!terms || apply.isPending}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {apply.isPending ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -309,7 +309,7 @@ export function AffiliatePanel() {
           )}
 
           {status === "revoked" && (
-            <p className="mt-4 rounded-xl border border-[oklch(0.68_0.20_25)]/30 bg-[oklch(0.68_0.20_25)]/10 p-4 text-sm">
+            <p className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm">
               Affiliate yetkin şu anda <b>askıda</b>. Soruların için destek ekibiyle iletişime geç.
             </p>
           )}
@@ -319,14 +319,14 @@ export function AffiliatePanel() {
             <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-semibold">
-                  <Wallet size={15} className="text-[oklch(0.62_0.17_255)]" /> Ödeme bilgin
+                  <Wallet size={15} className="text-brand" /> Ödeme bilgin
                 </div>
                 {payout?.ready ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-2 py-0.5 text-[11px] font-semibold text-[oklch(0.8_0.15_150)]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-profit/40 bg-profit/10 px-2 py-0.5 text-[11px] font-semibold text-profit">
                     <BadgeCheck size={12} /> Hazır
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.72_0.15_70)]/50 bg-[oklch(0.72_0.15_70)]/10 px-2 py-0.5 text-[11px] font-semibold text-[oklch(0.85_0.1_70)]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">
                     <TriangleAlert size={12} /> Eksik
                   </span>
                 )}
@@ -371,7 +371,7 @@ export function AffiliatePanel() {
                     <select
                       value={payMethod}
                       onChange={(e) => setPayMethod(e.target.value as PayoutMethod)}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                     >
                       <option value="wise">Wise</option>
                       <option value="iban">IBAN (banka havalesi)</option>
@@ -386,7 +386,7 @@ export function AffiliatePanel() {
                       maxLength={160}
                       required
                       placeholder="Ad Soyad"
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                     />
                   </label>
                   {(payMethod === "iban" || payMethod === "wise") && (
@@ -399,7 +399,7 @@ export function AffiliatePanel() {
                         onChange={(e) => setIban(e.target.value)}
                         maxLength={64}
                         placeholder="TR\.\."
-                        className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                        className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm outline-none focus:border-brand"
                       />
                     </label>
                   )}
@@ -414,7 +414,7 @@ export function AffiliatePanel() {
                         onChange={(e) => setWiseEmail(e.target.value)}
                         maxLength={200}
                         placeholder="sen@ornek.com"
-                        className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                        className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                       />
                     </label>
                   )}
@@ -426,14 +426,14 @@ export function AffiliatePanel() {
                       value={taxId}
                       onChange={(e) => setTaxId(e.target.value)}
                       maxLength={64}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                     />
                   </label>
                   <div className="sm:col-span-2">
                     <button
                       type="submit"
                       disabled={savePayout.isPending || !accountHolder.trim()}
-                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {savePayout.isPending ? (
                         <Loader2 size={14} className="animate-spin" />
@@ -472,7 +472,7 @@ export function AffiliatePanel() {
 
               {/* Kod atanmadan önce ne paylaşabileceği DÜRÜSTÇE söylenir. */}
               {!affiliateLink && inviteLink && (
-                <p className="mt-2 rounded-xl border border-[oklch(0.72_0.15_70)]/30 bg-[oklch(0.72_0.15_70)]/10 p-3 text-xs text-[oklch(0.85_0.1_70)]">
+                <p className="mt-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
                   Sana özel <b>affiliate kodun henüz tanımlanmadı</b> — yönetici kodunu
                   tanımladığında burada görünür. O zamana kadar {link} paylaşabilirsin: bu davet
                   programıdır (en fazla 2 arkadaş · 1 kredi) ve %
@@ -498,11 +498,11 @@ export function AffiliatePanel() {
                     {money(data?.pending_cents)}
                   </div>
                 </div>
-                <div className="min-w-0 rounded-xl border border-[oklch(0.75_0.19_150)]/30 bg-[oklch(0.75_0.19_150)]/10 p-3">
+                <div className="min-w-0 rounded-xl border border-profit/30 bg-profit/10 p-3">
                   <div className="flex items-start gap-1.5 text-xs leading-tight text-muted-foreground">
                     <BadgeCheck size={13} className="mt-0.5 shrink-0" /> Ödenebilir
                   </div>
-                  <div className="text-xl font-bold tabular-nums text-[oklch(0.8_0.15_150)] sm:text-2xl">
+                  <div className="text-xl font-bold tabular-nums text-profit sm:text-2xl">
                     {money(data?.payable_cents)}
                   </div>
                 </div>
@@ -568,7 +568,7 @@ export function AffiliatePanel() {
               <div
                 className={`mt-3 flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs ${
                   data?.payout_eligible
-                    ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.85_0.12_150)]"
+                    ? "border-profit/40 bg-profit/10 text-profit"
                     : "border-white/10 bg-white/[0.03] text-muted-foreground"
                 }`}
               >
@@ -597,9 +597,9 @@ export function AffiliatePanel() {
 
               {/* Kendi promo kodunun performansı — yalnızca toplamlar. */}
               {promoQ.data && (
-                <div className="mt-4 rounded-xl border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/[0.06] p-4">
+                <div className="mt-4 rounded-xl border border-brand/30 bg-brand/[0.06] p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Ticket size={14} className="text-[oklch(0.75_0.19_150)]" />
+                    <Ticket size={14} className="text-profit" />
                     <span className="text-sm font-semibold">Promo kodun</span>
                     <code className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs">
                       {promoQ.data.code}
@@ -667,9 +667,9 @@ export function AffiliatePanel() {
                           <span
                             className={`rounded-full border px-2 py-0.5 text-[10px] ${
                               c.status === "paid"
-                                ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.75_0.19_150)]"
+                                ? "border-profit/40 bg-profit/10 text-profit"
                                 : c.status === "reversed"
-                                  ? "border-[oklch(0.68_0.20_25)]/40 bg-[oklch(0.68_0.20_25)]/10 text-[oklch(0.72_0.19_25)]"
+                                  ? "border-destructive/40 bg-destructive/10 text-destructive"
                                   : "border-white/10 bg-white/5 text-muted-foreground"
                             }`}
                           >
@@ -683,7 +683,7 @@ export function AffiliatePanel() {
                             className={`font-semibold ${
                               c.status === "reversed"
                                 ? "text-muted-foreground line-through"
-                                : "text-[oklch(0.75_0.19_150)]"
+                                : "text-profit"
                             }`}
                           >
                             +${(c.commission_cents / 100).toFixed(2)}

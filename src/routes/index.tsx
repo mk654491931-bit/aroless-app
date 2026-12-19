@@ -584,7 +584,7 @@ function Dashboard() {
                 className="morph-pill heartbeat hidden md:flex items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3 py-1.5"
                 title={`Harcanabilir jeton: ${balances.total} — ${creditBreakdownLabel(balances)}`}
               >
-                <Coins size={14} className="morph-icon text-[oklch(0.85_0.18_90)]" />
+                <Coins size={14} className="morph-icon text-warning" />
                 <span className="text-sm font-semibold">{credits}</span>
                 <span className="text-xs text-muted-foreground">{t("credits")}</span>
               </div>
@@ -625,14 +625,14 @@ function Dashboard() {
               </Link>
               <button
                 onClick={() => setShowPricing(true)}
-                className="morph-pill shrink-0 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-3 py-1.5 text-xs font-semibold glow"
+                className="morph-pill shrink-0 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-1.5 text-xs font-semibold glow"
               >
                 {t("upgrade")}
               </button>
               {isAdmin && (
                 <Link
                   to="/admin"
-                  className="morph-pill heartbeat hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-[oklch(0.62_0.17_255)]/50 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1.5 text-xs font-semibold shrink-0"
+                  className="morph-pill heartbeat hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-brand/50 bg-brand/10 px-3 py-1.5 text-xs font-semibold shrink-0"
                   title="Admin Dashboard"
                 >
                   <Shield size={13} className="morph-icon" /> {t("admin")}
@@ -776,13 +776,13 @@ function Dashboard() {
                         <select
                           value={targetCountry}
                           onChange={(e) => setTargetCountry(e.target.value)}
-                          className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-[oklch(0.62_0.17_255)]"
+                          className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-brand"
                         >
                           {TARGET_COUNTRIES.map((c) => (
                             <option
                               key={c.code}
                               value={c.code}
-                              className="bg-[oklch(0.20_0.035_255)]"
+                              className="bg-popover"
                             >
                               {c.flag} {c.label}
                             </option>
@@ -803,7 +803,7 @@ function Dashboard() {
                                 onClick={() => setBudget(b)}
                                 className={`rounded-lg border px-2.5 py-2 text-center text-xs transition ${
                                   on
-                                    ? "border-[oklch(0.62_0.17_255)] bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 text-foreground shadow-[0_0_18px_-8px_color-mix(in_oklab,var(--brand)_80%,transparent)]"
+                                    ? "border-brand bg-gradient-to-r from-brand/25 to-brand-2/25 text-foreground shadow-[0_0_18px_-8px_color-mix(in_oklab,var(--brand)_80%,transparent)]"
                                     : "border-white/10 bg-white/5 text-muted-foreground hover:border-white/25 hover:text-foreground"
                                 }`}
                               >
@@ -826,7 +826,7 @@ function Dashboard() {
                         <SlidersHorizontal size={15} className="text-[var(--accent-active)]" />
                         Advanced filters
                         {advancedSelectionCount > 0 && (
-                          <span className="rounded-full border border-[oklch(0.62_0.17_255)]/45 bg-[oklch(0.62_0.17_255)]/15 px-1.5 py-0.5 text-[10px] text-[oklch(0.86_0.10_255)]">
+                          <span className="rounded-full border border-brand/45 bg-brand/15 px-1.5 py-0.5 text-[10px] text-brand">
                             {advancedSelectionCount} active
                           </span>
                         )}
@@ -850,7 +850,7 @@ function Dashboard() {
                             <select
                               value={category}
                               onChange={(e) => setCategory(e.target.value)}
-                              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-[oklch(0.62_0.17_255)]"
+                              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-brand"
                             >
                               {[
                                 "Any",
@@ -864,7 +864,7 @@ function Dashboard() {
                                 "Outdoor",
                                 "Kitchen",
                               ].map((c) => (
-                                <option key={c} className="bg-[oklch(0.20_0.035_255)]">
+                                <option key={c} className="bg-popover">
                                   {c}
                                 </option>
                               ))}
@@ -878,7 +878,7 @@ function Dashboard() {
                               value={audience}
                               onChange={(e) => setAudience(e.target.value)}
                               placeholder={t("audience_placeholder")}
-                              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-[oklch(0.62_0.17_255)]"
+                              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none transition focus:border-brand"
                             />
                           </div>
                         </div>
@@ -903,12 +903,12 @@ function Dashboard() {
                                   onClick={() => setEngine(e.id)}
                                   className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                                     on
-                                      ? "border-[oklch(0.62_0.17_255)] bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 text-foreground shadow-[0_0_14px_-4px_color-mix(in_oklab,var(--brand)_85%,transparent)]"
+                                      ? "border-brand bg-gradient-to-r from-brand/25 to-brand-2/25 text-foreground shadow-[0_0_14px_-4px_color-mix(in_oklab,var(--brand)_85%,transparent)]"
                                       : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
                                   }`}
                                 >
                                   {on && (
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[oklch(0.72_0.14_255)] animate-pulse-soft" />
+                                    <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse-soft" />
                                   )}
                                   {e.label}
                                 </button>
@@ -930,7 +930,7 @@ function Dashboard() {
                               <button
                                 type="button"
                                 onClick={() => setRecoOpen((v) => !v)}
-                                className="normal-case tracking-normal text-[11px] inline-flex items-center gap-1 rounded-full border border-[oklch(0.62_0.17_255)]/45 bg-[oklch(0.62_0.17_255)]/12 px-2.5 py-1 text-[oklch(0.86_0.10_255)] hover:bg-[oklch(0.62_0.17_255)]/22"
+                                className="normal-case tracking-normal text-[11px] inline-flex items-center gap-1 rounded-full border border-brand/45 bg-brand/12 px-2.5 py-1 text-brand hover:bg-brand/22"
                               >
                                 {countryName(effectiveCountry)} için öner
                                 <ChevronDown
@@ -944,7 +944,7 @@ function Dashboard() {
                                     className="fixed inset-0 z-30"
                                     onClick={() => setRecoOpen(false)}
                                   />
-                                  <div className="absolute right-0 z-40 mt-1 max-h-64 w-56 overflow-auto rounded-xl border border-white/10 bg-[oklch(0.20_0.035_255)] p-1 shadow-2xl">
+                                  <div className="absolute right-0 z-40 mt-1 max-h-64 w-56 overflow-auto rounded-xl border border-white/10 bg-popover p-1 shadow-2xl">
                                     {TARGET_COUNTRIES.map((c) => (
                                       <button
                                         key={c.code}
@@ -982,7 +982,7 @@ function Dashboard() {
                                     on
                                       ? blocked
                                         ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
-                                        : "border-[oklch(0.62_0.17_255)] bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 text-foreground shadow-[0_0_18px_-6px_color-mix(in_oklab,var(--brand)_70%,transparent)]"
+                                        : "border-brand bg-gradient-to-r from-brand/25 to-brand-2/25 text-foreground shadow-[0_0_18px_-6px_color-mix(in_oklab,var(--brand)_70%,transparent)]"
                                       : blocked
                                         ? "border-white/5 bg-white/[0.02] text-muted-foreground/50 line-through"
                                         : fit === "native"
@@ -1064,7 +1064,7 @@ function Dashboard() {
                             type="checkbox"
                             checked={useGithubTrends}
                             onChange={(e) => setUseGithubTrends(e.target.checked)}
-                            className="h-4 w-4 accent-[oklch(0.62_0.17_255)]"
+                            className="h-4 w-4 accent-brand"
                           />
                           <label
                             htmlFor="use-github-trends"
@@ -1341,7 +1341,7 @@ function Dashboard() {
                                   data-active={band === b.id}
                                   className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-medium transition sm:min-h-0 ${
                                     band === b.id
-                                      ? "border-[oklch(0.62_0.17_255)]/60 bg-[oklch(0.62_0.17_255)]/15 text-[oklch(0.78_0.13_255)]"
+                                      ? "border-brand/60 bg-brand/15 text-brand"
                                       : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                                   }`}
                                 >

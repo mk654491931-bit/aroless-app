@@ -87,7 +87,7 @@ function AffiliatePanelPage() {
       <header className="sticky top-0 z-40 border-b border-white/10 glass">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg glow bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg glow bg-gradient-to-br from-brand to-brand-2">
               <Handshake size={18} className="text-white" />
             </div>
             <div className="min-w-0">

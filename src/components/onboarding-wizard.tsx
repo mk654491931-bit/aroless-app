@@ -227,7 +227,7 @@ export function OnboardingWizard({
       <div lang="tr" translate="no" className="glass w-full max-w-xl rounded-2xl p-6">
         <div className="flex items-start justify-between">
           <div className="inline-flex items-center gap-2">
-            <Rocket size={18} className="text-[oklch(0.68_0.15_255)]" />
+            <Rocket size={18} className="text-brand" />
             <span className="text-sm font-semibold uppercase tracking-wide">Hızlı kurulum</span>
           </div>
           <button

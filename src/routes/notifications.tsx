@@ -97,7 +97,7 @@ function NotificationsPage() {
       <header className="border-b border-white/10 glass sticky top-0 z-40">
         <div className="max-w-3xl mx-auto px-3 py-3 flex items-center justify-between gap-2 sm:px-4 sm:gap-3">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-lg glow bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] flex items-center justify-center">
+            <div className="h-9 w-9 rounded-lg glow bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
               <Sparkles size={18} className="text-white" />
             </div>
             <div className="font-bold">Notifications</div>
@@ -158,7 +158,7 @@ function NotificationsPage() {
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAll}
-                className="inline-flex items-center gap-1.5 text-xs text-[oklch(0.85_0.15_255)] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs text-brand hover:underline"
                 aria-label="Mark all read"
               >
                 <Check size={14} /> <span className="hidden sm:inline">Mark all read</span>

@@ -84,22 +84,22 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 const COLORS = [
-  "oklch(0.62 0.17 255)",
-  "oklch(0.52 0.15 262)",
-  "oklch(0.75 0.18 200)",
-  "oklch(0.78 0.16 90)",
-  "oklch(0.70 0.20 25)",
+  "oklch(0.55 0.13 155)",
+  "oklch(0.42 0.10 155)",
+  "oklch(0.62 0.07 165)",
+  "oklch(0.55 0 0)",
+  "oklch(0.62 0.17 25)",
 ];
 
 /** Shared tooltip look so every chart is consistent (kills 5x duplication). */
 const TOOLTIP_STYLE = {
-  background: "oklch(0.20 0.035 255)",
+  background: "oklch(0.16 0 0)",
   border: "1px solid oklch(1 0 0 / 0.1)",
   borderRadius: 8,
 } as const;
 
-const AXIS_STROKE = "oklch(0.72 0.03 255)";
-const BRAND = "oklch(0.75 0.18 255)";
+const AXIS_STROKE = "oklch(0.58 0 0)";
+const BRAND = "oklch(0.55 0.13 155)";
 const GRID_STROKE = "oklch(1 0 0 / 0.06)";
 
 type ProfileView = {
@@ -309,14 +309,14 @@ function DashboardPage() {
     <main className="max-w-7xl mx-auto px-3 py-6 space-y-4 sm:px-4 sm:py-8 sm:space-y-6">
       {/* ── Hero: greeting + profile + status + quick actions ───────────── */}
       <header className="glass relative overflow-hidden rounded-2xl p-4 sm:p-6">
-        <div className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-[oklch(0.62_0.17_255)]/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-[oklch(0.52_0.15_262)]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-brand/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full bg-brand-2/10 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span
                 aria-hidden
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-sm font-bold text-white shadow-[0_0_20px_-6px_color-mix(in_oklab,var(--brand)_70%,transparent)]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-2 text-sm font-bold text-white shadow-[0_0_20px_-6px_color-mix(in_oklab,var(--brand)_70%,transparent)]"
               >
                 {initialsOf(email)}
               </span>
@@ -351,14 +351,14 @@ function DashboardPage() {
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Kredi bakiyesi
               </div>
-              <div className="text-lg font-bold leading-tight text-[oklch(0.85_0.15_255)]">
+              <div className="text-lg font-bold leading-tight text-brand">
                 {credits.toLocaleString()}
               </div>
             </div>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                 paid
-                  ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.75_0.19_150)]"
+                  ? "border-profit/40 bg-profit/10 text-profit"
                   : "border-white/10 bg-white/5 text-muted-foreground"
               }`}
             >
@@ -411,7 +411,7 @@ function DashboardPage() {
       <section className="glass rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <span className="text-[oklch(0.85_0.15_255)]">
+            <span className="text-brand">
               <Wrench size={15} />
             </span>{" "}
             Son araç analizleri
@@ -456,7 +456,7 @@ function DashboardPage() {
             otomatik geri yüklenir.
             <Link
               to="/tools"
-              className="ms-2 inline-flex items-center gap-1 text-[oklch(0.85_0.15_255)] hover:underline"
+              className="ms-2 inline-flex items-center gap-1 text-brand hover:underline"
             >
               Araç merkezine git <ArrowUpRight size={11} />
             </Link>
@@ -469,7 +469,7 @@ function DashboardPage() {
                   <Link
                     to={toolRoute(run.toolId)}
                     hash={run.toolId}
-                    className="flex min-w-0 items-center gap-2 font-medium hover:text-[oklch(0.85_0.15_255)]"
+                    className="flex min-w-0 items-center gap-2 font-medium hover:text-brand"
                   >
                     <span className="truncate">{run.title}</span>
                     {run.result.verdict && (
@@ -757,7 +757,7 @@ function DashboardPage() {
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-2.5">
                     {!n.read && (
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[oklch(0.72_0.16_255)]" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                     )}
                     <div className="min-w-0">
                       <div className="truncate font-medium">{n.title}</div>
@@ -775,7 +775,7 @@ function DashboardPage() {
           )}
           <Link
             to="/notifications"
-            className="mt-3 inline-flex items-center gap-1 text-xs text-[oklch(0.85_0.15_255)] hover:underline"
+            className="mt-3 inline-flex items-center gap-1 text-xs text-brand hover:underline"
           >
             Tüm bildirimleri gör <ArrowUpRight size={12} />
           </Link>
@@ -839,7 +839,7 @@ function QuickAction({
       to={to}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
         primary
-          ? "bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white hover:brightness-110"
+          ? "bg-gradient-to-r from-brand to-brand-2 text-white hover:brightness-110"
           : "border border-white/10 bg-white/5 text-foreground hover:bg-white/10"
       }`}
     >
@@ -863,8 +863,8 @@ const Kpi = memo(function Kpi({
     <div className="glass rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-white/20 sm:p-5">
       <div className="flex items-center justify-between">
         <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25">
-          <Icon size={14} className="text-[oklch(0.85_0.15_255)]" />
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand/25 to-brand-2/25">
+          <Icon size={14} className="text-brand" />
         </div>
       </div>
       <div className="mt-2 text-xl font-bold sm:mt-3 sm:text-2xl">{value.toLocaleString()}</div>
@@ -887,7 +887,7 @@ const ChartCard = memo(function ChartCard({
   return (
     <div className={`glass rounded-2xl p-4 sm:p-5 ${className}`}>
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-        <span className="text-[oklch(0.85_0.15_255)]">{icon}</span> {title}
+        <span className="text-brand">{icon}</span> {title}
       </h2>
       {children}
     </div>

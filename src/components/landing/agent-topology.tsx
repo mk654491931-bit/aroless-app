@@ -57,7 +57,7 @@ export function AgentTopology() {
     new Set(EDGES.filter((e) => e.from === id || e.to === id).flatMap((e) => [e.from, e.to]));
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0F1117]/70 p-4 backdrop-blur-xl sm:p-6">
+    <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0b0c0b]/70 p-4 backdrop-blur-xl sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
           <GitBranch size={15} className="text-indigo-300" /> Agent topology

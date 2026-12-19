@@ -39,15 +39,15 @@ import { createPromoCode } from "@/lib/promo.functions";
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   pending: {
     label: "Bekliyor",
-    cls: "border-[oklch(0.72_0.15_70)]/50 bg-[oklch(0.72_0.15_70)]/10 text-[oklch(0.82_0.15_70)]",
+    cls: "border-warning/50 bg-warning/10 text-warning",
   },
   verified: {
     label: "Onaylı",
-    cls: "border-[oklch(0.75_0.19_150)]/50 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.75_0.19_150)]",
+    cls: "border-profit/50 bg-profit/10 text-profit",
   },
   revoked: {
     label: "Askıda",
-    cls: "border-[oklch(0.68_0.20_25)]/50 bg-[oklch(0.68_0.20_25)]/10 text-[oklch(0.72_0.19_25)]",
+    cls: "border-destructive/50 bg-destructive/10 text-destructive",
   },
 };
 
@@ -270,7 +270,7 @@ export function AdminAffiliates() {
     <section id="admin-affiliates" className="glass rounded-2xl overflow-hidden">
       <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
         <h2 className="font-semibold flex items-center gap-2">
-          <Megaphone size={16} className="text-[oklch(0.62_0.17_255)]" /> Affiliate Programı
+          <Megaphone size={16} className="text-brand" /> Affiliate Programı
         </h2>
         <span className="text-xs text-muted-foreground">
           {rows.filter((r) => r.status === "verified").length} onaylı ·{" "}
@@ -325,7 +325,7 @@ export function AdminAffiliates() {
             onChange={(e) => setEmail(e.target.value)}
             required
             placeholder="influencer@ornek.com"
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
           />
         </label>
         <label className="text-xs">
@@ -339,13 +339,13 @@ export function AdminAffiliates() {
             value={rate}
             onChange={(e) => setRate(e.target.value)}
             placeholder={String(DEFAULT_COMMISSION_RATE_PCT)}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
           />
         </label>
         <button
           type="submit"
           disabled={designate.isPending}
-          className="self-end inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="self-end inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {designate.isPending ? (
             <Loader2 size={14} className="animate-spin" />
@@ -363,8 +363,8 @@ export function AdminAffiliates() {
 
         {/* Üretilen kod: admin'in kopyalayıp influencer'a gönderebilmesi için. */}
         {issued && (
-          <div className="sm:col-span-3 flex flex-wrap items-center gap-2 rounded-lg border border-[oklch(0.75_0.19_150)]/30 bg-[oklch(0.75_0.19_150)]/10 px-3 py-2 text-xs">
-            <Ticket size={13} className="text-[oklch(0.75_0.19_150)]" />
+          <div className="sm:col-span-3 flex flex-wrap items-center gap-2 rounded-lg border border-profit/30 bg-profit/10 px-3 py-2 text-xs">
+            <Ticket size={13} className="text-profit" />
             <span>
               <b>{issued.email}</b> için kod hazır:
             </span>
@@ -607,7 +607,7 @@ function FragmentRow({
         <td className="px-5 py-3 text-right">
           <div className="font-semibold">{money(row.pending_cents)}</div>
           <div className="text-[10px] text-muted-foreground">{row.pending_count} işlem</div>
-          <div className="text-[10px] text-[oklch(0.8_0.15_150)]">
+          <div className="text-[10px] text-profit">
             ödenebilir {money(row.payable_cents)}
           </div>
           {row.held_cents > 0 && (
@@ -635,12 +635,12 @@ function FragmentRow({
                 : t("affiliate.row_no_date")}
             </div>
           ) : (
-            <div className="text-[10px] text-[oklch(0.82_0.15_70)]">
+            <div className="text-[10px] text-warning">
               {t("affiliate.row_never_paid")}
             </div>
           )}
           {row.reversed_cents > 0 && (
-            <div className="text-[10px] text-[oklch(0.72_0.19_25)]">
+            <div className="text-[10px] text-destructive">
               −{money(row.reversed_cents)} iade
             </div>
           )}
@@ -651,7 +651,7 @@ function FragmentRow({
               onClick={onToggle}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                 row.eligible
-                  ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 hover:bg-[oklch(0.75_0.19_150)]/20"
+                  ? "border-profit/40 bg-profit/10 hover:bg-profit/20"
                   : "border-white/10 bg-white/5 hover:bg-white/10"
               }`}
             >
@@ -662,8 +662,8 @@ function FragmentRow({
               title="Bu affiliate'e kod ver (kodu sen yazarsın)"
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                 codeOpen
-                  ? "border-[oklch(0.62_0.17_255)]/60 bg-[oklch(0.62_0.17_255)]/20"
-                  : "border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/10 hover:bg-[oklch(0.62_0.17_255)]/20"
+                  ? "border-brand/60 bg-brand/20"
+                  : "border-brand/40 bg-brand/10 hover:bg-brand/20"
               }`}
             >
               <Ticket size={12} /> Kod ver
@@ -672,7 +672,7 @@ function FragmentRow({
               <button
                 onClick={onSuspend}
                 disabled={busy}
-                className="inline-flex items-center gap-1 rounded-lg border border-[oklch(0.68_0.20_25)]/40 bg-[oklch(0.68_0.20_25)]/10 px-2.5 py-1.5 text-xs font-medium hover:bg-[oklch(0.68_0.20_25)]/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium hover:bg-destructive/20 disabled:opacity-50"
               >
                 <ShieldX size={12} /> Askıya al
               </button>
@@ -680,7 +680,7 @@ function FragmentRow({
               <button
                 onClick={onApprove}
                 disabled={busy}
-                className="inline-flex items-center gap-1 rounded-lg border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-2.5 py-1.5 text-xs font-medium hover:bg-[oklch(0.75_0.19_150)]/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-profit/40 bg-profit/10 px-2.5 py-1.5 text-xs font-medium hover:bg-profit/20 disabled:opacity-50"
               >
                 <ShieldCheck size={12} /> Onayla
               </button>
@@ -696,7 +696,7 @@ function FragmentRow({
             <div
               className={`mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-xs ${
                 row.eligible && missing.length === 0
-                  ? "border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 text-[oklch(0.85_0.12_150)]"
+                  ? "border-profit/40 bg-profit/10 text-profit"
                   : "border-white/10 bg-white/[0.02] text-muted-foreground"
               }`}
             >
@@ -719,7 +719,7 @@ function FragmentRow({
                 </>
               ) : (
                 <>
-                  <TriangleAlert size={13} className="text-[oklch(0.82_0.15_70)]" />
+                  <TriangleAlert size={13} className="text-warning" />
                   <span>
                     Eşik geçildi ama <b>ödeme bilgisi eksik</b>:{" "}
                     <b className="text-foreground">{missing.join(", ")}</b>. Ödeme bilgisini
@@ -766,7 +766,7 @@ function FragmentRow({
                 <select
                   value={method}
                   onChange={(e) => setMethod(e.target.value as PayoutMethod)}
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 >
                   <option value="wise">Wise</option>
                   <option value="iban">IBAN (banka havalesi)</option>
@@ -780,7 +780,7 @@ function FragmentRow({
                   onChange={(e) => setAccountHolder(e.target.value)}
                   maxLength={160}
                   placeholder="Ad Soyad"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
               <label className="text-xs">
@@ -795,10 +795,10 @@ function FragmentRow({
                   onChange={(e) => setIban(e.target.value)}
                   maxLength={64}
                   placeholder={row.payout_iban_masked ? "Değiştirmek için yeni IBAN gir" : "TR.."}
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm outline-none focus:border-brand"
                 />
                 {row.payout_iban_masked && !row.payout_iban_valid ? (
-                  <span className="mt-1 block text-[oklch(0.82_0.15_70)]">
+                  <span className="mt-1 block text-warning">
                     Kayıtlı IBAN doğrulanamadı (mod-97).
                   </span>
                 ) : null}
@@ -811,7 +811,7 @@ function FragmentRow({
                   onChange={(e) => setWiseEmail(e.target.value)}
                   maxLength={200}
                   placeholder="influencer@ornek.com"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
               <label className="text-xs">
@@ -822,7 +822,7 @@ function FragmentRow({
                   value={taxId}
                   onChange={(e) => setTaxId(e.target.value)}
                   maxLength={64}
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
               <label className="text-xs">
@@ -833,7 +833,7 @@ function FragmentRow({
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                   placeholder="Wise transfer no / dekont no"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
               <label className="text-xs lg:col-span-3">
@@ -842,7 +842,7 @@ function FragmentRow({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Ödeme koordinasyonu notu"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
             </div>
@@ -858,7 +858,7 @@ function FragmentRow({
               <button
                 onClick={onMarkPaid}
                 disabled={paying || !row.eligible || missing.length > 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {paying ? <Loader2 size={13} className="animate-spin" /> : <Banknote size={13} />}
                 {money(row.payable_cents)} ödendi işaretle
@@ -876,7 +876,7 @@ function FragmentRow({
 
       {/* KOD VERME — kodu admin YAZAR; kod indirim taşımaz, yalnız atıf yapar. */}
       {codeOpen && (
-        <tr className="border-t border-white/5 bg-[oklch(0.62_0.17_255)]/[0.04]">
+        <tr className="border-t border-white/5 bg-brand/[0.04]">
           <td colSpan={7} className="px-5 py-4">
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs">
@@ -888,13 +888,13 @@ function FragmentRow({
                   onChange={(e) => setCodeDraft(e.target.value.toUpperCase())}
                   maxLength={32}
                   placeholder="ÖRNEK20"
-                  className="w-56 rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-56 rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-brand"
                 />
               </label>
               <button
                 onClick={onGiveCode}
                 disabled={issuing || !isValidAffiliateCode(codeDraft)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {issuing ? <Loader2 size={13} className="animate-spin" /> : <Ticket size={13} />} Bu
                 kodu ver

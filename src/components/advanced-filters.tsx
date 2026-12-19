@@ -80,7 +80,7 @@ export function AdvancedFilters({
     <div className="premium-card grain rounded-2xl p-4 mb-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <SlidersHorizontal size={14} className="text-[oklch(0.68_0.15_255)]" />
+          <SlidersHorizontal size={14} className="text-brand" />
           Advanced filters
           <span className="text-[11px] font-normal text-muted-foreground">
             · {matched} / {products.length} match
@@ -102,7 +102,7 @@ export function AdvancedFilters({
             className="fold-phone-toggle items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-white/10"
           >
             Filtreler
-            {isDirty && <span className="text-[oklch(0.86_0.10_255)]">· aktif</span>}
+            {isDirty && <span className="text-brand">· aktif</span>}
             {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
@@ -197,7 +197,7 @@ function SliderRow({
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-[oklch(0.62_0.17_255)]"
+        className="w-full accent-brand"
       />
     </label>
   );
@@ -233,7 +233,7 @@ function RangePair({
           max={maxCap}
           value={min}
           onChange={(e) => onMin(Math.max(0, Number(e.target.value) || 0))}
-          className="w-1/2 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+          className="w-1/2 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-brand"
         />
         <input
           type="number"
@@ -241,7 +241,7 @@ function RangePair({
           max={maxCap}
           value={max}
           onChange={(e) => onMax(Math.max(min, Number(e.target.value) || 0))}
-          className="w-1/2 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+          className="w-1/2 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-brand"
         />
       </div>
     </div>
@@ -267,10 +267,10 @@ function SelectRow({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-[oklch(0.62_0.17_255)]"
+        className="w-full rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-xs outline-none focus:border-brand"
       >
         {options.map((o) => (
-          <option key={o} value={o} className="bg-[#0b0d16]">
+          <option key={o} value={o} className="bg-popover">
             {o}
           </option>
         ))}

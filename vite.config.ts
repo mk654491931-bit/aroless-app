@@ -124,6 +124,10 @@ export default defineConfig(async ({ command, mode }) => {
       exclude: ["@lovable.dev/cloud-auth-js"],
     },
     server: {
+      // Yerel önizleme için izin verilen ek alan adları (virgülle).
+      allowedHosts: process.env.VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+        ? process.env.VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS.split(",")
+        : undefined,
       // Platformun izlediği port: enjekte edilmişse o, yoksa 8080.
       host: "0.0.0.0",
       port: hasInjectedDevPort ? injectedDevPort : 8080,

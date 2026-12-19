@@ -207,7 +207,7 @@ function AdminPage() {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
         <div className="glass rounded-2xl p-8 max-w-md text-center">
-          <Shield className="mx-auto mb-3 text-[oklch(0.68_0.15_255)]" />
+          <Shield className="mx-auto mb-3 text-brand" />
           <h1 className="text-xl font-semibold">Erişim kısıtlı</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Bu alan yalnızca platform yöneticilerine açıktır.
@@ -242,12 +242,12 @@ function AdminPage() {
       <header className="border-b border-white/10 glass sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-lg glow bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] flex items-center justify-center">
+            <div className="h-9 w-9 rounded-lg glow bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
               <Sparkles size={18} className="text-white" />
             </div>
             <div>
               <div className="font-bold leading-tight flex items-center gap-2">
-                Yönetim Paneli <Shield size={14} className="text-[oklch(0.68_0.15_255)]" />
+                Yönetim Paneli <Shield size={14} className="text-brand" />
               </div>
               <div className="text-[10px] text-muted-foreground leading-tight">
                 Aroless · Platform operasyonları
@@ -273,7 +273,7 @@ function AdminPage() {
                   .getElementById("admin-affiliates")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
-              className="flex items-center gap-1.5 rounded-lg border border-[oklch(0.75_0.19_150)]/40 bg-[oklch(0.75_0.19_150)]/10 px-3 py-1.5 text-xs font-medium hover:bg-[oklch(0.75_0.19_150)]/20"
+              className="flex items-center gap-1.5 rounded-lg border border-profit/40 bg-profit/10 px-3 py-1.5 text-xs font-medium hover:bg-profit/20"
             >
               <Handshake size={14} /> Affiliate ödemeleri
             </button>
@@ -291,7 +291,7 @@ function AdminPage() {
         <section id="admin-overview" className="scroll-mt-24 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[oklch(0.78_0.12_255)]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
                 Platform operasyonları
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight">İşletme özeti</h1>
@@ -460,13 +460,13 @@ function AdminPage() {
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="E-posta, kullanıcı ID veya promosyon kodu ara"
-                className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand"
               />
             </div>
             <select
               value={userFilter}
               onChange={(e) => setUserFilter(e.target.value as UserFilter)}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
             >
               <option value="all">Tüm paketler</option>
               <option value="paid">Ücretli</option>
@@ -476,7 +476,7 @@ function AdminPage() {
             <select
               value={userSort}
               onChange={(e) => setUserSort(e.target.value as UserSort)}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
             >
               <option value="newest">En yeni kayıt</option>
               <option value="credits">En yüksek jeton</option>
@@ -627,13 +627,13 @@ function AdminPage() {
                 value={txSearch}
                 onChange={(e) => setTxSearch(e.target.value)}
                 placeholder="E-posta veya sağlayıcı ara"
-                className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand"
               />
             </div>
             <select
               value={txFilter}
               onChange={(e) => setTxFilter(e.target.value as TxFilter)}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
             >
               <option value="all">Tüm işlemler</option>
               <option value="Starter">Starter</option>
@@ -708,7 +708,7 @@ function AdminPage() {
         <section id="admin-operations" className="scroll-mt-24 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[oklch(0.78_0.12_255)]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
                 Operasyon
               </p>
               <h2 className="mt-1 text-xl font-bold tracking-tight">Yönetim araçları</h2>
@@ -752,8 +752,8 @@ function KpiCard({
     <div className="glass rounded-2xl p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
-        <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/25 flex items-center justify-center">
-          <Icon size={14} className="text-[oklch(0.85_0.15_255)]" />
+        <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand/25 to-brand-2/25 flex items-center justify-center">
+          <Icon size={14} className="text-brand" />
         </div>
       </div>
       <div className="mt-3 text-2xl font-bold tabular-nums">
@@ -789,7 +789,7 @@ function TierBadge({ tier }: { tier: string }) {
   const isPaid = isPaidTier(tier);
   return (
     <span
-      className={`text-[10px] px-2 py-0.5 rounded-full border ${isPaid ? "border-[oklch(0.62_0.17_255)]/50 bg-gradient-to-r from-[oklch(0.62_0.17_255)]/20 to-[oklch(0.52_0.15_262)]/20 text-foreground" : "border-white/10 bg-white/5 text-muted-foreground"}`}
+      className={`text-[10px] px-2 py-0.5 rounded-full border ${isPaid ? "border-brand/50 bg-gradient-to-r from-brand/20 to-brand-2/20 text-foreground" : "border-white/10 bg-white/5 text-muted-foreground"}`}
     >
       {tier}
     </span>

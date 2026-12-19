@@ -1004,7 +1004,7 @@ function ProductSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto border-white/10 bg-[#080b12] p-0 sm:max-w-xl">
+      <SheetContent className="w-full overflow-y-auto border-white/10 bg-background p-0 sm:max-w-xl">
         <div className="border-b border-white/10 p-5 pr-12">
           <SheetHeader className="text-left">
             <SheetTitle className="flex items-center gap-2 text-base">

@@ -357,7 +357,7 @@ export function SandboxTab({
           <button
             key={id}
             onClick={() => setView(id)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${view === id ? "bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white glow" : "bg-white/5 hover:bg-white/10 text-muted-foreground"}`}
+            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${view === id ? "bg-gradient-to-r from-brand to-brand-2 text-white glow" : "bg-white/5 hover:bg-white/10 text-muted-foreground"}`}
           >
             <Icon size={15} />
             {label}
@@ -388,9 +388,9 @@ export function SandboxTab({
             return (
               <div
                 key={id}
-                className="glass rounded-xl px-4 py-3 flex items-center gap-3 border border-[oklch(0.62_0.17_255)]/50 glow animate-in slide-in-from-right"
+                className="glass rounded-xl px-4 py-3 flex items-center gap-3 border border-brand/50 glow animate-in slide-in-from-right"
               >
-                <Award size={20} className="text-[oklch(0.8_0.17_85)]" />
+                <Award size={20} className="text-warning" />
                 <div>
                   <div className="text-sm font-bold">{b.label}</div>
                   <div className="text-xs text-muted-foreground">{b.desc}</div>
@@ -448,7 +448,7 @@ function SetupView({
   return (
     <div className="space-y-6">
       <div className="glass rounded-2xl p-6 md:p-8 relative overflow-hidden">
-        <div className="absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[oklch(0.62_0.17_255)]/20 blur-3xl" />
+        <div className="absolute -top-24 -right-16 w-72 h-72 rounded-full bg-brand/20 blur-3xl" />
         <div className="relative">
           <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 mb-3">
             <Sparkles size={12} /> Flight simulator for e-commerce
@@ -473,7 +473,7 @@ function SetupView({
                 <button
                   key={p}
                   onClick={() => setPlatform(p)}
-                  className={`text-left rounded-xl p-3 border transition ${on ? "border-[oklch(0.62_0.17_255)] bg-white/10 glow" : "border-white/10 bg-white/5 hover:bg-white/10"}`}
+                  className={`text-left rounded-xl p-3 border transition ${on ? "border-brand bg-white/10 glow" : "border-white/10 bg-white/5 hover:bg-white/10"}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{p}</span>
@@ -494,7 +494,7 @@ function SetupView({
               <button
                 key={c}
                 onClick={() => setCapital(c)}
-                className={`rounded-full px-5 py-2 text-sm font-semibold transition ${capital === c ? "bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white glow" : "bg-white/5 hover:bg-white/10"}`}
+                className={`rounded-full px-5 py-2 text-sm font-semibold transition ${capital === c ? "bg-gradient-to-r from-brand to-brand-2 text-white glow" : "bg-white/5 hover:bg-white/10"}`}
               >
                 {c >= 10000 ? "$10,000+" : `$${c.toLocaleString()}`}
               </button>
@@ -506,14 +506,14 @@ function SetupView({
           <select
             value={pick}
             onChange={(e) => setPick(e.target.value)}
-            className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm outline-none focus:border-brand"
           >
             {catalog.map((c) => (
-              <option key={c.name} value={c.name} className="bg-[#0b0d16]">
+              <option key={c.name} value={c.name} className="bg-popover">
                 {c.emoji || "📦"} {c.name} — {c.selling_price_usd}
               </option>
             ))}
-            <option value="__blank" className="bg-[#0b0d16]">
+            <option value="__blank" className="bg-popover">
               Start with a blank store (custom product)
             </option>
           </select>
@@ -582,7 +582,7 @@ function SetupView({
               }
               onStart({ platform, capital, storeName, product, name, cogs, price });
             }}
-            className="flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white glow disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold bg-gradient-to-r from-brand to-brand-2 text-white glow disabled:opacity-50"
           >
             {loading ? <Loader2 size={16} className="animate-spin" /> : <Rocket size={16} />}
             {loading ? "Loading live market data…" : "Start simulation — 1 credit"}
@@ -661,7 +661,7 @@ function MetricsBar({
             <button
               onClick={onNext}
               disabled={busy}
-              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white glow disabled:opacity-60"
+              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold bg-gradient-to-r from-brand to-brand-2 text-white glow disabled:opacity-60"
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Advance
               to day {state.day}
@@ -817,7 +817,7 @@ function StoreView({
                     }
                   >
                     {Object.entries(SHIPPING_MODES).map(([k, v]) => (
-                      <option key={k} value={k} className="bg-[#0b0d16]">
+                      <option key={k} value={k} className="bg-popover">
                         {v.label} · {v.days}d · ${v.cost.toFixed(2)}
                       </option>
                     ))}
@@ -895,7 +895,7 @@ function StoreView({
 
         <div className="glass rounded-2xl p-5">
           <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-            <Star size={14} className="text-[oklch(0.8_0.17_85)]" />
+            <Star size={14} className="text-warning" />
             Customer reviews
           </h3>
           {state.reviews.length === 0 ? (
@@ -908,7 +908,7 @@ function StoreView({
                 <div key={i} className="rounded-lg bg-white/5 p-3">
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-semibold">{r.author}</span>
-                    <span className="text-[11px] text-[oklch(0.8_0.17_85)]">
+                    <span className="text-[11px] text-warning">
                       {"★".repeat(r.stars)}
                       {"☆".repeat(5 - r.stars)}
                     </span>
@@ -987,7 +987,7 @@ function AdsView({
                   step={5}
                   value={p.adBudget}
                   onChange={(e) => update(p.id, { adBudget: Number(e.target.value) })}
-                  className="w-full accent-[oklch(0.62_0.17_255)]"
+                  className="w-full accent-brand"
                 />
               </Field>
               <Field label="Target audience">
@@ -999,7 +999,7 @@ function AdsView({
                   }
                 >
                   {AUDIENCES.map((a) => (
-                    <option key={a.id} value={a.id} className="bg-[#0b0d16]">
+                    <option key={a.id} value={a.id} className="bg-popover">
                       {a.label}
                     </option>
                   ))}
@@ -1014,7 +1014,7 @@ function AdsView({
                   }
                 >
                   {ANGLES.map((a) => (
-                    <option key={a.id} value={a.id} className="bg-[#0b0d16]">
+                    <option key={a.id} value={a.id} className="bg-popover">
                       {a.label}
                     </option>
                   ))}
@@ -1060,7 +1060,7 @@ function FeedView({ state }: { state: SandboxState }) {
                 Day {f.day}
               </span>
               <span
-                className={`text-xs ${f.kind === "good" ? "text-emerald-300" : f.kind === "bad" ? "text-red-300" : f.kind === "rival" ? "text-[oklch(0.78_0.16_75)]" : ""}`}
+                className={`text-xs ${f.kind === "good" ? "text-emerald-300" : f.kind === "bad" ? "text-red-300" : f.kind === "rival" ? "text-warning" : ""}`}
               >
                 {f.text}
               </span>
@@ -1103,7 +1103,7 @@ function CoachView({ state, advice }: { state: SandboxState; advice: CoachAdvice
     <div className="grid lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2 glass rounded-2xl p-5">
         <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-          <Brain size={15} className="text-[oklch(0.68_0.15_255)]" />
+          <Brain size={15} className="text-brand" />
           AI coach & mentor
         </h3>
         {!advice ? (
@@ -1123,7 +1123,7 @@ function CoachView({ state, advice }: { state: SandboxState; advice: CoachAdvice
                   <li key={i} className="flex gap-2 text-sm">
                     <ChevronRight
                       size={16}
-                      className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5"
+                      className="text-brand shrink-0 mt-0.5"
                     />
                     {a}
                   </li>
@@ -1163,7 +1163,7 @@ function RanksView({ state }: { state: SandboxState }) {
     <div className="grid lg:grid-cols-2 gap-4">
       <div className="glass rounded-2xl p-5">
         <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-          <Award size={15} className="text-[oklch(0.8_0.17_85)]" />
+          <Award size={15} className="text-warning" />
           Badges
         </h3>
         <div className="grid sm:grid-cols-2 gap-2">
@@ -1172,7 +1172,7 @@ function RanksView({ state }: { state: SandboxState }) {
             return (
               <div
                 key={b.id}
-                className={`rounded-xl p-3 border ${on ? "border-[oklch(0.62_0.17_255)]/60 bg-white/10" : "border-white/10 bg-white/5 opacity-55"}`}
+                className={`rounded-xl p-3 border ${on ? "border-brand/60 bg-white/10" : "border-white/10 bg-white/5 opacity-55"}`}
               >
                 <div className="text-sm font-semibold">{b.label}</div>
                 <div className="text-[11px] text-muted-foreground">{b.desc}</div>
@@ -1183,7 +1183,7 @@ function RanksView({ state }: { state: SandboxState }) {
       </div>
       <div className="glass rounded-2xl p-5">
         <h3 className="font-bold text-sm mb-3 flex items-center gap-2">
-          <Trophy size={15} className="text-[oklch(0.8_0.17_85)]" />
+          <Trophy size={15} className="text-warning" />
           Leaderboard · ROI
         </h3>
         {lb.isLoading ? (
@@ -1193,7 +1193,7 @@ function RanksView({ state }: { state: SandboxState }) {
             {(lb.data?.rows ?? []).map((r, i) => (
               <div
                 key={r.id}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs ${r.is_me ? "bg-[oklch(0.62_0.17_255)]/20 border border-[oklch(0.62_0.17_255)]/40" : "bg-white/5"}`}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs ${r.is_me ? "bg-brand/20 border border-brand/40" : "bg-white/5"}`}
               >
                 <span className="w-5 text-muted-foreground">{i + 1}</span>
                 <span className="flex-1 truncate font-semibold">{r.store_name}</span>

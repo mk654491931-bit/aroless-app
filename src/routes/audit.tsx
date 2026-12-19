@@ -59,7 +59,7 @@ const SEV: Record<string, string> = {
 function ScoreRing({ value }: { value: number }) {
   const r = 42,
     c = 2 * Math.PI * r;
-  const color = value >= 75 ? "var(--profit)" : value >= 50 ? "oklch(0.85 0.18 90)" : "#f87171";
+  const color = value >= 75 ? "var(--profit)" : value >= 50 ? "var(--warning)" : "var(--destructive)";
   return (
     <div className="relative h-[104px] w-[104px] shrink-0">
       <svg width="104" height="104" viewBox="0 0 104 104" className="-rotate-90">

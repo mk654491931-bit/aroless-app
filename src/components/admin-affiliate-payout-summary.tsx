@@ -65,7 +65,7 @@ export function AdminAffiliatePayoutSummary(): React.JSX.Element {
     <section className="glass overflow-hidden rounded-2xl">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/10 px-4 py-4 sm:px-5">
         <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold sm:text-base">
-          <Handshake size={16} className="shrink-0 text-[oklch(0.75_0.19_150)]" />
+          <Handshake size={16} className="shrink-0 text-profit" />
           <span className="min-w-0">{t("affiliate.admin_title")}</span>
         </h2>
         <span className="text-[11px] text-muted-foreground sm:text-xs">
@@ -145,7 +145,7 @@ function Kpi({
     <div
       className={`min-w-0 rounded-xl border p-4 ${
         tone === "ready"
-          ? "border-[oklch(0.75_0.19_150)]/30 bg-[oklch(0.75_0.19_150)]/10"
+          ? "border-profit/30 bg-profit/10"
           : "border-white/10 bg-white/[0.03]"
       }`}
     >

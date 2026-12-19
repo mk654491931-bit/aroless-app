@@ -315,7 +315,7 @@ export function PricingModal({
               type="checkbox"
               checked={legalAccepted}
               onChange={(event) => setLegalAccepted(event.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[oklch(0.62_0.17_255)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
             />
             <span>
               <a
@@ -343,7 +343,7 @@ export function PricingModal({
               type="checkbox"
               checked={immediateAccepted}
               onChange={(event) => setImmediateAccepted(event.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[oklch(0.62_0.17_255)]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
             />
             <span>
               Hizmetin cayma süresi dolmadan derhal ifasına başlanmasını talep ediyorum; bu nedenle
@@ -362,15 +362,15 @@ export function PricingModal({
             return (
               <div
                 key={p.id}
-                className={`rounded-xl p-6 border ${p.highlight ? "border-[oklch(0.62_0.17_255)] glow bg-linear-to-b from-white/5 to-transparent" : "border-white/10 bg-white/5"}`}
+                className={`rounded-xl p-6 border ${p.highlight ? "border-brand glow bg-linear-to-b from-white/5 to-transparent" : "border-white/10 bg-white/5"}`}
               >
                 {p.highlight && (
-                  <div className="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded bg-linear-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] mb-2">
+                  <div className="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded bg-linear-to-r from-brand to-brand-2 mb-2">
                     Most popular
                   </div>
                 )}
                 <div className="flex items-center gap-2 mb-1">
-                  <Icon size={18} className="text-[oklch(0.68_0.15_255)]" />
+                  <Icon size={18} className="text-brand" />
                   <h3 className="text-lg font-bold">{p.label}</h3>
                 </div>
                 <div className="mb-1 flex items-baseline gap-2">
@@ -381,7 +381,7 @@ export function PricingModal({
                   <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-semibold">
                     {p.credits} kredi / ay
                   </span>
-                  <span className="rounded-full border border-[oklch(0.68_0.15_255)]/25 bg-[oklch(0.68_0.15_255)]/10 px-2 py-0.5 font-semibold text-[oklch(0.82_0.1_255)]">
+                  <span className="rounded-full border border-brand/25 bg-brand/10 px-2 py-0.5 font-semibold text-brand">
                     {p.hydrogen10Runs.toLocaleString("tr-TR")} Hidrojen10 / ay
                   </span>
                   <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-semibold">
@@ -397,7 +397,7 @@ export function PricingModal({
                 <ul className="space-y-2 mb-6">
                   {p.features.map((f) => (
                     <li key={f} className="text-sm flex gap-2">
-                      <Check size={16} className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5" />
+                      <Check size={16} className="text-brand shrink-0 mt-0.5" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -406,7 +406,7 @@ export function PricingModal({
                   onClick={() => subscribe(p.id)}
                   disabled={loading !== null || confirmation.status === "pending" || !legalReady}
 
-                  className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition ${p.highlight ? "bg-linear-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] text-white glow" : "bg-white/10 hover:bg-white/15"} disabled:opacity-60`}
+                  className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition ${p.highlight ? "bg-linear-to-r from-brand to-brand-2 text-white glow" : "bg-white/10 hover:bg-white/15"} disabled:opacity-60`}
                 >
                   {confirmation.status === "pending"
                     ? "Abonelik doğrulanıyor…"

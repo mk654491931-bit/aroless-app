@@ -479,7 +479,7 @@ function ScorePill({ label, value }: { label: string; value: number }) {
         : value >= 40
           ? "text-blue-400"
           : "text-muted-foreground";
-  const glow = value >= 80 ? "shadow-[0_0_8px_-2px_oklch(0.75_0.18_155/0.4)]" : "";
+  const glow = value >= 80 ? "shadow-[0_0_8px_-2px_oklch(0_0_0/0.3)]" : "";
   return (
     <div
       className={`rounded-md bg-white/[0.04] border border-white/10 px-1.5 py-1 text-center transition-all ${glow}`}
@@ -532,7 +532,7 @@ function ConversionBlock({ p }: { p: WinningProduct }) {
   const f = p.conversion?.funnel;
   const pct = Math.min(100, (value / 60) * 100);
   return (
-    <div className="mt-3 rounded-xl border border-white/10 bg-[radial-gradient(120%_120%_at_0%_0%,oklch(0.68_0.20_265/0.16),transparent_60%)] p-3">
+    <div className="mt-3 rounded-xl border border-white/10 bg-[radial-gradient(120%_120%_at_0%_0%,color-mix(in_oklab,var(--brand)_16%,transparent),transparent_60%)] p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-1">
           <Target size={11} /> Buyers per 1,000 viewers
@@ -550,7 +550,7 @@ function ConversionBlock({ p }: { p: WinningProduct }) {
       </div>
       <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]"
+          className="h-full rounded-full bg-gradient-to-r from-brand to-brand-2"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -765,12 +765,12 @@ export function ProductCard({
     <article
       className={`premium-card grain card-lift rounded-xl p-3 sm:p-5 hover:-translate-y-1 border flex flex-col animate-rise-in relative transition-all duration-300 ${
         isElite
-          ? "border-amber-400/50 shadow-[0_0_30px_-5px_oklch(0.82_0.18_85/0.45),0_20px_60px_-20px_oklch(0.68_0.20_265/0.55)]"
+          ? "border-amber-400/50 shadow-[0_10px_30px_-15px_oklch(0_0_0/0.4)]"
           : isTopWinner
-            ? "border-[oklch(0.62_0.17_255)]/50 shadow-[0_0_20px_-5px_oklch(0.68_0.20_265/0.35),0_20px_60px_-20px_oklch(0.68_0.20_265/0.45)]"
+            ? "border-brand/50 shadow-[0_10px_30px_-15px_oklch(0_0_0/0.35)]"
             : selected
-              ? "border-[oklch(0.62_0.17_255)]/70 shadow-[0_0_0_1px_oklch(0.68_0.20_265/0.5)]"
-              : "border-transparent hover:border-[oklch(0.62_0.17_255)]/30"
+              ? "border-brand/70 shadow-[0_0_0_1px_oklch(0_0_0/0.35)]"
+              : "border-transparent hover:border-brand/30"
       }`}
     >
       {onToggleSelect && (
@@ -784,7 +784,7 @@ export function ProductCard({
           title={selected ? "Karşılaştırmadan çıkar" : "Karşılaştırmaya ekle"}
           className={`absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold backdrop-blur transition ${
             selected
-              ? "border-[oklch(0.62_0.17_255)]/70 bg-[oklch(0.62_0.17_255)]/30 text-white"
+              ? "border-brand/70 bg-brand/30 text-foreground"
               : "border-white/20 bg-black/40 text-white/80 hover:bg-black/60"
           }`}
         >
@@ -854,7 +854,7 @@ export function ProductCard({
           </div>
         )}
         {isTopWinner && !isElite && (
-          <div className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-full border border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/20 px-2 py-0.5 text-[10px] font-bold text-blue-300 backdrop-blur-sm">
+          <div className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-full border border-brand/40 bg-brand/20 px-2 py-0.5 text-[10px] font-bold text-blue-300 backdrop-blur-sm">
             ⚡ WINNER
           </div>
         )}
@@ -990,7 +990,7 @@ export function ProductCard({
       )}
 
       {p.council && (
-        <div className="mt-3 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/[0.07] px-3 py-2 text-[11px] space-y-1.5">
+        <div className="mt-3 rounded-lg border border-brand/30 bg-brand/[0.07] px-3 py-2 text-[11px] space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold">🧠 14&apos;lü AI Konsey</span>
             <span className="font-extrabold text-foreground">
@@ -1329,7 +1329,7 @@ export function ProductCard({
                           href={b.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-[oklch(0.68_0.15_255)] hover:underline"
+                          className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-brand hover:underline"
                         >
                           {b.source} ↗
                         </a>
@@ -1359,24 +1359,24 @@ export function ProductCard({
       <div className={`card-detail-fold ${detailsOpen ? "is-open" : ""}`}>
         <div className="mt-3 space-y-2 text-xs">
           <div className="flex gap-2">
-            <Sparkles size={14} className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5" />
+            <Sparkles size={14} className="text-brand shrink-0 mt-0.5" />
             <span className="text-muted-foreground">{whyText}</span>
           </div>
           {/* BOŞ SATIR YOK: ölçümlü hatta hedef kitle ölçülmediği için bu alan
             boş gelir ve ikonun yanında boş bir çizgi çiziyordu. */}
           {p.target_audience && (
             <div className="flex gap-2">
-              <Users size={14} className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5" />
+              <Users size={14} className="text-brand shrink-0 mt-0.5" />
               <span className="text-muted-foreground">{p.target_audience}</span>
             </div>
           )}
           <div className="flex gap-2">
-            <DollarSign size={14} className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5" />
+            <DollarSign size={14} className="text-brand shrink-0 mt-0.5" />
             <span className={compColor}>{competitionText}</span>
           </div>
           {p.platform_strategy && (
             <div className="flex gap-2">
-              <Store size={14} className="text-[oklch(0.68_0.15_255)] shrink-0 mt-0.5" />
+              <Store size={14} className="text-brand shrink-0 mt-0.5" />
               <span className="text-muted-foreground">{p.platform_strategy}</span>
             </div>
           )}
@@ -1401,13 +1401,13 @@ export function ProductCard({
                 </div>
               )}
               {p.health_score !== undefined && (
-                <ScoreBar label="Health" value={p.health_score} color="oklch(0.62 0.17 255)" />
+                <ScoreBar label="Health" value={p.health_score} color="var(--brand)" />
               )}
               {p.viral_probability_90d !== undefined && (
                 <ScoreBar
                   label="Viral Potential"
                   value={p.viral_probability_90d}
-                  color="oklch(0.75 0.18 200)"
+                  color="var(--brand-2)"
                 />
               )}
               {p.data_sources && p.data_sources.length > 0 && (
@@ -1431,8 +1431,8 @@ export function ProductCard({
         <ConsistencyBadge p={p} />
 
         {p.ai_insight && (
-          <div className="mt-3 rounded-lg border border-[oklch(0.62_0.17_255)]/30 bg-gradient-to-br from-[oklch(0.62_0.17_255)]/10 to-[oklch(0.52_0.15_262)]/5 p-3">
-            <div className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-[oklch(0.78_0.13_255)] mb-1">
+          <div className="mt-3 rounded-lg border border-brand/30 bg-gradient-to-br from-brand/10 to-brand-2/5 p-3">
+            <div className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-brand mb-1">
               <Sparkles size={11} /> AI Insight
             </div>
             <p className="text-xs text-foreground/90 leading-relaxed">{p.ai_insight}</p>
@@ -1617,7 +1617,7 @@ export function ProductCard({
         </button>
         <button
           onClick={() => (locked ? onUpgrade() : onCreative(p.name))}
-          className="rounded-lg border border-white/10 bg-gradient-to-r from-[oklch(0.62_0.17_255)]/20 to-[oklch(0.52_0.15_262)]/20 hover:from-[oklch(0.62_0.17_255)]/35 hover:to-[oklch(0.52_0.15_262)]/35 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5"
+          className="rounded-lg border border-white/10 bg-gradient-to-r from-brand/20 to-brand-2/20 hover:from-brand/35 hover:to-brand-2/35 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5"
         >
           {locked ? <Lock size={12} className="text-amber-300" /> : <Film size={12} />} Reels Script{" "}
           {locked && <span className="text-amber-300">· Kilitli</span>}
@@ -1634,7 +1634,7 @@ export function ProductCard({
       )}
       <button
         onClick={onOpen}
-        className="mt-2 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-3 py-2 text-xs font-semibold text-white w-full flex items-center justify-center gap-1.5"
+        className="mt-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-2 text-xs font-semibold text-white w-full flex items-center justify-center gap-1.5"
       >
         {locked ? <Lock size={12} /> : <Radar size={12} />} Derinlemesine Analiz{" "}
         {locked && "· Kilitli"}

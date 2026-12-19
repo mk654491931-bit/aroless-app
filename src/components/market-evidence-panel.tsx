@@ -26,7 +26,7 @@ export function ProofBadge({
       : kind === "Kaynaklı veri"
         ? "border-sky-500/35 bg-sky-500/10 text-sky-300"
         : kind === "Hesaplanmış"
-          ? "border-[oklch(0.62_0.17_255)]/35 bg-[oklch(0.62_0.17_255)]/10 text-[oklch(0.85_0.15_255)]"
+          ? "border-brand/35 bg-brand/10 text-brand"
           : kind === "AI tahmini"
             ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
             : "border-rose-500/35 bg-rose-500/10 text-rose-300";

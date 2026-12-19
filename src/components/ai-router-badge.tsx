@@ -41,7 +41,7 @@ export function AiRouterBadge() {
  */
 export function AiRouterPanel() {
   return (
-    <div className="rounded-2xl border border-slate-800/60 bg-slate-900/70 p-5 space-y-3">
+    <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
       <div className="flex items-center gap-2">
         <Cpu size={14} className="text-indigo-400" />
         <h3 className="text-sm font-semibold text-slate-100">Smart AI Router</h3>
@@ -53,7 +53,7 @@ export function AiRouterPanel() {
         {PROVIDERS.map((p) => (
           <div
             key={p.id}
-            className="flex items-center justify-between rounded-lg border border-slate-800/40 bg-slate-900/50 px-2.5 py-1.5"
+            className="flex items-center justify-between rounded-lg border border-border bg-muted px-2.5 py-1.5"
           >
             <span className={`text-[11px] font-medium capitalize ${p.color}`}>{p.id}</span>
             <span className="text-[11px] text-slate-500 tabular-nums">{p.keys}k</span>

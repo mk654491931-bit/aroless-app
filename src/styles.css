@@ -203,19 +203,6 @@ html.light body {
     radial-gradient(1000px 500px at 100% 0%, oklch(0.5 0.16 262 / 0.08), transparent 60%);
 }
 
-/* Koyu tema için yazılmış yarı saydam beyaz katmanları gündüz temasında ters çevir */
-html.light [class*="bg-white/"] {
-  background-color: oklch(0.25 0.04 265 / 0.05) !important;
-}
-html.light [class*="border-white/"] {
-  border-color: oklch(0.25 0.04 265 / 0.12) !important;
-}
-html.light [class*="hover:bg-white/"]:hover {
-  background-color: oklch(0.25 0.04 265 / 0.09) !important;
-}
-html.light [class*="text-white/"] {
-  color: oklch(0.35 0.03 265 / 0.85) !important;
-}
 
 @layer base {
   html,
@@ -2400,7 +2387,7 @@ html {
 }
 .premium-focus:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px oklch(0.62 0.17 255 / 0.4);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 40%, transparent);
 }
 
 
@@ -2536,14 +2523,14 @@ html {
   animation: progress-stripe-move 0.5s linear infinite;
 }
 
-.scroll-thin { scrollbar-width: thin; scrollbar-color: rgba(99,102,241,0.45) transparent; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--brand) 45%, transparent) transparent; }
 .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
 .scroll-thin::-webkit-scrollbar-track { background: transparent; }
 .scroll-thin::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(99,102,241,0.45);
+  background: color-mix(in oklab, var(--brand) 45%, transparent);
 }
-.scroll-thin::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.7); }
+.scroll-thin::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--brand) 70%, transparent); }
 
 @keyframes ent-dash-flow {
   to { stroke-dashoffset: -22; }
@@ -2553,7 +2540,7 @@ html {
   animation: ent-dash-flow 1.1s linear infinite;
 }
 .ent-edge-lit {
-  filter: drop-shadow(0 0 5px rgba(99,102,241,0.85));
+  filter: drop-shadow(0 0 5px color-mix(in oklab, var(--brand) 85%, transparent));
   animation-duration: 0.45s;
 }
 
@@ -2563,13 +2550,13 @@ html {
   100% { background-position: 0% 50%; }
 }
 .border-sweep {
-  background-image: linear-gradient(100deg, #6366f1, #10b981, #6366f1);
+  background-image: linear-gradient(100deg, var(--brand), #10b981, var(--brand));
   background-size: 220% 220%;
   animation: border-sweep 3.2s ease infinite;
 }
 .premium-focus:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px oklch(0.62 0.17 255 / 0.4);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 40%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   .console-log-in, .progress-stripe, .ent-edge, .border-sweep {
@@ -2601,7 +2588,7 @@ html {
 .ent-orb-a {
   top: -10rem; left: -8rem;
   width: 34rem; height: 34rem;
-  background: radial-gradient(circle at 30% 30%, rgba(99,102,241,0.5), transparent 65%);
+  background: radial-gradient(circle at 30% 30%, color-mix(in oklab, var(--brand) 50%, transparent), transparent 65%);
   animation: ent-orb-drift-a 16s ease-in-out infinite;
 }
 .ent-orb-b {
@@ -2635,14 +2622,14 @@ html {
   position: relative;
   isolation: isolate;
   padding: 1px;
-  background: linear-gradient(120deg, rgba(99,102,241,0.55), rgba(16,185,129,0.5), rgba(99,102,241,0.55));
+  background: linear-gradient(120deg, color-mix(in oklab, var(--brand) 55%, transparent), rgba(16,185,129,0.5), color-mix(in oklab, var(--brand) 55%, transparent));
   background-size: 220% 220%;
   animation: sweep-rotate 0s linear infinite, border-sweep 3.4s ease infinite;
-  box-shadow: 0 10px 40px -12px rgba(99,102,241,0.4);
+  box-shadow: 0 10px 40px -12px color-mix(in oklab, var(--brand) 40%, transparent);
   transition: box-shadow 0.3s ease, transform 0.3s ease;
 }
 .sweep-frame:hover {
-  box-shadow: 0 16px 52px -12px rgba(99,102,241,0.55);
+  box-shadow: 0 16px 52px -12px color-mix(in oklab, var(--brand) 55%, transparent);
   transform: translateY(-1px);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3165,10 +3152,10 @@ html.light .custom-cursor-ring {
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 16%, transparent) !important;
 }
 .sweep-frame {
-  box-shadow: 0 4px 18px -12px rgba(99, 102, 241, 0.3) !important;
+  box-shadow: 0 4px 18px -12px color-mix(in oklab, var(--brand) 30%, transparent) !important;
 }
 .sweep-frame:hover {
-  box-shadow: 0 6px 22px -12px rgba(99, 102, 241, 0.4) !important;
+  box-shadow: 0 6px 22px -12px color-mix(in oklab, var(--brand) 40%, transparent) !important;
   transform: none;
 }
 
@@ -3788,4 +3775,328 @@ html.light  .finder-hero-aura {
     opacity: 0.2;
     transform: translate3d(-50%, -50%, 0);
   }
+}
+
+/* ============================================================
+   KURUMSAL / RESMİ GÖRÜNÜM KATMANI (site geneli)
+   ============================================================
+
+   AMAÇ: yüzeyler düz, kenarlar ince, vurgu tek kurum rengi (lacivert-çelik).
+   Neon ışıma, renk geçişli başlık metni ve dekoratif arka plan katmanları
+   kaldırılır; tipografi ve ızgara aynı kalır. HİÇBİR ÖZELLİK GİZLENMEZ —
+   yalnız görünüm sadeleşir.
+
+   Bu katman dosyanın SONUNDA durur: aynı özgüllükte önceki kuralları geçersiz
+   kılar, `!important` ise eski parlama katmanlarını kapatır. */
+
+:root {
+  /* Kurum paleti — SİYAH / BEYAZ + TEK YEŞİL vurgu.
+     Renkli (mavi-mor) tonlar kaldırıldı: yüzeyler nötr gri, vurgu yalnız
+     eylem ve onay durumunda kullanılan kurum yeşili. */
+  --radius: 0.375rem;
+  --background: #08090a;
+  --foreground: #f4f5f4;
+  --surface: #101211;
+  --card: #121514;
+  --card-foreground: #f4f5f4;
+  --popover: #101211;
+  --popover-foreground: #f4f5f4;
+  --primary: #f4f5f4;
+  --primary-foreground: #08090a;
+  --secondary: #1b1e1c;
+  --secondary-foreground: #eef0ee;
+  --muted: #1a1d1b;
+  --muted-foreground: #a7ada9;
+  --accent: #222623;
+  --accent-foreground: #f4f5f4;
+  --border: oklch(1 0 0 / 0.12);
+  --input: oklch(1 0 0 / 0.16);
+  --ring: #2fbe7b;
+  --brand: #1f9d61;
+  --brand-2: #16804e;
+  --accent-active: #2fbe7b;
+  --profit: #23a86b;
+  --warning: #b98a2e;
+  --destructive: #e05252;
+  --destructive-foreground: #ffffff;
+  --ai: #1f9d61;
+}
+
+html.light {
+  --background: #ffffff;
+  --foreground: #0b0d0c;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #0b0d0c;
+  --popover: #ffffff;
+  --popover-foreground: #0b0d0c;
+  --primary: #0b0d0c;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f4f2;
+  --secondary-foreground: #0b0d0c;
+  --muted: #f2f4f2;
+  --muted-foreground: #55605a;
+  --accent: #eef1ef;
+  --accent-foreground: #0b0d0c;
+  --border: #e0e4e1;
+  --input: #ccd2ce;
+  --ring: #146c3f;
+  --brand: #146c3f;
+  --brand-2: #0f5330;
+  --accent-active: #146c3f;
+  --profit: #146c3f;
+  --warning: #8a6320;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --ai: #146c3f;
+}
+
+/* 1) Dekoratif arka plan katmanları kapanır: kurumsal arayüz düz zemin ister. */
+body {
+  background-image: none !important;
+}
+html.light body {
+  background-image: none !important;
+}
+.amb-layer,
+.amb-grid,
+.amb-rays,
+.amb-scan,
+.amb-beam,
+.amb-particles,
+.amb-blob,
+.amb-swirl,
+.amb-aurora,
+.ambient-halo,
+.ambient-drift {
+  display: none !important;
+}
+
+/* 2) Başlık metni düz mürekkep: renk geçişli (gradient) metin kaldırılır. */
+.text-gradient {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--foreground) !important;
+}
+
+/* 3) Sayfa başlığı bandı: düz yüzey + ince kenar, parlama animasyonu yok. */
+.page-hero {
+  border-radius: 0.5rem !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+}
+.page-hero::after {
+  display: none !important;
+}
+
+/* 4) Kartlar: düz kurum yüzeyi, 1 px kenar, ölçülü gölge. */
+.premium-card,
+.live-card,
+.glass {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.18) !important;
+  backdrop-filter: none !important;
+}
+.premium-card::before,
+.premium-card::after,
+.live-card::before,
+.live-card::after,
+.glass::before,
+.glass::after {
+  display: none !important;
+}
+
+/* 5) Tipografi: resmî başlık ritmi — sıkı harf aralığı, dengeli ağırlık. */
+h1,
+h2,
+h3,
+.font-display {
+  letter-spacing: -0.015em;
+}
+h1 {
+  font-weight: 600;
+}
+h2,
+h3 {
+  font-weight: 600;
+}
+
+/* 6) Vurgu renkleri kurum paletine bağlanır; ışıma (glow) yok. */
+.topbar-btn:hover {
+  background: color-mix(in oklab, var(--brand) 14%, transparent) !important;
+  border-color: color-mix(in oklab, var(--brand) 32%, transparent) !important;
+  transform: none !important;
+}
+.glow,
+.elite-glow,
+.holo-badge {
+  box-shadow: none !important;
+}
+
+/* 7) Arama formu: kurumsal yüzey, neon çerçeve yok. */
+.finder-form {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.2) !important;
+}
+.finder-advanced-panel {
+  background: var(--surface) !important;
+}
+
+/* 8) Tablolar ve listeler: resmî rapor görünümü. */
+table {
+  border-color: var(--border);
+}
+th {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+/* ============================================================
+   9) RENK PALETİ — tema değişkenleriyle tek yerden
+   ============================================================
+
+   Mavi / çivit / mor aileleri (sky, blue, cyan, teal, indigo, violet,
+   purple, fuchsia) kurum yeşiline bağlanır. Uyarı (amber, yellow, orange)
+   kehribar kalır; başarı (emerald, green) yeşil kalır; hata (rose, red)
+   kırmızı kalır. Her aile açık (gündüz) ve koyu temada okunur bir tona
+   uyarlanır: koyu temada açık, açık temada koyu.
+
+   Sınıf ADLARI değişmez. Seçici yazılmadığı için hover, focus, dark ve
+   opaklık varyantları kendiliğinden doğru çalışır. */
+
+@theme {
+  --color-sky-100: color-mix(in oklab, var(--brand) 45%, var(--foreground));
+  --color-sky-200: color-mix(in oklab, var(--brand) 60%, var(--foreground));
+  --color-sky-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-sky-400: color-mix(in oklab, var(--brand) 90%, var(--foreground));
+  --color-sky-500: var(--brand);
+  --color-blue-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-blue-400: color-mix(in oklab, var(--brand) 90%, var(--foreground));
+  --color-cyan-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-cyan-400: color-mix(in oklab, var(--brand) 90%, var(--foreground));
+  --color-cyan-500: var(--brand);
+  --color-teal-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-teal-500: var(--brand);
+  --color-indigo-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-indigo-400: color-mix(in oklab, var(--brand) 90%, var(--foreground));
+  --color-indigo-500: var(--brand);
+  --color-violet-300: color-mix(in oklab, var(--brand) 78%, var(--foreground));
+  --color-violet-400: color-mix(in oklab, var(--brand) 90%, var(--foreground));
+  --color-violet-500: var(--brand);
+  --color-emerald-200: color-mix(in oklab, var(--profit) 60%, var(--foreground));
+  --color-emerald-300: color-mix(in oklab, var(--profit) 78%, var(--foreground));
+  --color-emerald-400: color-mix(in oklab, var(--profit) 90%, var(--foreground));
+  --color-emerald-500: var(--profit);
+  --color-emerald-600: color-mix(in oklab, var(--profit) 82%, #000);
+  --color-emerald-700: color-mix(in oklab, var(--profit) 68%, #000);
+  --color-amber-100: color-mix(in oklab, var(--warning) 45%, var(--foreground));
+  --color-amber-200: color-mix(in oklab, var(--warning) 60%, var(--foreground));
+  --color-amber-300: color-mix(in oklab, var(--warning) 78%, var(--foreground));
+  --color-amber-400: color-mix(in oklab, var(--warning) 90%, var(--foreground));
+  --color-amber-500: var(--warning);
+  --color-amber-600: color-mix(in oklab, var(--warning) 82%, #000);
+  --color-amber-700: color-mix(in oklab, var(--warning) 68%, #000);
+  --color-yellow-400: color-mix(in oklab, var(--warning) 90%, var(--foreground));
+  --color-orange-400: color-mix(in oklab, var(--warning) 90%, var(--foreground));
+  --color-rose-100: color-mix(in oklab, var(--destructive) 45%, var(--foreground));
+  --color-rose-200: color-mix(in oklab, var(--destructive) 60%, var(--foreground));
+  --color-rose-300: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
+  --color-rose-400: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
+  --color-rose-500: var(--destructive);
+  --color-rose-600: color-mix(in oklab, var(--destructive) 82%, #000);
+  --color-red-200: color-mix(in oklab, var(--destructive) 60%, var(--foreground));
+  --color-red-300: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
+  --color-red-400: color-mix(in oklab, var(--destructive) 90%, var(--foreground));
+  --color-red-500: var(--destructive);
+  --color-red-600: color-mix(in oklab, var(--destructive) 82%, #000);
+  --color-red-700: color-mix(in oklab, var(--destructive) 68%, #000);
+  --color-red-800: color-mix(in oklab, var(--destructive) 55%, #000);;
+
+  /* Nötr gri (slate) — temaya göre okunur tonlar */
+  --color-slate-100: var(--foreground);
+  --color-slate-200: color-mix(in oklab, var(--foreground) 84%, var(--background));
+  --color-slate-300: color-mix(in oklab, var(--foreground) 72%, var(--background));
+  --color-slate-400: var(--muted-foreground);
+  --color-slate-500: color-mix(in oklab, var(--muted-foreground) 85%, var(--background));
+  --color-slate-600: color-mix(in oklab, var(--muted-foreground) 70%, var(--background));
+}
+
+/* ------------------------------------------------------------
+   10) GÜNDÜZ TEMASI — koyu tema için yazılmış yarı saydam beyaz
+   katmanları (cam yüzeyler, kenarlar, ikincil yazılar) açık temaya uyarlanır.
+
+   Seçiciler yalnızca "bg-white/..." gibi TEMEL sınıf adını arar
+   (class^ veya boşlukla başlar). "hover:bg-white/..." gibi varyantlar
+   bu kurala girmez; kendi hover kuralıyla ayrıca ele alınır.
+   Kurallar utilities katmanında durur: böylece Tailwind'in hover
+   varyantları kendi özgüllüğüyle çalışmaya devam eder. */
+
+@layer utilities {
+  :where(html.light) [class^="bg-white/"]:not([class^="bg-white/2"]):not([class^="bg-white/3"]):not([class^="bg-white/4"]):not([class^="bg-white/8"]):not([class^="bg-white/9"]),
+  :where(html.light) [class*=" bg-white/"]:not([class*=" bg-white/2"]):not([class*=" bg-white/3"]):not([class*=" bg-white/4"]):not([class*=" bg-white/8"]):not([class*=" bg-white/9"]) {
+    background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  :where(html.light) [class*="hover:bg-white/"]:not([class*="hover:bg-white/9"]):not([class*="hover:bg-white/8"]):hover {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  :where(html.light) [class^="border-white/"],
+  :where(html.light) [class*=" border-white/"] {
+    border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+  :where(html.light) [class*="hover:border-white/"]:hover {
+    border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  }
+  :where(html.light) [class^="text-white/"],
+  :where(html.light) [class*=" text-white/"] {
+    color: color-mix(in oklab, var(--foreground) 68%, transparent);
+  }
+  :where(html.light) [class*="hover:text-white"]:hover {
+    color: var(--foreground);
+  }
+  :where(html.light) [class^="from-white/"],
+  :where(html.light) [class*=" from-white/"] {
+    --tw-gradient-from: color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+  :where(html.light) [class^="via-white/"],
+  :where(html.light) [class*=" via-white/"] {
+    --tw-gradient-via: color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+  :where(html.light) [class^="to-white/"],
+  :where(html.light) [class*=" to-white/"] {
+    --tw-gradient-to: color-mix(in oklab, var(--foreground) 4%, transparent);
+  }
+  :where(html.light) [class^="ring-white/"],
+  :where(html.light) [class*=" ring-white/"] {
+    --tw-ring-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------
+   11) Süs katmanları ve logo: giriş sayfasındaki dekoratif ışık
+   katmanları kapanır; mor-mavi logo işareti tek renge çevrilir. */
+.amb-root,
+.amb-vignette,
+.auth-stage [class*="blur-3xl"],
+.auth-aurora,
+.auth-grid,
+.auth-beam,
+.auth-shimmer,
+.auth-orbits,
+.auth-vignette {
+  display: none !important;
+}
+.auth-stage {
+  background-image: none !important;
+}
+img[src$="/logo-mark.png"] {
+  filter: grayscale(1) brightness(1.65) contrast(1.05) !important;
+}
+html.light img[src$="/logo-mark.png"],
+.aroless-landing img[src$="/logo-mark.png"] {
+  filter: grayscale(1) brightness(0.25) contrast(1.1) !important;
 }

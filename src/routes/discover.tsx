@@ -119,7 +119,7 @@ function NicheScanPage() {
   const showProgress = d.run.runId !== null && (d.isRunning || d.run.status === "failed");
 
   return (
-    <div className="min-h-screen bg-[#05070d]">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <PageHero
           title="Niş Tarama"

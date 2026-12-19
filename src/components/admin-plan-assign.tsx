@@ -15,7 +15,7 @@ const PLAN_OPTIONS: PlanId[] = ["Starter", "Pro", "Business"];
 
 const TIER_STYLE: Record<string, string> = {
   Starter: "border-sky-400/40 bg-sky-400/10 text-sky-200",
-  Pro: "border-[oklch(0.62_0.17_255)]/50 bg-gradient-to-r from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/20 text-foreground",
+  Pro: "border-brand/50 bg-gradient-to-r from-brand/25 to-brand-2/20 text-foreground",
   Business: "border-amber-400/40 bg-amber-400/10 text-amber-200",
 };
 
@@ -110,7 +110,7 @@ export function AdminPlanAssign() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="kullanici@example.com"
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand"
             />
           </div>
           <button
@@ -132,7 +132,7 @@ export function AdminPlanAssign() {
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
-                <Sparkles size={14} className="shrink-0 text-[oklch(0.85_0.15_255)]" />
+                <Sparkles size={14} className="shrink-0 text-brand" />
                 <span className="truncate">{snapshot.email ?? snapshot.id}</span>
               </span>
               <span
@@ -168,10 +168,10 @@ export function AdminPlanAssign() {
                 <select
                   value={plan}
                   onChange={(e) => setPlan(e.target.value as PlanId)}
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 >
                   {PLAN_OPTIONS.map((id) => (
-                    <option key={id} value={id} className="bg-[oklch(0.2_0.02_265)]">
+                    <option key={id} value={id} className="bg-popover">
                       {id} — ${PLANS.find((p) => p.id === id)?.usd}/ay
                     </option>
                   ))}
@@ -183,10 +183,10 @@ export function AdminPlanAssign() {
                 <select
                   value={months}
                   onChange={(e) => setMonths(Number(e.target.value))}
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 >
                   {ADMIN_PERIOD_MONTHS.map((m) => (
-                    <option key={m} value={m} className="bg-[oklch(0.2_0.02_265)]">
+                    <option key={m} value={m} className="bg-popover">
                       {m} ay
                     </option>
                   ))}
@@ -198,7 +198,7 @@ export function AdminPlanAssign() {
                   type="checkbox"
                   checked={grantCredits}
                   onChange={(e) => setGrantCredits(e.target.checked)}
-                  className="h-4 w-4 accent-[oklch(0.62_0.17_255)]"
+                  className="h-4 w-4 accent-brand"
                 />
                 <span className="text-muted-foreground">
                   Kredileri yenile{selected ? ` (${selected.credits})` : ""}
@@ -209,7 +209,7 @@ export function AdminPlanAssign() {
                 type="button"
                 disabled={busy}
                 onClick={() => assign.mutate()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {assign.isPending ? (
                   <Loader2 className="animate-spin" size={16} />

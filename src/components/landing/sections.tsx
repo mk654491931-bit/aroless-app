@@ -81,7 +81,7 @@ export function ExampleReviews({
         {items.map((r) => (
           <li
             key={`${r.name}-${r.role}`}
-            className="relative flex flex-col rounded-2xl border border-white/10 bg-[#0F1117]/75 p-5 backdrop-blur-xl transition hover:border-white/20"
+            className="relative flex flex-col rounded-2xl border border-white/10 bg-[#0b0c0b]/75 p-5 backdrop-blur-xl transition hover:border-white/20"
           >
             <span className="absolute right-3 top-3 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-300">
               Örnek
@@ -134,7 +134,7 @@ export function FaqSection({
             <AccordionItem
               key={item.q}
               value={`item-${i}`}
-              className="ls-darkglass group overflow-hidden rounded-2xl border border-white/10 bg-[#0F1117]/75 backdrop-blur-xl transition duration-300 hover:border-white/20 data-[state=open]:border-indigo-400/40"
+              className="ls-darkglass group overflow-hidden rounded-2xl border border-white/10 bg-[#0b0c0b]/75 backdrop-blur-xl transition duration-300 hover:border-white/20 data-[state=open]:border-indigo-400/40"
             >
               <AccordionTrigger className="px-5 py-4 text-left text-sm font-semibold text-white hover:no-underline hover:text-white">
                 <span className="pr-2">{item.q}</span>

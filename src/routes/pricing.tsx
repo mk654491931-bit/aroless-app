@@ -186,7 +186,7 @@ function PricingPage() {
               >
                 <div className="flex items-center justify-between">
                   <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                    <Icon size={16} className="text-[oklch(0.68_0.15_255)]" /> {p.label}
+                    <Icon size={16} className="text-brand" /> {p.label}
                   </div>
                   {p.highlight && (
                     <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-bold">
@@ -202,7 +202,7 @@ function PricingPage() {
                   <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-semibold">
                     {p.credits} kredi / ay
                   </span>
-                  <span className="rounded-full border border-[oklch(0.68_0.15_255)]/25 bg-[oklch(0.68_0.15_255)]/10 px-2 py-0.5 font-semibold text-[oklch(0.82_0.1_255)]">
+                  <span className="rounded-full border border-brand/25 bg-brand/10 px-2 py-0.5 font-semibold text-brand">
                     {p.hydrogen10Runs.toLocaleString("tr-TR")} Hidrojen10 / ay
                   </span>
                   <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-semibold">
@@ -212,7 +212,7 @@ function PricingPage() {
                 <ul className="mt-4 space-y-2 text-sm">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2">
-                      <Check size={15} className="mt-0.5 shrink-0 text-[oklch(0.68_0.15_255)]" />{" "}
+                      <Check size={15} className="mt-0.5 shrink-0 text-brand" />{" "}
                       <span className="text-muted-foreground">{f}</span>
                     </li>
                   ))}

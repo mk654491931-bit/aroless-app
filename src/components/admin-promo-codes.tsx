@@ -114,7 +114,7 @@ export function AdminPromoCodes() {
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-mono uppercase outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-mono uppercase outline-none focus:border-brand"
               placeholder="VLRXXXXXX"
               required
             />
@@ -139,7 +139,7 @@ export function AdminPromoCodes() {
             max={100}
             value={pct}
             onChange={(e) => setPct(Number(e.target.value))}
-            className="w-full accent-[oklch(0.62_0.17_255)]"
+            className="w-full accent-brand"
           />
           <span className="mt-1 block text-[10px] text-muted-foreground">
             0 = indirim yok. İndirimleri Paddle panelinde tanımla; uygulama checkout'a indirim kodu
@@ -154,7 +154,7 @@ export function AdminPromoCodes() {
             min={1}
             value={maxUses}
             onChange={(e) => setMaxUses(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
             placeholder="∞"
           />
         </label>
@@ -165,7 +165,7 @@ export function AdminPromoCodes() {
             type="date"
             value={expires}
             onChange={(e) => setExpires(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
           />
         </label>
 
@@ -174,7 +174,7 @@ export function AdminPromoCodes() {
           <select
             value={affiliateId}
             onChange={(e) => setAffiliateId(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
           >
             <option value="">— sadece indirim kodu —</option>
             {affiliates
@@ -191,7 +191,7 @@ export function AdminPromoCodes() {
         <button
           type="submit"
           disabled={create.isPending}
-          className="self-end rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="self-end rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {create.isPending ? (
             <Loader2 className="mx-auto animate-spin" size={16} />
@@ -233,7 +233,7 @@ export function AdminPromoCodes() {
                   <td className="px-5 py-3 font-mono font-semibold">
                     <button
                       onClick={() => copy(p.code)}
-                      className="inline-flex items-center gap-1.5 hover:text-[oklch(0.86_0.10_255)]"
+                      className="inline-flex items-center gap-1.5 hover:text-brand"
                       title="Kopyala"
                     >
                       {p.code}{" "}
@@ -246,7 +246,7 @@ export function AdminPromoCodes() {
                   </td>
                   <td className="px-5 py-3 text-xs">
                     {p.affiliate_id ? (
-                      <span className="inline-flex rounded-full border border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/10 px-2 py-0.5">
+                      <span className="inline-flex rounded-full border border-brand/40 bg-brand/10 px-2 py-0.5">
                         {affiliateEmail(p.affiliate_id)}
                       </span>
                     ) : (

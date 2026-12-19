@@ -92,10 +92,10 @@ type LiveAd = {
 
 /** Skora göre renk — kart üzerindeki rozet ve çubuklar için. */
 function viralityColor(score: number): string {
-  if (score >= 75) return "oklch(0.75 0.19 145)";
-  if (score >= 58) return "oklch(0.82 0.16 90)";
-  if (score >= 40) return "oklch(0.68 0.15 255)";
-  return "oklch(0.62 0.03 260)";
+  if (score >= 75) return "var(--profit)";
+  if (score >= 58) return "var(--warning)";
+  if (score >= 40) return "var(--brand)";
+  return "var(--muted-foreground)";
 }
 
 const PLATFORMS = ["TikTok", "Instagram", "Facebook", "YouTube"];
@@ -276,7 +276,7 @@ function ViralAdsPage() {
 
       <main className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         <div className="text-center relative">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.62_0.17_255)]/30 bg-[oklch(0.62_0.17_255)]/10 px-3 py-1 text-[11px] font-semibold text-[oklch(0.85_0.15_255)] mb-4">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-[11px] font-semibold text-brand mb-4">
             <span className="relative flex h-1.5 w-1.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
@@ -321,7 +321,7 @@ function ViralAdsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search titles, channels, niches..."
-              className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-brand"
             />
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
@@ -347,18 +347,18 @@ function ViralAdsPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)] appearance-none"
+                className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-brand appearance-none"
               >
-                <option value="viral" className="bg-[oklch(0.20_0.035_255)]">
+                <option value="viral" className="bg-popover">
                   Viralite skoru
                 </option>
-                <option value="velocity" className="bg-[oklch(0.20_0.035_255)]">
+                <option value="velocity" className="bg-popover">
                   Saatlik izlenme
                 </option>
-                <option value="fresh" className="bg-[oklch(0.20_0.035_255)]">
+                <option value="fresh" className="bg-popover">
                   En yeni
                 </option>
-                <option value="views" className="bg-[oklch(0.20_0.035_255)]">
+                <option value="views" className="bg-popover">
                   Toplam izlenme
                 </option>
               </select>
@@ -383,7 +383,7 @@ function ViralAdsPage() {
               <button
                 onClick={downloadCsv}
                 disabled={!filtered.length}
-                className="inline-flex items-center gap-1 text-[oklch(0.85_0.15_255)] hover:underline disabled:opacity-40"
+                className="inline-flex items-center gap-1 text-brand hover:underline disabled:opacity-40"
               >
                 <Download size={12} /> CSV indir
               </button>
@@ -395,7 +395,7 @@ function ViralAdsPage() {
                     setNiche("");
                     setSavedOnly(false);
                   }}
-                  className="text-[oklch(0.85_0.15_255)] hover:underline"
+                  className="text-brand hover:underline"
                 >
                   Clear filters
                 </button>
@@ -423,7 +423,7 @@ function ViralAdsPage() {
 
         {!adsQ.isLoading && !adsQ.isError && filtered.length === 0 && (
           <div className="text-center text-sm text-muted-foreground py-16">
-            <Megaphone className="mx-auto mb-3 text-[oklch(0.68_0.15_255)]" />
+            <Megaphone className="mx-auto mb-3 text-brand" />
             No viral ads match your filters.
           </div>
         )}
@@ -467,7 +467,7 @@ function AdCard({
     ad.metrics?.engagement_pct ?? (ad.views > 0 ? Math.round((ad.likes / ad.views) * 100) : 0);
   const score = ad.metrics?.virality_score ?? 0;
   return (
-    <article className="group glass rounded-xl overflow-hidden border border-transparent hover:border-[oklch(0.62_0.17_255)]/50 hover:shadow-[0_20px_60px_-20px_oklch(0.68_0.20_265/0.45)] transition-all flex flex-col">
+    <article className="group glass rounded-xl overflow-hidden border border-transparent hover:border-brand/50 hover:shadow-[0_20px_60px_-20px_oklch(0_0_0/0.35)] transition-all flex flex-col">
       <button onClick={onPlay} className="relative aspect-video overflow-hidden bg-black">
         {ad.thumbnail && (
           <img
@@ -505,7 +505,7 @@ function AdCard({
 
       <div className="p-4 flex-1 flex flex-col">
         <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] font-semibold">
+          <div className="text-[10px] uppercase tracking-wider text-brand font-semibold">
             {ad.niche}
           </div>
           <button
@@ -524,8 +524,8 @@ function AdCard({
         <div className="text-xs text-muted-foreground mt-1 truncate">{ad.channel}</div>
 
         {ad.hook_script && (
-          <div className="mt-3 rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)]/10 to-[oklch(0.52_0.15_262)]/5 border border-[oklch(0.62_0.17_255)]/20 p-2.5">
-            <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] mb-1 flex items-center gap-1">
+          <div className="mt-3 rounded-lg bg-gradient-to-br from-brand/10 to-brand-2/5 border border-brand/20 p-2.5">
+            <div className="text-[10px] uppercase tracking-wider text-brand mb-1 flex items-center gap-1">
               <Play size={10} /> Hook
             </div>
             <p className="text-xs leading-relaxed line-clamp-2">{ad.hook_script}</p>
@@ -567,7 +567,7 @@ function AdCard({
 
         <button
           onClick={onBuild}
-          className="mt-3 w-full rounded-lg border border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/15 hover:bg-[oklch(0.62_0.17_255)]/25 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-[oklch(0.9_0.12_255)]"
+          className="mt-3 w-full rounded-lg border border-brand/40 bg-brand/15 hover:bg-brand/25 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-brand"
         >
           <Sparkles size={12} /> Viral ad üret (gerçek metriklerden)
         </button>
@@ -575,7 +575,7 @@ function AdCard({
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button
             onClick={onPlay}
-            className="rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] hover:brightness-110 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-white"
+            className="rounded-lg bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-white"
           >
             <Play size={12} fill="currentColor" /> Watch
           </button>
@@ -611,7 +611,7 @@ function VideoModal({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
       >
         <div className="flex items-start justify-between p-4 border-b border-white/10">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] font-semibold">
+            <div className="text-[10px] uppercase tracking-wider text-brand font-semibold">
               {ad.niche} · {ad.platform}
             </div>
             <h3 className="font-bold text-base leading-tight mt-0.5 truncate">{ad.title}</h3>
@@ -645,7 +645,7 @@ function VideoModal({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
         </div>
         {ad.hook_script && (
           <div className="p-4 border-t border-white/10">
-            <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] mb-1 font-semibold flex items-center gap-1">
+            <div className="text-[10px] uppercase tracking-wider text-brand mb-1 font-semibold flex items-center gap-1">
               <Play size={10} /> Hook
             </div>
             <p className="text-sm">{ad.hook_script}</p>
@@ -738,7 +738,7 @@ function ViralAdModal({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
       >
         <div className="flex items-start justify-between gap-3 p-4 border-b border-white/10">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-[oklch(0.85_0.15_255)] font-semibold flex items-center gap-1">
+            <div className="text-[10px] uppercase tracking-wider text-brand font-semibold flex items-center gap-1">
               <Sparkles size={11} /> Viral ad üretici · gerçek metrik tabanlı
             </div>
             <h3 className="font-bold text-base leading-tight mt-0.5 truncate">{ad.title}</h3>
@@ -799,12 +799,12 @@ function ViralAdModal({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
               value={product}
               onChange={(e) => setProduct(e.target.value)}
               placeholder="Kendi ürünün (opsiyonel) — ör. ısıtmalı boyun yastığı"
-              className="flex-1 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm outline-none focus:border-[oklch(0.62_0.17_255)]"
+              className="flex-1 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm outline-none focus:border-brand"
             />
             <button
               onClick={() => void run(product)}
               disabled={loading}
-              className="rounded-lg bg-gradient-to-r from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)] hover:brightness-110 px-4 py-2 text-sm font-semibold flex items-center justify-center gap-1.5 text-white disabled:opacity-60"
+              className="rounded-lg bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 px-4 py-2 text-sm font-semibold flex items-center justify-center gap-1.5 text-white disabled:opacity-60"
             >
               {loading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
               {loading ? "Yazılıyor…" : result ? "Yeniden üret" : "Üret"}
@@ -834,9 +834,9 @@ function ViralAdModal({ ad, onClose }: { ad: LiveAd; onClose: () => void }) {
                   {result.hook_variants.map((h, i) => (
                     <div
                       key={i}
-                      className="rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)]/10 to-transparent border border-[oklch(0.62_0.17_255)]/20 p-2.5 text-sm"
+                      className="rounded-lg bg-gradient-to-br from-brand/10 to-transparent border border-brand/20 p-2.5 text-sm"
                     >
-                      <span className="text-[10px] font-bold text-[oklch(0.85_0.15_255)] mr-2">
+                      <span className="text-[10px] font-bold text-brand mr-2">
                         {String.fromCharCode(65 + i)}
                       </span>
                       {h}
@@ -955,13 +955,13 @@ function FilterSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-[oklch(0.62_0.17_255)] appearance-none"
+        className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-brand appearance-none"
       >
-        <option value="" className="bg-[oklch(0.20_0.035_255)]">
+        <option value="" className="bg-popover">
           All {label}s
         </option>
         {options.map((o) => (
-          <option key={o} value={o} className="bg-[oklch(0.20_0.035_255)]">
+          <option key={o} value={o} className="bg-popover">
             {o}
           </option>
         ))}
@@ -980,9 +980,9 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="glass rounded-xl p-3 flex items-center gap-3 hover:border-[oklch(0.62_0.17_255)]/40 border border-transparent transition">
-      <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)]/25 to-[oklch(0.52_0.15_262)]/15 flex items-center justify-center">
-        <Icon size={16} className="text-[oklch(0.85_0.15_255)]" />
+    <div className="glass rounded-xl p-3 flex items-center gap-3 hover:border-brand/40 border border-transparent transition">
+      <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-brand/25 to-brand-2/15 flex items-center justify-center">
+        <Icon size={16} className="text-brand" />
       </div>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>

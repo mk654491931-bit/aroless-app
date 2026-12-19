@@ -137,7 +137,7 @@ export function VeloraDeepAnalysis({
   return (
     <section className="glass rounded-2xl p-4 sm:p-5">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="glow flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[oklch(0.62_0.17_255)] to-[oklch(0.52_0.15_262)]">
+        <div className="glow flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-2">
           <Sparkles size={18} className="text-white" />
         </div>
         <div className="min-w-0 flex-1">
@@ -169,7 +169,7 @@ export function VeloraDeepAnalysis({
           type="button"
           disabled={disabled || !ready || run.isPending}
           onClick={() => run.mutate()}
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-[oklch(0.62_0.17_255)]/50 bg-[oklch(0.62_0.17_255)]/15 px-3.5 py-2 text-xs font-semibold text-[oklch(0.88_0.10_255)] transition hover:bg-[oklch(0.62_0.17_255)]/25 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-brand/50 bg-brand/15 px-3.5 py-2 text-xs font-semibold text-brand transition hover:bg-brand/25 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {run.isPending ? (
             <>
@@ -262,7 +262,7 @@ export function VeloraDeepAnalysis({
                       {p.rank}
                     </span>
                     <span className="min-w-0 flex-1 text-xs font-semibold">{p.name}</span>
-                    <span className="rounded-full border border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/12 px-2 py-0.5 text-[10px] font-semibold text-[oklch(0.88_0.10_255)]">
+                    <span className="rounded-full border border-brand/40 bg-brand/12 px-2 py-0.5 text-[10px] font-semibold text-brand">
                       {p.winnerScore}/100
                     </span>
                     <span
@@ -637,7 +637,7 @@ export function VeloraDeepAnalysis({
                             <span className="min-w-0 flex-1 text-xs font-semibold">
                               {product.name}
                             </span>
-                            <span className="rounded-full border border-[oklch(0.62_0.17_255)]/40 bg-[oklch(0.62_0.17_255)]/12 px-2 py-0.5 text-[10px] font-semibold text-[oklch(0.88_0.10_255)]">
+                            <span className="rounded-full border border-brand/40 bg-brand/12 px-2 py-0.5 text-[10px] font-semibold text-brand">
                               {product.winnerScore}/100
                             </span>
                             <span
