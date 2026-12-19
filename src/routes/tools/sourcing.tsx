@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { HubShell } from "@/components/tools/hub-shell";
 import { ToolCard, Field, callTool } from "@/components/tools/tool-card";
 import { firstValidationError, requirePositive, requireText } from "@/lib/tool-validation";
+import { marketRule } from "@/lib/tool-rule-tables";
 
 const SECTIONS = [
   { id: "supplier-negotiator", label: "Tedarikçi Pazarlığı" },
@@ -60,6 +61,7 @@ function SourcingHub() {
     material: "",
     url: "",
   });
+  const compRule = marketRule(comp.country || comp.channel);
 
   return (
     <HubShell
@@ -231,6 +233,12 @@ function SourcingHub() {
             />
           </Field>
         </div>
+        {compRule && (
+          <p className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+            Kural özeti ({compRule.label}): {compRule.importVat}. Olası zorunlu belgeler:{" "}
+            {compRule.certificates.join(", ")}. {compRule.notes}
+          </p>
+        )}
         <Field label="Malzeme / teknik özellik">
           <Input
             value={comp.material}

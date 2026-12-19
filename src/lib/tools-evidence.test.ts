@@ -50,6 +50,24 @@ describe("tools-evidence", () => {
     expect(inferConfidence(80, 2)).toBeGreaterThan(inferConfidence(80, 0));
   });
 
+  it("yerel kural tablosunu canlı kaynak saymaz", () => {
+    const out = ensureEvidence({
+      headline: "Kural özeti",
+      sources: [
+        {
+          label: "Kural tablosu (yerel) · ABD",
+          url: "https://hts.usitc.gov/",
+          fetchedAt: "2026-12-01",
+        },
+      ],
+    });
+    const summary = evidenceSummary(out);
+    expect(summary.level).toBe("model");
+    expect(summary.label).toContain("kural tablosu");
+    expect(summary.label).not.toContain("canlı ağ");
+    expect(summary.label).not.toContain("canlı kaynak");
+  });
+
   it("kaynak tarihlerinden en yenisini seçer", () => {
     expect(
       latestSourceDate([

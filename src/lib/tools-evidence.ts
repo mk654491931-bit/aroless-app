@@ -86,24 +86,34 @@ export function inferConfidence(score?: number, sourceCount = 0): number {
   return Math.max(20, Math.min(95, withEvidence));
 }
 
+/** Yerel kural/navlun tablosu kaynağı canlı ağ verisi sayılmaz. */
+export function isReferenceSource(source: EvidenceSource): boolean {
+  return /^(Kural tablosu|Navlun hattı tablosu)/i.test(String(source.label ?? ""));
+}
+
 export function evidenceSummary(input: EvidenceInput): EvidenceSummary {
   const sources = Array.isArray(input.sources) ? input.sources : [];
+  const liveCount = sources.filter((source) => !isReferenceSource(source)).length;
+  const referenceCount = sources.length - liveCount;
   const asOf =
     isoDate(input.asOf) ??
     latestSourceDate(sources) ??
     isoDate(input.ranAt) ??
     new Date().toISOString().slice(0, 10);
-  const level: EvidenceSummary["level"] = sources.length > 0 ? "live" : "model";
+  const level: EvidenceSummary["level"] = liveCount > 0 ? "live" : "model";
   const confidence = clampConfidence(input.confidence);
+  const label =
+    liveCount > 0
+      ? `${liveCount} canlı kaynak${referenceCount > 0 ? ` · ${referenceCount} kural tablosu` : ""} · ${asOf}`
+      : referenceCount > 0
+        ? `Canlı ağ verisi yok · ${referenceCount} kural tablosu · model tahmini · ${asOf}`
+        : `Canlı kaynak yok · model tahmini · ${asOf}`;
   return {
     level,
     sourceCount: sources.length,
     asOf,
     confidence,
-    label:
-      level === "live"
-        ? `${sources.length} canlı kaynak · ${asOf}`
-        : `Canlı kaynak yok · model tahmini · ${asOf}`,
+    label,
     assumptions: cleanList(input.assumptions, 8),
   };
 }

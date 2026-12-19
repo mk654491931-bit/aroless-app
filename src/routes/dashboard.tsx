@@ -58,6 +58,7 @@ import { planLabelFor } from "@/lib/plan-usage";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Badge } from "@/components/ui/badge";
 import { TOOL_HUBS } from "@/lib/tools-catalog";
+import { ToolInsightsPanel } from "@/components/tools/tool-insights-panel";
 import {
   buildToolHistoryCsv,
   buildToolReport,
@@ -571,6 +572,8 @@ function DashboardPage() {
           </div>
         )}
       </section>
+
+      <ToolInsightsPanel />
 
       {/* ── Activity + credit balance ───────────────────────────────────── */}
       <section className="grid gap-3 sm:gap-4 lg:grid-cols-3">

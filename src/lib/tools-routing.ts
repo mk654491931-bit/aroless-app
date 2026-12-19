@@ -203,15 +203,17 @@ export const TOOL_AI_PROFILES = {
  * Ücretsiz canlı veri ihtiyacı. Yalnız gerçekten karar değiştiren araçlara
  * bağlanır; her araca ağ çağrısı eklemek gecikmeyi ve dış bağımlılığı artırır.
  */
-export type FreeDataNeed = "fx" | "supplier-page" | "rss-news";
+export type FreeDataNeed = "fx" | "supplier-page" | "rss-news" | "rule-tables";
 
 export const TOOL_FREE_DATA: Partial<Record<ToolId, readonly FreeDataNeed[]>> = {
-  "reverse-cost": ["fx"],
-  "landed-cost": ["fx"],
+  "reverse-cost": ["fx", "rule-tables"],
+  "landed-cost": ["fx", "rule-tables"],
   "capital-planner": ["fx"],
   "milestone-shield": ["fx"],
-  "arbitrage-matrix": ["fx"],
-  "price-strategy": ["fx"],
+  "arbitrage-matrix": ["fx", "rule-tables"],
+  "price-strategy": ["fx", "rule-tables"],
+  "hs-classifier": ["rule-tables"],
+  "compliance-check": ["rule-tables"],
   "legitimacy-detector": ["supplier-page"],
   news: ["rss-news"],
 };

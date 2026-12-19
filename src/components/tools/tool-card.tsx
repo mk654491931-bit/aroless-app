@@ -2,6 +2,7 @@ import { getUiLang } from "@/lib/auto-i18n/lang";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowRight,
+  Bell,
   Loader2,
   Sparkles,
   AlertTriangle,
@@ -18,6 +19,8 @@ import {
   FileText,
   History,
   TableProperties,
+  ThumbsDown,
+  ThumbsUp,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -48,6 +51,13 @@ import {
 import { evidenceSummary } from "@/lib/tools-evidence";
 import { getToolWorkspace, rememberWorkspaceFromInputs } from "@/lib/tool-workspace";
 import { nextStepsFor } from "@/lib/tool-chain";
+import { addTracker, recordToolRun } from "@/lib/tool-tracking";
+import {
+  getToolFeedback,
+  submitToolFeedback,
+  type ToolFeedbackRating,
+} from "@/lib/tool-feedback";
+import { recordToolEvent } from "@/lib/tool-metrics";
 
 export type ToolResult = {
   headline: string;
@@ -203,6 +213,8 @@ export function ToolCard({
   const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [tracked, setTracked] = useState(false);
+  const [feedback, setFeedback] = useState<ToolFeedbackRating | null>(null);
   const qc = useQueryClient();
   const routerHash = useRouterState({ select: (s) => s.location.hash });
   const validationHint = validate?.() ?? null;
@@ -258,6 +270,18 @@ export function ToolCard({
       });
       // Çalışma alanı: bu ürünü aktif ürün yap ki diğer modüller aynı bağlamla açılsın.
       rememberWorkspaceFromInputs(inputs, saved?.ranAt);
+      // Takip: bu ürün + araç için açık takip varsa skor/güven değişimini işle.
+      const runProductName = inputs.product?.trim() || getToolWorkspace()?.product || "Genel";
+      const fired = recordToolRun({
+        toolId,
+        toolLabel: title,
+        product: runProductName,
+        result: next,
+      });
+      if (fired.length > 0) {
+        toast.warning("Takip uyarısı", { description: fired[0].message });
+      }
+      recordToolEvent(toolId, "run");
       setLastRunAt(saved?.ranAt ?? new Date().toISOString());
     } catch (e) {
       setError((e as Error).message);
@@ -285,6 +309,21 @@ export function ToolCard({
 
   const activeProduct = inputs.product?.trim() || getToolWorkspace()?.product || undefined;
   const nextSteps = result && !loading ? nextStepsFor(toolId, activeProduct) : [];
+
+  useEffect(() => {
+    if (!result) return;
+    setFeedback(getToolFeedback(toolId, lastRunAt ?? "current")?.rating ?? null);
+  }, [toolId, result, lastRunAt]);
+
+  const rateResult = (rating: ToolFeedbackRating) => {
+    const saved = submitToolFeedback({ toolId, runKey: lastRunAt ?? "current", rating });
+    if (!saved) return;
+    setFeedback(rating);
+    toast.success(
+      rating === "up" ? "Geri bildirim kaydedildi: işe yaradı" : "Geri bildirim kaydedildi: işe yaramadı",
+      { description: "Bu tarayıcıda saklanır; Dashboard'daki araç kullanım panelinde görünür." },
+    );
+  };
   const evidence = result
     ? evidenceSummary({
         sources: result.sources,
@@ -295,6 +334,33 @@ export function ToolCard({
         ranAt: lastRunAt ?? undefined,
       })
     : null;
+
+  const trackResult = () => {
+    if (!result) return;
+    const product = activeProduct || "Genel";
+    const useScore = (result.score ?? 0) > 0;
+    const value = useScore ? result.score! : (result.confidence ?? 0);
+    if (!(value > 0)) {
+      toast.error("Takip için skor veya güven gerekli");
+      return;
+    }
+    const tracker = addTracker({
+      toolId,
+      toolLabel: title,
+      product,
+      metric: useScore ? "score" : "confidence",
+      value,
+    });
+    if (!tracker) {
+      toast.error("Takip kaydedilemedi");
+      return;
+    }
+    setTracked(true);
+    recordToolEvent(toolId, "tracker_added");
+    toast.success("Takip açıldı", {
+      description: `${tracker.product} · ${useScore ? "Skor" : "Güven"} ${tracker.baselineValue} başlangıç · eşik %${tracker.thresholdPct}`,
+    });
+  };
 
   const copyDoc = async () => {
     if (!result?.document) return;
@@ -316,6 +382,7 @@ export function ToolCard({
 
   const downloadReport = () => {
     if (!currentRun) return;
+    recordToolEvent(toolId, "report_download");
     const blob = new Blob([buildToolReport(currentRun)], {
       type: "text/markdown;charset=utf-8",
     });
@@ -448,6 +515,18 @@ export function ToolCard({
                 >
                   <Download size={11} /> Markdown indir
                 </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={`h-7 gap-1.5 px-2 text-[10px] ${
+                    tracked ? "text-[var(--profit)]" : ""
+                  }`}
+                  onClick={trackResult}
+                  title="Skor veya güven değişince uyarı ver (tarayıcıda saklanır)"
+                >
+                  {tracked ? <Check size={11} /> : <Bell size={11} />}
+                  {tracked ? "Takipte" : "Takip et"}
+                </Button>
                 {result.table && result.table.rows.length > 0 && (
                   <Button
                     size="sm"
@@ -469,6 +548,37 @@ export function ToolCard({
                 >
                   <X size={11} /> Kapat
                 </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                <span>Bu analiz işe yaradı mı?</span>
+                <button
+                  type="button"
+                  onClick={() => rateResult("up")}
+                  aria-pressed={feedback === "up"}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 transition-colors ${
+                    feedback === "up"
+                      ? "border-[var(--profit)]/40 bg-[var(--profit)]/15 text-[var(--profit)]"
+                      : "border-white/10 bg-white/5 hover:bg-white/10"
+                  }`}
+                >
+                  <ThumbsUp size={10} /> İşe yaradı
+                </button>
+                <button
+                  type="button"
+                  onClick={() => rateResult("down")}
+                  aria-pressed={feedback === "down"}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 transition-colors ${
+                    feedback === "down"
+                      ? "border-[var(--warning)]/40 bg-[var(--warning)]/15 text-[var(--warning)]"
+                      : "border-white/10 bg-white/5 hover:bg-white/10"
+                  }`}
+                >
+                  <ThumbsDown size={10} /> Yaramadı
+                </button>
+                {feedback && (
+                  <span className="text-muted-foreground/70">Geri bildirim kaydedildi.</span>
+                )}
               </div>
 
               {evidence && (
@@ -658,6 +768,9 @@ export function ToolCard({
                   <a
                     key={step.toolId}
                     href={step.href}
+                    onClick={() =>
+                      recordToolEvent(toolId, "next_step_click", { target: step.toolId })
+                    }
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-active)]/25 bg-[var(--accent-active)]/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-active)] transition-colors hover:bg-[var(--accent-active)]/20"
                   >
                     {step.label} <ArrowRight size={11} />

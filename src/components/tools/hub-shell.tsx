@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, Boxes, Cpu, Layers, ListTree, ShieldCheck, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { ToolTrackerPanel } from "@/components/tools/tool-tracker-panel";
 import {
   clearToolWorkspace,
   getToolWorkspaceServerSnapshot,
@@ -123,6 +124,8 @@ export function HubShell({
             </button>
           </div>
         )}
+
+        <ToolTrackerPanel />
 
         {sections && sections.length > 0 && (
           <nav

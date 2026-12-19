@@ -261,6 +261,11 @@ export async function buildToolContext(
       /* RSS yedeği isteğe bağlı */
     }
   }
+  if (needs.includes("rule-tables")) {
+    const { buildRuleTableContext } = await import("./tool-rule-tables");
+    const context = buildRuleTableContext(tool, input);
+    if (context) parts.push(context);
+  }
 
   if (!parts.length) return null;
   return {

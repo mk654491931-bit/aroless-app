@@ -16,6 +16,7 @@ import {
   reverseCostPlan,
   todayIso,
 } from "@/lib/tool-calculators";
+import { freightLaneHint, marketRule } from "@/lib/tool-rule-tables";
 
 const SECTIONS = [
   { id: "reverse-cost", label: "Tersine Maliyet" },
@@ -191,6 +192,8 @@ function FinanceHub() {
   const dimPlan = desiPlan({ l: dim.l, w: dim.w, h: dim.h, weight: dim.weight });
   const tierPlan = fbaSizeTier({ l: dim.l, w: dim.w, h: dim.h, weight: dim.weight });
   const msPlan = milestonePlan({ amount: ms.amount, leadTime: ms.leadTime });
+  const laneHint = freightLaneHint(land.route);
+  const hsRule = marketRule(hs.destination);
 
   return (
     <HubShell
@@ -324,6 +327,11 @@ function FinanceHub() {
             />
           </Field>
         </div>
+        {laneHint && (
+          <p className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+            Navlun hattı referansı: {laneHint}. Resmi taşıyıcı fiyatından doğrula.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Birim landed cost" value={usd(landPlan.perUnit)} tone="profit" />
           <Stat label="Toplam yatırım" value={usd(landPlan.total)} />
@@ -586,6 +594,12 @@ function FinanceHub() {
           )
         }
       >
+        {hsRule && (
+          <p className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+            Kural özeti ({hsRule.label}): {hsRule.importVat}. Olası belgeler:{" "}
+            {hsRule.certificates.join(", ")}. Oranları resmi kaynaktan doğrula.
+          </p>
+        )}
         <Field label="Ürün (mümkünse malzeme ve kullanım amacıyla)">
           <Input
             value={hs.product}
