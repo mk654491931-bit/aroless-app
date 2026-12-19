@@ -63,8 +63,41 @@ describe("tool-metrics", () => {
     const rows = buildToolUsageReport({
       runs: [],
       feedback: [],
-      events: [{ id: "e1", toolId: "news", type: "run", at: "2026-12-01" }],
+      events: [
+        { id: "e1", toolId: "news", type: "run", at: "2026-12-01" },
+        { id: "e1", toolId: "news", type: "run", at: "2026-12-01" },
+      ],
     });
     expect(rows[0]).toMatchObject({ toolId: "news", runs: 1 });
+  });
+
+  it("çalışma olayı çalışma defteriyle iki kez sayılmaz", () => {
+    const rows = buildToolUsageReport({
+      runs: [{ toolId: "reverse-cost", result: { confidence: 80 } }],
+      feedback: [],
+      events: [
+        { id: "e1", toolId: "reverse-cost", type: "run", at: "2026-12-01" },
+        { id: "e2", toolId: "reverse-cost", type: "run", at: "2026-12-02" },
+        { id: "e3", toolId: "reverse-cost", type: "report_download", at: "2026-12-02" },
+      ],
+    });
+    const row = rows.find((item) => item.toolId === "reverse-cost")!;
+    expect(row.runs).toBe(1);
+    expect(row.reports).toBe(1);
+    expect(row.conversionPct).toBe(100);
+  });
+
+  it("takibe alma olayı ve takip listesi iki kez sayılmaz", () => {
+    const rows = buildToolUsageReport({
+      runs: [{ toolId: "reverse-cost" }],
+      feedback: [],
+      events: [
+        { id: "e1", toolId: "reverse-cost", type: "run", at: "2026-12-01" },
+        { id: "e2", toolId: "reverse-cost", type: "tracker_added", at: "2026-12-01" },
+      ],
+      trackers: [{ toolId: "reverse-cost", count: 1 }],
+    });
+    const row = rows.find((item) => item.toolId === "reverse-cost")!;
+    expect(row.trackers).toBe(1);
   });
 });

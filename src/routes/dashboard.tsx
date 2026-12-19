@@ -59,6 +59,9 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { Badge } from "@/components/ui/badge";
 import { TOOL_HUBS } from "@/lib/tools-catalog";
 import { ToolInsightsPanel } from "@/components/tools/tool-insights-panel";
+import { clearToolFeedback } from "@/lib/tool-feedback";
+import { clearToolEvents } from "@/lib/tool-metrics";
+import { clearToolTracking } from "@/lib/tool-tracking";
 import {
   buildToolHistoryCsv,
   buildToolReport,
@@ -449,8 +452,15 @@ function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm("Tüm yerel araç geçmişi silinsin mi?")) {
+                    if (
+                      window.confirm(
+                        "Tüm yerel araç geçmişi ve kullanım verileri silinsin mi? (geri bildirim, olaylar ve takip listesi dahil)",
+                      )
+                    ) {
                       for (const run of [...toolRuns]) removeToolRun(run.id);
+                      clearToolEvents();
+                      clearToolFeedback();
+                      clearToolTracking();
                     }
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-muted-foreground hover:bg-white/10"

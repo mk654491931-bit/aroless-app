@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Bell, BellRing, Trash2, X } from "lucide-react";
+import { Bell, BellRing, Check, Trash2, X } from "lucide-react";
 import {
   clearTrackerAlerts,
   getToolAlertsServerSnapshot,
@@ -50,23 +50,39 @@ export function ToolTrackerPanel() {
         )}
       </div>
 
-      {unread.length > 0 && (
+      {alerts.length > 0 && (
         <ul className="mt-2 space-y-1.5">
-          {unread.slice(0, 3).map((alert) => (
+          {alerts.slice(0, 6).map((alert) => (
             <li
               key={alert.id}
-              className="flex items-start gap-2 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning)]/10 p-2 text-[11px] text-[var(--warning)]"
+              className={`flex items-start gap-2 rounded-lg border p-2 text-[11px] ${
+                alert.read
+                  ? "border-white/10 bg-white/[0.02] text-muted-foreground"
+                  : "border-[var(--warning)]/25 bg-[var(--warning)]/10 text-[var(--warning)]"
+              }`}
             >
-              <BellRing size={12} className="mt-0.5 shrink-0" />
-              <span className="min-w-0 flex-1">{alert.message}</span>
-              <button
-                type="button"
-                onClick={() => markAlertRead(alert.id)}
-                aria-label="Uyarıyı okundu işaretle"
-                className="rounded p-0.5 text-[var(--warning)]/80 hover:bg-white/10"
-              >
-                <X size={11} />
-              </button>
+              {alert.read ? (
+                <Check size={12} className="mt-0.5 shrink-0 text-muted-foreground" />
+              ) : (
+                <BellRing size={12} className="mt-0.5 shrink-0" />
+              )}
+              <span className="min-w-0 flex-1">
+                {alert.message}
+                {alert.read && (
+                  <span className="ms-1.5 text-[10px] text-muted-foreground/70">okundu</span>
+                )}
+              </span>
+              {!alert.read && (
+                <button
+                  type="button"
+                  onClick={() => markAlertRead(alert.id)}
+                  aria-label="Uyarıyı okundu işaretle"
+                  title="Okundu işaretle (uyarı listede kalır)"
+                  className="rounded p-0.5 text-[var(--warning)]/80 hover:bg-white/10"
+                >
+                  <Check size={11} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

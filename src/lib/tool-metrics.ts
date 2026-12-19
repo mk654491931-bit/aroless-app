@@ -212,18 +212,42 @@ export function buildToolUsageReport(input: {
     if (item.rating === "up") row.helpful += 1;
     else row.notHelpful += 1;
   }
+
+  // Çalışma olayı, çalışma defterindeki kaydın kopyasıdır: ikisi birden
+  // sayılmaz. Defterde kaydı olan araçta olay yok sayılır; defter boşsa
+  // (ör. tek kayıt silinmişse) benzersiz olay kimlikleri sayılır.
+  const loggedTools = new Set(input.runs.map((run) => run.toolId));
+  const runEventIds = new Map<string, Set<string>>();
+  const trackerEventCounts = new Map<string, number>();
   for (const event of input.events) {
     const row = ensure(event.toolId);
     if (event.type === "run") {
-      // Çalışma defteri boşalmış olabilir; yine de kullanım sayılsın.
-      if (row.runs === 0) row.runs += 1;
+      if (loggedTools.has(event.toolId)) continue;
+      const ids = runEventIds.get(event.toolId) ?? new Set<string>();
+      ids.add(event.id);
+      runEventIds.set(event.toolId, ids);
     } else if (event.type === "report_download") row.reports += 1;
     else if (event.type === "next_step_click") row.nextSteps += 1;
-    else if (event.type === "tracker_added") row.trackers += 1;
+    else if (event.type === "tracker_added") {
+      trackerEventCounts.set(event.toolId, (trackerEventCounts.get(event.toolId) ?? 0) + 1);
+    }
   }
+  for (const [toolId, ids] of runEventIds) {
+    ensure(toolId).runs = Math.max(ensure(toolId).runs, ids.size);
+  }
+
+  // Takibe alma hem olay hem takip listesi olarak gelir; ikisi toplanmaz,
+  // aynı olgunun iki kaynağından büyüğü alınır.
+  const trackerListCounts = new Map<string, number>();
   for (const tracker of input.trackers ?? []) {
-    ensure(tracker.toolId).trackers += tracker.count ?? 1;
+    trackerListCounts.set(tracker.toolId, (trackerListCounts.get(tracker.toolId) ?? 0) + (tracker.count ?? 1));
   }
+  const trackerToolIds = new Set([...trackerEventCounts.keys(), ...trackerListCounts.keys()]);
+  for (const toolId of trackerToolIds) {
+    const row = ensure(toolId);
+    row.trackers = Math.max(trackerEventCounts.get(toolId) ?? 0, trackerListCounts.get(toolId) ?? 0);
+  }
+
   for (const toolId of input.catalogToolIds ?? []) ensure(toolId);
 
   for (const [toolId, row] of rows) {

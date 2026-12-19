@@ -1325,6 +1325,20 @@ export type Database = {
         Args: { _bucket: string; _limit: number; _window_seconds: number };
         Returns: boolean;
       };
+      // 20261219120000_tool_usage_daily.sql — araç başına günlük toplu sayaç.
+      bump_tool_usage_daily: {
+        Args: {
+          _day: string;
+          _tool_id: string;
+          _runs?: number;
+          _reports?: number;
+          _next_steps?: number;
+          _trackers?: number;
+          _helpful?: number;
+          _not_helpful?: number;
+        };
+        Returns: undefined;
+      };
       increment_profile_credits: {
         Args: { _amount: number; _profile_id: string };
         Returns: undefined;

@@ -58,6 +58,7 @@ import {
   type ToolFeedbackRating,
 } from "@/lib/tool-feedback";
 import { recordToolEvent } from "@/lib/tool-metrics";
+import { queueToolStat } from "@/lib/tool-stats";
 
 export type ToolResult = {
   headline: string;
@@ -282,6 +283,7 @@ export function ToolCard({
         toast.warning("Takip uyarısı", { description: fired[0].message });
       }
       recordToolEvent(toolId, "run");
+      queueToolStat(toolId, "run");
       setLastRunAt(saved?.ranAt ?? new Date().toISOString());
     } catch (e) {
       setError((e as Error).message);
@@ -319,6 +321,7 @@ export function ToolCard({
     const saved = submitToolFeedback({ toolId, runKey: lastRunAt ?? "current", rating });
     if (!saved) return;
     setFeedback(rating);
+    queueToolStat(toolId, rating === "up" ? "feedback_up" : "feedback_down");
     toast.success(
       rating === "up" ? "Geri bildirim kaydedildi: işe yaradı" : "Geri bildirim kaydedildi: işe yaramadı",
       { description: "Bu tarayıcıda saklanır; Dashboard'daki araç kullanım panelinde görünür." },
@@ -357,6 +360,7 @@ export function ToolCard({
     }
     setTracked(true);
     recordToolEvent(toolId, "tracker_added");
+    queueToolStat(toolId, "tracker_added");
     toast.success("Takip açıldı", {
       description: `${tracker.product} · ${useScore ? "Skor" : "Güven"} ${tracker.baselineValue} başlangıç · eşik %${tracker.thresholdPct}`,
     });
@@ -383,6 +387,7 @@ export function ToolCard({
   const downloadReport = () => {
     if (!currentRun) return;
     recordToolEvent(toolId, "report_download");
+    queueToolStat(toolId, "report_download");
     const blob = new Blob([buildToolReport(currentRun)], {
       type: "text/markdown;charset=utf-8",
     });
@@ -768,9 +773,10 @@ export function ToolCard({
                   <a
                     key={step.toolId}
                     href={step.href}
-                    onClick={() =>
-                      recordToolEvent(toolId, "next_step_click", { target: step.toolId })
-                    }
+                    onClick={() => {
+                      recordToolEvent(toolId, "next_step_click", { target: step.toolId });
+                      queueToolStat(toolId, "next_step_click");
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-active)]/25 bg-[var(--accent-active)]/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-active)] transition-colors hover:bg-[var(--accent-active)]/20"
                   >
                     {step.label} <ArrowRight size={11} />

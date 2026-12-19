@@ -64,6 +64,7 @@ import { Route as ApiPublicHotProductsRouteImport } from './routes/api/public/ho
 import { Route as ApiPublicPredictiveTrendsRouteImport } from './routes/api/public/predictive-trends'
 import { Route as ApiPublicProductImageRouteImport } from './routes/api/public/product-image'
 import { Route as ApiPublicToolRouteImport } from './routes/api/public/tool'
+import { Route as ApiPublicToolStatsRouteImport } from './routes/api/public/tool-stats'
 import { Route as ApiPublicTrendAnalysisRouteImport } from './routes/api/public/trend-analysis'
 import { Route as ApiPublicTrendRadarRouteImport } from './routes/api/public/trend-radar'
 import { Route as ApiPublicViralFeedRouteImport } from './routes/api/public/viral-feed'
@@ -354,6 +355,11 @@ const ApiPublicToolRoute = ApiPublicToolRouteImport.update({
   path: '/api/public/tool',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicToolStatsRoute = ApiPublicToolStatsRouteImport.update({
+  id: '/api/public/tool-stats',
+  path: '/api/public/tool-stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTrendAnalysisRoute = ApiPublicTrendAnalysisRouteImport.update({
   id: '/api/public/trend-analysis',
   path: '/api/public/trend-analysis',
@@ -456,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/api/public/predictive-trends': typeof ApiPublicPredictiveTrendsRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/tool': typeof ApiPublicToolRoute
+  '/api/public/tool-stats': typeof ApiPublicToolStatsRoute
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
@@ -522,6 +529,7 @@ export interface FileRoutesByTo {
   '/api/public/predictive-trends': typeof ApiPublicPredictiveTrendsRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/tool': typeof ApiPublicToolRoute
+  '/api/public/tool-stats': typeof ApiPublicToolStatsRoute
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
@@ -589,6 +597,7 @@ export interface FileRoutesById {
   '/api/public/predictive-trends': typeof ApiPublicPredictiveTrendsRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/tool': typeof ApiPublicToolRoute
+  '/api/public/tool-stats': typeof ApiPublicToolStatsRoute
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
@@ -657,6 +666,7 @@ export interface FileRouteTypes {
     | '/api/public/predictive-trends'
     | '/api/public/product-image'
     | '/api/public/tool'
+    | '/api/public/tool-stats'
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
@@ -723,6 +733,7 @@ export interface FileRouteTypes {
     | '/api/public/predictive-trends'
     | '/api/public/product-image'
     | '/api/public/tool'
+    | '/api/public/tool-stats'
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/api/public/predictive-trends'
     | '/api/public/product-image'
     | '/api/public/tool'
+    | '/api/public/tool-stats'
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
@@ -855,6 +867,7 @@ export interface RootRouteChildren {
   ApiPublicPredictiveTrendsRoute: typeof ApiPublicPredictiveTrendsRoute
   ApiPublicProductImageRoute: typeof ApiPublicProductImageRoute
   ApiPublicToolRoute: typeof ApiPublicToolRoute
+  ApiPublicToolStatsRoute: typeof ApiPublicToolStatsRoute
   ApiPublicTrendAnalysisRoute: typeof ApiPublicTrendAnalysisRoute
   ApiPublicTrendRadarRoute: typeof ApiPublicTrendRadarRoute
   ApiPublicViralFeedRoute: typeof ApiPublicViralFeedRoute
@@ -1253,6 +1266,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tool-stats': {
+      id: '/api/public/tool-stats'
+      path: '/api/public/tool-stats'
+      fullPath: '/api/public/tool-stats'
+      preLoaderRoute: typeof ApiPublicToolStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/trend-analysis': {
       id: '/api/public/trend-analysis'
       path: '/api/public/trend-analysis'
@@ -1384,6 +1404,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPredictiveTrendsRoute: ApiPublicPredictiveTrendsRoute,
   ApiPublicProductImageRoute: ApiPublicProductImageRoute,
   ApiPublicToolRoute: ApiPublicToolRoute,
+  ApiPublicToolStatsRoute: ApiPublicToolStatsRoute,
   ApiPublicTrendAnalysisRoute: ApiPublicTrendAnalysisRoute,
   ApiPublicTrendRadarRoute: ApiPublicTrendRadarRoute,
   ApiPublicViralFeedRoute: ApiPublicViralFeedRoute,
