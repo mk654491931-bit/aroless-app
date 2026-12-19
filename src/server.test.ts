@@ -4,8 +4,19 @@
 // böylece "fonksiyon doğru hesaplıyor ama sunucuya bağlanmamış" hatası
 // yakalanır. `/health` yolu kasıtlı seçildi; uygulama runtime'ını (TanStack
 // server-entry) yüklemez, dolayısıyla test hızlı ve bağımsızdır.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import serverEntry from "./server";
+
+// /health artık büyüme motoru için veritabanına bakar. Testler ağa çıkmasın:
+// Supabase anahtarları boş → blok anında `note` ile döner (davranış ayrıca
+// growth-health.test.ts içinde sahte istemciyle test edilir).
+beforeEach(() => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("SUPABASE_URL", "");
+  vi.stubEnv("VITE_SUPABASE_URL", "");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
+  vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -82,6 +93,30 @@ describe("sunucu girişi / /health", () => {
     expect(text).toContain("sourceKeys");
     expect(text).toContain("google-shopping");
     expect(text).not.toContain("health-source-secret");
+  });
+
+  it("büyüme motoru bloğu takip kuyruğu ve ölçülmüş radar durumunu raporlar", async () => {
+    // Supabase anahtarları yok: /health yine 200 döner, alanlar null ve note açıklar.
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
+    vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
+    const res = await serverEntry.fetch(healthRequest(), {}, {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      growth?: {
+        ok: boolean;
+        note: string | null;
+        followups: { pending: number | null; scheduled: number | null; lastSentAt: string | null };
+        radar: { measuredRows: number | null; latestDay: string | null; lookbackDays: number };
+      };
+    };
+    expect(body.growth).toBeTruthy();
+    expect(body.growth!.followups).toMatchObject({ pending: null, scheduled: null, lastSentAt: null });
+    expect(body.growth!.radar).toMatchObject({ measuredRows: null, latestDay: null, lookbackDays: 21 });
+    expect(body.growth!.ok).toBe(false);
+    expect(body.growth!.note).toContain("eksik");
   });
 
   it("AI havuzu sayaçlarını raporlar, anahtar değeri sızdırmaz", async () => {

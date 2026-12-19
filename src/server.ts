@@ -25,6 +25,7 @@ import { readerHealth } from "./lib/product-discovery-reader.server";
 import { sourceKeyReadiness } from "./lib/source-keys";
 import { poolHealthSummary } from "./lib/ai-pool.server";
 import { rateLimitBackendStatus } from "./lib/api-guard.server";
+import { growthHealth } from "./lib/growth/growth-health.server";
 import {
   discoverySliceMs,
   MAX_STEP_SLICES,
@@ -215,6 +216,12 @@ export default {
             aiPool: poolHealthSummary(),
             jobs: backgroundJobStats(),
             caches: swrCacheStats(),
+            // BÜYÜME MOTORU — "takip e-postaları gidiyor mu, niş sayfaları
+            // doluyor mu?" sorusunun tek adresi. Yalnız sayaç ve zaman
+            // damgası: takip kuyruğunda bekleyen kayıt, son gönderim zamanı
+            // ve son 21 gündeki ÖLÇÜLMÜŞ radar satırı sayısı. Hata olsa bile
+            // /health 200 döner; neden `note` alanında adıyla yazar.
+            growth: await growthHealth(),
             // İstek sınırının nerede tutulduğu. "memory" görünüyorsa
             // `public.bump_rate_limit` migration'ı canlıya uygulanmamıştır:
             // sınır çalışır ama yalnızca bu instance içinde tutulur.
