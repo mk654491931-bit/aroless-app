@@ -51,7 +51,7 @@ import {
 import { evidenceSummary } from "@/lib/tools-evidence";
 import { getToolWorkspace, rememberWorkspaceFromInputs } from "@/lib/tool-workspace";
 import { nextStepsFor } from "@/lib/tool-chain";
-import { addTracker, recordToolRun } from "@/lib/tool-tracking";
+import { addTracker, listTrackers, recordToolRun } from "@/lib/tool-tracking";
 import {
   getToolFeedback,
   submitToolFeedback,
@@ -315,7 +315,15 @@ export function ToolCard({
   useEffect(() => {
     if (!result) return;
     setFeedback(getToolFeedback(toolId, lastRunAt ?? "current")?.rating ?? null);
-  }, [toolId, result, lastRunAt]);
+    const productKey = (activeProduct ?? "Genel").toLocaleLowerCase("tr-TR");
+    setTracked(
+      listTrackers().some(
+        (tracker) =>
+          tracker.toolId === toolId &&
+          tracker.product.toLocaleLowerCase("tr-TR") === productKey,
+      ),
+    );
+  }, [toolId, result, lastRunAt, activeProduct]);
 
   const rateResult = (rating: ToolFeedbackRating) => {
     const saved = submitToolFeedback({ toolId, runKey: lastRunAt ?? "current", rating });

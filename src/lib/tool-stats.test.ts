@@ -41,6 +41,67 @@ describe("tool-stats kuyruğu", () => {
     expect(pendingToolStats()).toEqual({});
   });
 
+  it("10 araçtan fazlasını parti parti gönderir, hiçbir sayaç kaybolmaz", async () => {
+    const toolIds = [
+      "reverse-cost",
+      "landed-cost",
+      "consensus",
+      "bundle-booster",
+      "lead-time",
+      "arbitrage-matrix",
+      "ad-hook-extractor",
+      "competitor-intel",
+      "growth-plan",
+      "listing-seo",
+      "listing-visual",
+      "review-sentiment",
+    ];
+    for (const toolId of toolIds) queueToolStat(toolId, "run");
+    const sizes: number[] = [];
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { events: unknown[] };
+      sizes.push(body.events.length);
+      return new Response(JSON.stringify({ saved: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await flushToolStats()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sizes).toEqual([10, 2]);
+    expect(pendingToolStats()).toEqual({});
+  });
+
+  it("25 olay satırı sınırını aşan paketi böler", async () => {
+    const types = [
+      "run",
+      "report_download",
+      "next_step_click",
+      "tracker_added",
+      "feedback_up",
+      "feedback_down",
+    ] as const;
+    const toolIds = [
+      "reverse-cost",
+      "landed-cost",
+      "consensus",
+      "bundle-booster",
+      "lead-time",
+    ];
+    for (const toolId of toolIds) for (const type of types) queueToolStat(toolId, type);
+    const sizes: number[] = [];
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { events: unknown[] };
+      sizes.push(body.events.length);
+      return new Response(JSON.stringify({ saved: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await flushToolStats()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sizes).toEqual([25, 5]);
+    expect(pendingToolStats()).toEqual({});
+  });
+
   it("sunucu kaydetmezse kuyruğu korur", async () => {
     queueToolStat("reverse-cost", "run");
     vi.stubGlobal(

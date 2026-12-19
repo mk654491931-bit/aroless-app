@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Bell, BellRing, Check, Trash2, X } from "lucide-react";
 import {
   clearTrackerAlerts,
@@ -27,8 +27,10 @@ export function ToolTrackerPanel() {
     getToolAlertsSnapshot,
     getToolAlertsServerSnapshot,
   );
+  const [showAll, setShowAll] = useState(false);
   const unread = alerts.filter((alert) => !alert.read);
   if (trackers.length === 0 && alerts.length === 0) return null;
+  const visibleAlerts = showAll ? alerts : alerts.slice(0, 6);
 
   return (
     <section className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -52,7 +54,7 @@ export function ToolTrackerPanel() {
 
       {alerts.length > 0 && (
         <ul className="mt-2 space-y-1.5">
-          {alerts.slice(0, 6).map((alert) => (
+          {visibleAlerts.map((alert) => (
             <li
               key={alert.id}
               className={`flex items-start gap-2 rounded-lg border p-2 text-[11px] ${
@@ -86,6 +88,15 @@ export function ToolTrackerPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {alerts.length > 6 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((value) => !value)}
+          className="mt-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+        >
+          {showAll ? "Daha az göster" : `Tüm uyarıları göster (${alerts.length})`}
+        </button>
       )}
 
       {trackers.length > 0 && (

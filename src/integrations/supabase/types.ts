@@ -1253,6 +1253,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      tool_usage_daily: {
+        Row: {
+          day: string;
+          tool_id: string;
+          runs: number;
+          reports: number;
+          next_steps: number;
+          trackers: number;
+          helpful: number;
+          not_helpful: number;
+          updated_at: string;
+        };
+        Insert: {
+          day: string;
+          tool_id: string;
+          runs?: number;
+          reports?: number;
+          next_steps?: number;
+          trackers?: number;
+          helpful?: number;
+          not_helpful?: number;
+          updated_at?: string;
+        };
+        Update: {
+          day?: string;
+          tool_id?: string;
+          runs?: number;
+          reports?: number;
+          next_steps?: number;
+          trackers?: number;
+          helpful?: number;
+          not_helpful?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1338,6 +1374,11 @@ export type Database = {
           _not_helpful?: number;
         };
         Returns: undefined;
+      };
+      // 20261219130000_tool_usage_batch_rpc.sql — tek işlemde toplu sayaç.
+      bump_tool_usage_daily_batch: {
+        Args: { _day: string; _entries: Json };
+        Returns: number;
       };
       increment_profile_credits: {
         Args: { _amount: number; _profile_id: string };

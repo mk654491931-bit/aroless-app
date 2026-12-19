@@ -62,6 +62,7 @@ import { ToolInsightsPanel } from "@/components/tools/tool-insights-panel";
 import { clearToolFeedback } from "@/lib/tool-feedback";
 import { clearToolEvents } from "@/lib/tool-metrics";
 import { clearToolTracking } from "@/lib/tool-tracking";
+import { clearPendingToolStats } from "@/lib/tool-stats";
 import {
   buildToolHistoryCsv,
   buildToolReport,
@@ -461,6 +462,7 @@ function DashboardPage() {
                       clearToolEvents();
                       clearToolFeedback();
                       clearToolTracking();
+                      clearPendingToolStats();
                     }
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-muted-foreground hover:bg-white/10"

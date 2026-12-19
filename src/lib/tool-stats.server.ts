@@ -87,9 +87,75 @@ export function aggregateToolStatEvents(raw: unknown): Map<string, ToolStatCount
   return result;
 }
 
+export type DailyToolUsageRow = {
+  day: string;
+  tool_id: string;
+  runs: number;
+  reports: number;
+  next_steps: number;
+  trackers: number;
+  helpful: number;
+  not_helpful: number;
+};
+
+export type AggregatedToolUsageRow = {
+  toolId: string;
+  runs: number;
+  reports: number;
+  nextSteps: number;
+  trackers: number;
+  helpful: number;
+  notHelpful: number;
+  helpfulPct: number | null;
+  conversionPct: number | null;
+  lastDay: string;
+};
+
+/** Günlük satırları araç başına toplar; admin özeti bunu kullanır. */
+export function aggregateDailyToolUsage(
+  rows: readonly DailyToolUsageRow[],
+): AggregatedToolUsageRow[] {
+  const map = new Map<string, AggregatedToolUsageRow>();
+  for (const row of rows) {
+    const toolId = String(row.tool_id ?? "").trim();
+    if (!toolId) continue;
+    const existing = map.get(toolId) ?? {
+      toolId,
+      runs: 0,
+      reports: 0,
+      nextSteps: 0,
+      trackers: 0,
+      helpful: 0,
+      notHelpful: 0,
+      helpfulPct: null,
+      conversionPct: null,
+      lastDay: "",
+    };
+    existing.runs += Math.max(0, Number(row.runs ?? 0));
+    existing.reports += Math.max(0, Number(row.reports ?? 0));
+    existing.nextSteps += Math.max(0, Number(row.next_steps ?? 0));
+    existing.trackers += Math.max(0, Number(row.trackers ?? 0));
+    existing.helpful += Math.max(0, Number(row.helpful ?? 0));
+    existing.notHelpful += Math.max(0, Number(row.not_helpful ?? 0));
+    const day = String(row.day ?? "");
+    if (day > existing.lastDay) existing.lastDay = day;
+    map.set(toolId, existing);
+  }
+  for (const row of map.values()) {
+    const feedback = row.helpful + row.notHelpful;
+    row.helpfulPct = feedback > 0 ? Math.round((row.helpful / feedback) * 100) : null;
+    const conversions = row.reports + row.nextSteps + row.trackers;
+    row.conversionPct = row.runs > 0 ? Math.min(100, Math.round((conversions / row.runs) * 100)) : null;
+  }
+  return [...map.values()].sort((a, b) => {
+    if (a.runs !== b.runs) return b.runs - a.runs;
+    return a.toolId.localeCompare(b.toolId);
+  });
+}
+
 export type SaveToolStatsResult = { saved: boolean; toolsUpdated: number; reason?: string };
 
-/** Toplu sayaçları Supabase'e yazar. Yapılandırma yoksa sessizce başarısız olur. */
+/** Toplu sayaçları Supabase'e tek RPC çağrısıyla yazar (atomik). */
 export async function saveToolStatEvents(
   raw: unknown,
   options: { day?: string; now?: Date } = {},
@@ -97,27 +163,28 @@ export async function saveToolStatEvents(
   const counters = aggregateToolStatEvents(raw);
   if (counters.size === 0) return { saved: true, toolsUpdated: 0 };
   const day = options.day ?? (options.now ?? new Date()).toISOString().slice(0, 10);
+  const entries = [...counters.entries()].map(([toolId, c]) => ({
+    tool_id: toolId,
+    runs: c.runs,
+    reports: c.reports,
+    next_steps: c.next_steps,
+    trackers: c.trackers,
+    helpful: c.helpful,
+    not_helpful: c.not_helpful,
+  }));
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let toolsUpdated = 0;
-    for (const [toolId, c] of counters) {
-      const { error } = await supabaseAdmin.rpc("bump_tool_usage_daily", {
-        _day: day,
-        _tool_id: toolId,
-        _runs: c.runs,
-        _reports: c.reports,
-        _next_steps: c.next_steps,
-        _trackers: c.trackers,
-        _helpful: c.helpful,
-        _not_helpful: c.not_helpful,
-      });
-      if (error) {
-        console.warn("[tool-stats] RPC hatası:", error.message);
-        return { saved: false, toolsUpdated, reason: "rpc_error" };
-      }
-      toolsUpdated += 1;
+    // Tek çağrı = tek işlem: paket ya tamamen yazılır ya hiç yazılmaz.
+    // Böylece kısmi hata sonrası yeniden deneme sayaçları iki kez artırmaz.
+    const { data, error } = await supabaseAdmin.rpc("bump_tool_usage_daily_batch", {
+      _day: day,
+      _entries: entries,
+    });
+    if (error) {
+      console.warn("[tool-stats] RPC hatası:", error.message);
+      return { saved: false, toolsUpdated: 0, reason: "rpc_error" };
     }
-    return { saved: true, toolsUpdated };
+    return { saved: true, toolsUpdated: Number(data ?? entries.length) };
   } catch (error) {
     console.warn(
       "[tool-stats] kayıt yapılamadı:",

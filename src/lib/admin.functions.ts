@@ -604,3 +604,85 @@ export const listAbuseAlerts = createServerFn({ method: "GET" })
     });
     return { rows, high: rows.filter((r) => r.severity === "high").length };
   });
+
+export type AdminToolUsage = {
+  rows: import("./tool-stats.server").AggregatedToolUsageRow[];
+  totals: {
+    runs: number;
+    reports: number;
+    nextSteps: number;
+    trackers: number;
+    helpful: number;
+    notHelpful: number;
+    helpfulPct: number | null;
+    conversionPct: number | null;
+  };
+  days: number;
+  /** Tablo/migration hazır değilse false; panel boş durum gösterir. */
+  available: boolean;
+};
+
+/** Sunucudaki günlük anonim araç kullanım sayaçlarının admin özeti. */
+export const getAdminToolUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminToolUsage> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { aggregateDailyToolUsage } = await import("./tool-stats.server");
+    const since = new Date();
+    since.setUTCDate(since.getUTCDate() - 29);
+    const sinceDay = since.toISOString().slice(0, 10);
+    const emptyTotals = {
+      runs: 0,
+      reports: 0,
+      nextSteps: 0,
+      trackers: 0,
+      helpful: 0,
+      notHelpful: 0,
+      helpfulPct: null as number | null,
+      conversionPct: null as number | null,
+    };
+    const { data, error } = await supabaseAdmin
+      .from("tool_usage_daily")
+      .select("day, tool_id, runs, reports, next_steps, trackers, helpful, not_helpful")
+      .gte("day", sinceDay)
+      .order("day", { ascending: false });
+    if (error) {
+      console.warn("[admin-tool-usage] okunamadı:", error.message);
+      return { rows: [], totals: emptyTotals, days: 30, available: false };
+    }
+    const rows = aggregateDailyToolUsage(
+      (data ?? []) as import("./tool-stats.server").DailyToolUsageRow[],
+    );
+    const totals = rows.reduce(
+      (acc, row) => ({
+        runs: acc.runs + row.runs,
+        reports: acc.reports + row.reports,
+        nextSteps: acc.nextSteps + row.nextSteps,
+        trackers: acc.trackers + row.trackers,
+        helpful: acc.helpful + row.helpful,
+        notHelpful: acc.notHelpful + row.notHelpful,
+      }),
+      {
+        runs: 0,
+        reports: 0,
+        nextSteps: 0,
+        trackers: 0,
+        helpful: 0,
+        notHelpful: 0,
+      },
+    );
+    const feedback = totals.helpful + totals.notHelpful;
+    const conversions = totals.reports + totals.nextSteps + totals.trackers;
+    return {
+      rows,
+      totals: {
+        ...totals,
+        helpfulPct: feedback > 0 ? Math.round((totals.helpful / feedback) * 100) : null,
+        conversionPct:
+          totals.runs > 0 ? Math.min(100, Math.round((conversions / totals.runs) * 100)) : null,
+      },
+      days: 30,
+      available: true,
+    };
+  });

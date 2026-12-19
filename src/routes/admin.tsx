@@ -41,6 +41,7 @@ import { AdminAffiliates } from "@/components/admin-affiliates";
 import { AdminAffiliateCodeReport } from "@/components/admin-affiliate-code-report";
 import { AdminAffiliatePayoutSummary } from "@/components/admin-affiliate-payout-summary";
 import { AdminCreditLedger } from "@/components/admin-credit-ledger";
+import { AdminToolUsage } from "@/components/admin-tool-usage";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -721,6 +722,7 @@ function AdminPage() {
 
           <AdminPlanAssign />
           <AdminCreditLedger />
+          <AdminToolUsage />
           <AdminPromoCodes />
           <AdminPromoUsers />
           <AdminTickets />

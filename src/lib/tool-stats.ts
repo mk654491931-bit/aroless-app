@@ -24,6 +24,9 @@ const MAX_ENTRIES = 40;
 const MAX_PER_COUNT = 500;
 const FLUSH_DELAY_MS = 2500;
 const RETRY_DELAY_MS = 20000;
+// Sunucu sınırları: istek başına en fazla 10 araç ve 25 olay satırı.
+const MAX_TOOLS_PER_BATCH = 10;
+const MAX_ROWS_PER_BATCH = 25;
 
 let pendingMemory: PendingMap | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -87,48 +90,69 @@ export function pendingToolStats(): PendingMap {
 }
 
 export function clearPendingToolStats(): void {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
   writePending({});
 }
 
-/** Kuyruktaki sayaçları tek istekte sunucuya gönderir. Başarıda düşer. */
-export async function flushToolStats(): Promise<boolean> {
-  if (flushing || typeof fetch === "undefined") return false;
-  const snapshot = readPending();
-  const tools = Object.keys(snapshot);
-  if (tools.length === 0) return true;
-  const events: { toolId: string; type: ToolStatType; count: number }[] = [];
+type StatRow = { toolId: string; type: ToolStatType; count: number };
+
+/** Sunucunun kabul sınırına uyan bir sonraki paketi seçer. */
+function takeNextBatch(): StatRow[] {
+  const pending = readPending();
+  const tools = Object.keys(pending).slice(0, MAX_TOOLS_PER_BATCH);
+  const events: StatRow[] = [];
   for (const toolId of tools) {
-    for (const [type, count] of Object.entries(snapshot[toolId] ?? {})) {
+    const row = pending[toolId] ?? {};
+    for (const [type, count] of Object.entries(row)) {
+      if (events.length >= MAX_ROWS_PER_BATCH) return events;
       if (count && count > 0) events.push({ toolId, type: type as ToolStatType, count });
     }
   }
-  if (events.length === 0) return true;
+  return events;
+}
 
+/** Yalnız gönderilen satırları düşer; uçuş sırasında eklenen sayaçlar korunur. */
+function subtractSent(events: readonly StatRow[]): void {
+  const current = { ...readPending() };
+  for (const event of events) {
+    const row = { ...(current[event.toolId] ?? {}) };
+    const left = (row[event.type] ?? 0) - event.count;
+    if (left > 0) row[event.type] = left;
+    else delete row[event.type];
+    if (Object.keys(row).length > 0) current[event.toolId] = row;
+    else delete current[event.toolId];
+  }
+  writePending(current);
+}
+
+/**
+ * Kuyruktaki sayaçları parti parti gönderir. Bir parti başarısız olursa
+ * durur; gönderilen partiler kuyruktan düşer, kalanlar sonra yeniden denenir.
+ */
+export async function flushToolStats(): Promise<boolean> {
+  if (flushing || typeof fetch === "undefined") return false;
   flushing = true;
   try {
-    const response = await fetch("/api/public/tool-stats", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ events }),
-      keepalive: true,
-    });
-    if (!response.ok) return false;
-    const data = (await response.json().catch(() => null)) as { saved?: boolean } | null;
-    if (!data?.saved) return false;
-    // Uçuş sırasında eklenen sayaçları koru: yalnız gönderilen kadarını düş.
-    const current = { ...readPending() };
-    for (const toolId of tools) {
-      const row = { ...(current[toolId] ?? {}) };
-      for (const [type, count] of Object.entries(snapshot[toolId] ?? {})) {
-        const key = type as ToolStatType;
-        const left = (row[key] ?? 0) - (count ?? 0);
-        if (left > 0) row[key] = left;
-        else delete row[key];
-      }
-      if (Object.keys(row).length > 0) current[toolId] = row;
-      else delete current[toolId];
+    for (let round = 0; round < 10; round += 1) {
+      const events = takeNextBatch();
+      if (events.length === 0) return true;
+      const response = await fetch("/api/public/tool-stats", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ events }),
+        keepalive: true,
+      });
+      if (!response.ok) return false;
+      const data = (await response.json().catch(() => null)) as { saved?: boolean } | null;
+      if (!data?.saved) return false;
+      subtractSent(events);
+      if (takeNextBatch().length === 0) return true;
     }
-    writePending(current);
+    // Tek turda bitmediyse kalanı kısa süre sonra gönder.
+    schedule(300);
     return true;
   } catch {
     return false;
