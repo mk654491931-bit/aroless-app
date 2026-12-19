@@ -85,7 +85,7 @@ export function SettingsCluster({
           id={panelId}
           role="group"
           aria-label={t("settings_panel")}
-          className="animate-in fade-in-0 zoom-in-95 flex items-center gap-1 duration-150"
+          className="animate-in fade-in-0 zoom-in-95 flex items-center gap-1 duration-150 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:z-[60] max-sm:flex-wrap max-sm:justify-center max-sm:rounded-xl max-sm:border max-sm:border-border max-sm:bg-popover max-sm:p-2 max-sm:shadow-2xl"
         >
           {children}
         </div>

@@ -212,7 +212,7 @@ function CouncilPage() {
           <button
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending || query.trim().length < 2}
-            className="rounded-xl px-5 py-3 text-sm font-semibold text-white bg-gradient-to-br from-brand to-brand-2 disabled:opacity-50"
+            className="rounded-xl px-5 py-3 text-sm font-semibold text-white bg-gradient-to-br from-brand to-brand-2 disabled:from-muted disabled:to-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
           >
             {mutation.isPending ? "Konsey çalışıyor…" : "Konseyi çalıştır"}
           </button>
