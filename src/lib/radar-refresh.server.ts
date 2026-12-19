@@ -149,8 +149,16 @@ export async function runRadarRefresh(
         result.countries.push(entry);
         continue;
       }
-      const { rows } = await enrichSeeds(seeds, country);
-      const payload = rows.map((seed) => ({ ...seed, day, country }));
+      const { rows, digests } = await enrichSeeds(seeds, country);
+      // ÖLÇÜLMÜŞ KANIT PAYLOAD'I ZORUNLU: `/kazanan-urun` sayfaları yalnız
+      // `payload.trend_source` google-trends / wikipedia-views olan satırları
+      // kullanır. Payload yazılmazsa radar sayfaları sonsuza kadar boş kalır.
+      const payload = rows.map((seed, i) => ({
+        ...seed,
+        day,
+        country,
+        payload: (digests[i] ?? null) as unknown as Json,
+      }));
       const { error } = await supabaseAdmin.from("radar_items").insert(payload);
       if (error) {
         // Tek bir çakışma toplu yazmayı düşürmesin: satır satır dene.
