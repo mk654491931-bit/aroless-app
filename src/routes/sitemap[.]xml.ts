@@ -4,6 +4,7 @@ import { siteBaseUrl } from "@/lib/site-url";
 import { LEGAL_DOCS } from "@/lib/legal-content";
 import { getPosts, postAlternates } from "@/lib/blog";
 import { LOCALE_CONFIG, type BlogLocale } from "@/lib/blog/locales";
+import { GROWTH_NICHES, NICHE_BASE_PATH, nichePath } from "@/lib/growth/niches";
 
 interface SitemapEntry {
   path: string;
@@ -66,6 +67,13 @@ export const Route = createFileRoute("/sitemap.xml")({
           },
           { path: "/tools/profit-calculator", changefreq: "monthly", priority: "0.8" },
           { path: "/affiliate", changefreq: "monthly", priority: "0.8" },
+          // Büyüme motoru: ölçülmüş veriden üretilen niş analiz sayfaları.
+          { path: NICHE_BASE_PATH, changefreq: "daily", priority: "0.8" },
+          ...GROWTH_NICHES.map((niche) => ({
+            path: nichePath(niche.slug),
+            changefreq: "daily" as const,
+            priority: "0.7",
+          })),
           ...blogEntries,
           { path: "/legal", changefreq: "yearly", priority: "0.3" },
           ...legalEntries,

@@ -198,7 +198,30 @@ export const saveCalculatorLead = createServerFn({ method: "POST" })
     );
     if (emailLimited) return { ok: false };
 
-    if (await saveToDatabase(data)) return { ok: true, via: "db" };
+    if (await saveToDatabase(data)) {
+      // Büyüme motoru: takip serisini başlat ve gün 0 e-postasını dene.
+      // Hata seriyi kaydı bozmaz; gönderilemezse günlük cron yeniden dener.
+      try {
+        const { siteBaseUrl } = await import("@/lib/site-url");
+        let baseUrl = "https://aroless.tech";
+        try {
+          baseUrl = siteBaseUrl(getRequest()) || baseUrl;
+        } catch {
+          /* istek bağlamı yoksa varsayılan adres */
+        }
+        const { startFollowupSeries } = await import("@/lib/growth/followup.server");
+        await startFollowupSeries(
+          { email: data.email, calculator: data.calculator, locale: data.locale },
+          baseUrl,
+        );
+      } catch (error) {
+        console.warn(
+          "calculator lead followup start failed",
+          error instanceof Error ? error.message : "unknown error",
+        );
+      }
+      return { ok: true, via: "db" };
+    }
 
     // Aynı adres kısa süre önce yedek e-postaya düştüyse tekrar gönderme.
     const lastSent = recentEmails.get(emailKey);

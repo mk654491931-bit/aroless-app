@@ -1,9 +1,12 @@
 /**
  * GET /api/cron/radar-refresh — GÜNLÜK BAKIM İŞİ (Vercel cron).
  *
- * İKİ İŞ, TEK ZAMANLAMA:
+ * ÜÇ İŞ, TEK ZAMANLAMA:
  *   1. Meta Conversions API outbox'ı işlenir (başarısız `Purchase` gönderimleri
  *      üstel geri çekilmeyle yeniden denenir) ve saklama sınırı temizlenir.
+ *   1b. Büyüme motoru: hesaplayıcı kayıtlarının takip e-postaları gönderilir
+ *      (zamanı gelen adım, en fazla 40 kayıt; gönderim başarısızsa ertesi gün
+ *      yeniden denenir). `?job=followups` yalnız bu işi koşar.
  *   2. Radar günde bir kez tazelenir ve `trend_alert` açık kullanıcılara TEK
  *      özet bildirim yazar (kota koruması).
  *
@@ -90,12 +93,36 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // --- 1b) Hesaplayıcı takip serisi (radar hatasından BAĞIMSIZ) ----------
+  const onlyFollowups = url.searchParams.get("job") === "followups";
+  let followups: Record<string, unknown> | null = null;
+  try {
+    const { runCalculatorFollowups } = await import("@/lib/growth/followup.server");
+    followups = { ...(await runCalculatorFollowups()) };
+  } catch (err) {
+    console.warn(
+      "[cron] Hesaplayıcı takip serisi işlenemedi:",
+      err instanceof Error ? err.message : String(err),
+    );
+    followups = { error: "followups_failed" };
+  }
+
+  if (onlyFollowups) {
+    return json({
+      ok: true,
+      followups,
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
   const { runRadarRefresh } = await import("@/lib/radar-refresh.server");
   try {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
     return json({
       ...result,
       metaCapi,
+      followups,
       secrets: cronSecretNames(process.env),
       ms: Date.now() - started,
     });
@@ -106,6 +133,7 @@ async function run(request: Request): Promise<Response> {
         error: "refresh_failed",
         message: err instanceof Error ? err.message.slice(0, 200) : "bilinmeyen hata",
         metaCapi,
+        followups,
         ms: Date.now() - started,
       },
       500,
