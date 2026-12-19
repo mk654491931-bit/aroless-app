@@ -37,11 +37,14 @@ import { Route as ViralAdsRouteImport } from './routes/viral-ads'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as ApiJobsRouteImport } from './routes/api/jobs'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
+import { Route as ApiUnsubscribeRouteImport } from './routes/api/unsubscribe'
 import { Route as ApiWorkerRouteImport } from './routes/api/worker'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as HotIdRouteImport } from './routes/hot.$id'
+import { Route as KazananUrunIndexRouteImport } from './routes/kazanan-urun/index'
+import { Route as KazananUrunSlugRouteImport } from './routes/kazanan-urun/$slug'
 import { Route as LegalIndexRouteImport } from './routes/legal/index'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
@@ -214,6 +217,11 @@ const ApiSearchRoute = ApiSearchRouteImport.update({
   path: '/api/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUnsubscribeRoute = ApiUnsubscribeRouteImport.update({
+  id: '/api/unsubscribe',
+  path: '/api/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWorkerRoute = ApiWorkerRouteImport.update({
   id: '/api/worker',
   path: '/api/worker',
@@ -237,6 +245,16 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
 const HotIdRoute = HotIdRouteImport.update({
   id: '/hot/$id',
   path: '/hot/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KazananUrunIndexRoute = KazananUrunIndexRouteImport.update({
+  id: '/kazanan-urun/',
+  path: '/kazanan-urun/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KazananUrunSlugRoute = KazananUrunSlugRouteImport.update({
+  id: '/kazanan-urun/$slug',
+  path: '/kazanan-urun/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalIndexRoute = LegalIndexRouteImport.update({
@@ -429,10 +447,12 @@ export interface FileRoutesByFullPath {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
+  '/kazanan-urun/$slug': typeof KazananUrunSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
@@ -441,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog/': typeof BlogIndexRoute
+  '/kazanan-urun/': typeof KazananUrunIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -495,10 +516,12 @@ export interface FileRoutesByTo {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
+  '/kazanan-urun/$slug': typeof KazananUrunSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
@@ -507,6 +530,7 @@ export interface FileRoutesByTo {
   '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog': typeof BlogIndexRoute
+  '/kazanan-urun': typeof KazananUrunIndexRoute
   '/legal': typeof LegalIndexRoute
   '/tools': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -562,10 +586,12 @@ export interface FileRoutesById {
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/api/worker': typeof ApiWorkerRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/hot/$id': typeof HotIdRoute
+  '/kazanan-urun/$slug': typeof KazananUrunSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/tools/finance': typeof ToolsFinanceRoute
   '/tools/growth': typeof ToolsGrowthRoute
@@ -574,6 +600,7 @@ export interface FileRoutesById {
   '/tools/profit-calculator': typeof ToolsProfitCalculatorRoute
   '/tools/sourcing': typeof ToolsSourcingRoute
   '/blog/': typeof BlogIndexRoute
+  '/kazanan-urun/': typeof KazananUrunIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
@@ -630,10 +657,12 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/jobs'
     | '/api/search'
+    | '/api/unsubscribe'
     | '/api/worker'
     | '/auth/callback'
     | '/blog/$slug'
     | '/hot/$id'
+    | '/kazanan-urun/$slug'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
@@ -642,6 +671,7 @@ export interface FileRouteTypes {
     | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog/'
+    | '/kazanan-urun/'
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
@@ -696,10 +726,12 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/jobs'
     | '/api/search'
+    | '/api/unsubscribe'
     | '/api/worker'
     | '/auth/callback'
     | '/blog/$slug'
     | '/hot/$id'
+    | '/kazanan-urun/$slug'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
@@ -708,6 +740,7 @@ export interface FileRouteTypes {
     | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog'
+    | '/kazanan-urun'
     | '/legal'
     | '/tools'
     | '/api/cron/radar-refresh'
@@ -762,10 +795,12 @@ export interface FileRouteTypes {
     | '/api/checkout'
     | '/api/jobs'
     | '/api/search'
+    | '/api/unsubscribe'
     | '/api/worker'
     | '/auth/callback'
     | '/blog/$slug'
     | '/hot/$id'
+    | '/kazanan-urun/$slug'
     | '/legal/$slug'
     | '/tools/finance'
     | '/tools/growth'
@@ -774,6 +809,7 @@ export interface FileRouteTypes {
     | '/tools/profit-calculator'
     | '/tools/sourcing'
     | '/blog/'
+    | '/kazanan-urun/'
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
@@ -829,9 +865,11 @@ export interface RootRouteChildren {
   ApiCheckoutRoute: typeof ApiCheckoutRoute
   ApiJobsRoute: typeof ApiJobsRoute
   ApiSearchRoute: typeof ApiSearchRoute
+  ApiUnsubscribeRoute: typeof ApiUnsubscribeRoute
   ApiWorkerRoute: typeof ApiWorkerRoute
   BlogSlugRoute: typeof BlogSlugRoute
   HotIdRoute: typeof HotIdRoute
+  KazananUrunSlugRoute: typeof KazananUrunSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   ToolsFinanceRoute: typeof ToolsFinanceRoute
   ToolsGrowthRoute: typeof ToolsGrowthRoute
@@ -840,6 +878,7 @@ export interface RootRouteChildren {
   ToolsProfitCalculatorRoute: typeof ToolsProfitCalculatorRoute
   ToolsSourcingRoute: typeof ToolsSourcingRoute
   BlogIndexRoute: typeof BlogIndexRoute
+  KazananUrunIndexRoute: typeof KazananUrunIndexRoute
   LegalIndexRoute: typeof LegalIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
   ApiCronRadarRefreshRoute: typeof ApiCronRadarRefreshRoute
@@ -1064,6 +1103,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/unsubscribe': {
+      id: '/api/unsubscribe'
+      path: '/api/unsubscribe'
+      fullPath: '/api/unsubscribe'
+      preLoaderRoute: typeof ApiUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/worker': {
       id: '/api/worker'
       path: '/api/worker'
@@ -1097,6 +1143,20 @@ declare module '@tanstack/react-router' {
       path: '/hot/$id'
       fullPath: '/hot/$id'
       preLoaderRoute: typeof HotIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kazanan-urun/': {
+      id: '/kazanan-urun/'
+      path: '/kazanan-urun'
+      fullPath: '/kazanan-urun/'
+      preLoaderRoute: typeof KazananUrunIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kazanan-urun/$slug': {
+      id: '/kazanan-urun/$slug'
+      path: '/kazanan-urun/$slug'
+      fullPath: '/kazanan-urun/$slug'
+      preLoaderRoute: typeof KazananUrunSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/': {
@@ -1358,9 +1418,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCheckoutRoute: ApiCheckoutRoute,
   ApiJobsRoute: ApiJobsRoute,
   ApiSearchRoute: ApiSearchRoute,
+  ApiUnsubscribeRoute: ApiUnsubscribeRoute,
   ApiWorkerRoute: ApiWorkerRoute,
   BlogSlugRoute: BlogSlugRoute,
   HotIdRoute: HotIdRoute,
+  KazananUrunSlugRoute: KazananUrunSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   ToolsFinanceRoute: ToolsFinanceRoute,
   ToolsGrowthRoute: ToolsGrowthRoute,
@@ -1369,6 +1431,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsProfitCalculatorRoute: ToolsProfitCalculatorRoute,
   ToolsSourcingRoute: ToolsSourcingRoute,
   BlogIndexRoute: BlogIndexRoute,
+  KazananUrunIndexRoute: KazananUrunIndexRoute,
   LegalIndexRoute: LegalIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
   ApiCronRadarRefreshRoute: ApiCronRadarRefreshRoute,
