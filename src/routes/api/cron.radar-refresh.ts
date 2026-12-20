@@ -13,6 +13,10 @@
  *      sorguları çekilip `growth_state`e yazılır ve içeriği değişen
  *      `/kazanan-urun` adresleri IndexNow'a bildirilir. `?job=seo-growth`
  *      yalnız bu işi koşar (elle test için).
+ *   4. Instagram Reels taslakları (en son): bugün için TR + EN video taslağı
+ *      üretilir, videolar JSON2Video'da hazırlanır ve onay e-postası gider.
+ *      Paylaşım OTOMATİK DEĞİLDİR; onay sayfasındaki düğmeyle yapılır.
+ *      `?job=social` yalnız bu işi koşar.
  *
  * SIRA ÖNEMLİ: outbox işi ÖNCE ve kendi try/catch'inde koşar. Radar tarafı
  * hata verse bile CAPI kuyruğu işlenmiş olur. `?job=meta-capi` yalnız kuyruğu
@@ -100,6 +104,7 @@ async function run(request: Request): Promise<Response> {
   // --- 1b) Hesaplayıcı takip serisi (radar hatasından BAĞIMSIZ) ----------
   const onlyFollowups = url.searchParams.get("job") === "followups";
   const onlySeoGrowth = url.searchParams.get("job") === "seo-growth";
+  const onlySocial = url.searchParams.get("job") === "social";
   let followups: Record<string, unknown> | null = null;
   try {
     const { runCalculatorFollowups } = await import("@/lib/growth/followup.server");
@@ -144,16 +149,42 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // --- 3b) Instagram Reels taslakları (onaylı paylaşım; radar/resimden bağımsız) --
+  const runSocial = async (): Promise<Record<string, unknown>> => {
+    try {
+      const { runSocialDrafts } = await import("@/lib/growth/social-drafts.server");
+      return { ...(await runSocialDrafts()) };
+    } catch (err) {
+      console.warn(
+        "[cron] Sosyal taslak işi işlenemedi:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return { ok: false, error: "social_drafts_failed" };
+    }
+  };
+
+  if (onlySocial) {
+    return json({
+      ok: true,
+      social: await runSocial(),
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
   const { runRadarRefresh } = await import("@/lib/radar-refresh.server");
   try {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
     // Radar yazıldıktan SONRA: yeni ölçülmüş günün sayfaları değiştiyse IndexNow bilir.
     const seoGrowth = await runSeo();
+    // En son: iki video render'ı bekleme bütçesi (fonksiyon tavanı 300 sn).
+    const social = await runSocial();
     return json({
       ...result,
       metaCapi,
       followups,
       seoGrowth,
+      social,
       secrets: cronSecretNames(process.env),
       ms: Date.now() - started,
     });

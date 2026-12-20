@@ -835,3 +835,27 @@ CHECK kısıtına `niche` değerini ekler). Kayıt, hesaplayıcı kayıtlarıyla
 takip serisine girer: gün 0 e-postası hemen denenir, sonrakiler günlük cron ile
 gün 2, 5 ve 8'de gider. Aynı adres tekrar kaydolursa seri sıfırlanmaz; çıkış yapmış
 adrese e-posta gitmez. Hata durumunda kayıt çökmez, `{ ok: false }` döner.
+
+### Büyüme motoru — Instagram Reels taslakları (onaylı paylaşım)
+
+Günlük cron (`/api/cron/radar-refresh`) en son bu işi de koşar; elle denemek
+için: `GET /api/cron/radar-refresh?job=social` (`CRON_SECRET` ile).
+
+- **Taslak:** O gün ölçülmüş talep verisi en yüksek niş seçilir; biri Türkçe
+  (`tr`), biri İngilizce (`en`) iki dikey Reels taslağı üretilir. Rakamlar
+  yalnız `google-trends` / `wikipedia-views` satırlarından gelir.
+- **Video:** İki video JSON2Video'ya paralel gönderilir (~17 sn, 1080×1920,
+  yüksek kontrastlı yazı animasyonları). Render sürerken taslak `rendering`
+  kalır; sonraki koşu tamamlar. JSON2Video videoyu 7 gün saklar.
+- **Onay:** Video hazır olunca `SOCIAL_APPROVAL_EMAIL` adresine tek e-posta
+  gider. E-postadaki düğme `/api/social/approve?t=<imza>` onay sayfasını açar;
+  sayfadaki "Onayla ve Instagram'da paylaş" düğmesi POST atar ve Reels
+  yayınlanır. GET isteği paylaşmaz (e-posta tarayıcıları tetiklemesin diye).
+- **Güvenlik:** Onay jetonu HMAC imzalıdır (taslak + karar + 7 gün süre).
+  Yayınlanmış taslak ikinci kez yayınlanmaz; reddedilen paylaşılmaz.
+- **Kuyruk:** `growth_state` tablosunda `growth:social:queue:v1` anahtarı.
+- **Env:** `JSON2VIDEO_API_KEY`, `INSTAGRAM_BUSINESS_ACCOUNT_ID`,
+  `INSTAGRAM_ACCESS_TOKEN`, isteğe bağlı `INSTAGRAM_GRAPH_HOST` (varsayılan
+  `graph.instagram.com`), `SOCIAL_APPROVAL_EMAIL`, `SOCIAL_APPROVAL_SECRET`
+  (yoksa `CRON_SECRET`). Eksikler `social` çıktısındaki `note` alanında adıyla
+  yazılır. Play/publish için e-posta servisi (`RESEND_API_KEY` vb.) gerekir.

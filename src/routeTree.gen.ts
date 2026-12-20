@@ -71,6 +71,7 @@ import { Route as ApiPublicToolRouteImport } from './routes/api/public/tool'
 import { Route as ApiPublicTrendAnalysisRouteImport } from './routes/api/public/trend-analysis'
 import { Route as ApiPublicTrendRadarRouteImport } from './routes/api/public/trend-radar'
 import { Route as ApiPublicViralFeedRouteImport } from './routes/api/public/viral-feed'
+import { Route as ApiSocialApproveRouteImport } from './routes/api/social/approve'
 import { Route as ApiWebhooksPaddleRouteImport } from './routes/api/webhooks/paddle'
 import { Route as EnBlogIndexRouteImport } from './routes/en/blog/index'
 import { Route as EnBlogSlugRouteImport } from './routes/en/blog/$slug'
@@ -393,6 +394,11 @@ const ApiPublicViralFeedRoute = ApiPublicViralFeedRouteImport.update({
   path: '/api/public/viral-feed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSocialApproveRoute = ApiSocialApproveRouteImport.update({
+  id: '/api/social/approve',
+  path: '/api/social/approve',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksPaddleRoute = ApiWebhooksPaddleRouteImport.update({
   id: '/api/webhooks/paddle',
   path: '/api/webhooks/paddle',
@@ -487,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
+  '/api/social/approve': typeof ApiSocialApproveRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
   '/es/blog/$slug': typeof EsBlogSlugRoute
@@ -557,6 +564,7 @@ export interface FileRoutesByTo {
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
+  '/api/social/approve': typeof ApiSocialApproveRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
   '/es/blog/$slug': typeof EsBlogSlugRoute
@@ -628,6 +636,7 @@ export interface FileRoutesById {
   '/api/public/trend-analysis': typeof ApiPublicTrendAnalysisRoute
   '/api/public/trend-radar': typeof ApiPublicTrendRadarRoute
   '/api/public/viral-feed': typeof ApiPublicViralFeedRoute
+  '/api/social/approve': typeof ApiSocialApproveRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
   '/en/blog/$slug': typeof EnBlogSlugRoute
   '/es/blog/$slug': typeof EsBlogSlugRoute
@@ -700,6 +709,7 @@ export interface FileRouteTypes {
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
+    | '/api/social/approve'
     | '/api/webhooks/paddle'
     | '/en/blog/$slug'
     | '/es/blog/$slug'
@@ -770,6 +780,7 @@ export interface FileRouteTypes {
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
+    | '/api/social/approve'
     | '/api/webhooks/paddle'
     | '/en/blog/$slug'
     | '/es/blog/$slug'
@@ -840,6 +851,7 @@ export interface FileRouteTypes {
     | '/api/public/trend-analysis'
     | '/api/public/trend-radar'
     | '/api/public/viral-feed'
+    | '/api/social/approve'
     | '/api/webhooks/paddle'
     | '/en/blog/$slug'
     | '/es/blog/$slug'
@@ -910,6 +922,7 @@ export interface RootRouteChildren {
   ApiPublicTrendAnalysisRoute: typeof ApiPublicTrendAnalysisRoute
   ApiPublicTrendRadarRoute: typeof ApiPublicTrendRadarRoute
   ApiPublicViralFeedRoute: typeof ApiPublicViralFeedRoute
+  ApiSocialApproveRoute: typeof ApiSocialApproveRoute
   ApiWebhooksPaddleRoute: typeof ApiWebhooksPaddleRoute
   EnBlogSlugRoute: typeof EnBlogSlugRoute
   EsBlogSlugRoute: typeof EsBlogSlugRoute
@@ -1354,6 +1367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicViralFeedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/social/approve': {
+      id: '/api/social/approve'
+      path: '/api/social/approve'
+      fullPath: '/api/social/approve'
+      preLoaderRoute: typeof ApiSocialApproveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/paddle': {
       id: '/api/webhooks/paddle'
       path: '/api/webhooks/paddle'
@@ -1471,6 +1491,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTrendAnalysisRoute: ApiPublicTrendAnalysisRoute,
   ApiPublicTrendRadarRoute: ApiPublicTrendRadarRoute,
   ApiPublicViralFeedRoute: ApiPublicViralFeedRoute,
+  ApiSocialApproveRoute: ApiSocialApproveRoute,
   ApiWebhooksPaddleRoute: ApiWebhooksPaddleRoute,
   EnBlogSlugRoute: EnBlogSlugRoute,
   EsBlogSlugRoute: EsBlogSlugRoute,

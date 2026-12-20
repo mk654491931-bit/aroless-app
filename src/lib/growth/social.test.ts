@@ -1,0 +1,625 @@
+/**
+ * Instagram Reels taslakları testleri (saf mantık + sahte DB/ağ).
+ *
+ * Kilitlenen sözleşme:
+ *  - Yalnız ÖLÇÜLMÜŞ veri taslağa girer; en yüksek 30 günlük talep seçilir.
+ *  - Günde 2 taslak (TR + EN) üretilir, ikisi de aynı ölçülmüş nişi anlatır.
+ *  - Taslaklar kendiliğinden PAYLAŞILMAZ; onay e-postası gider, onay sayfası
+ *    imzalı jeton ister. Yayınlanan taslak ikinci kez yayınlanmaz.
+ *  - Render/Instagram hataları çökertmez; `note` alanına neden yazılır.
+ *  - API anahtarları ve token'lar sonuç, kuyruk veya nota sızmaz.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type AnyRecord = Record<string, unknown>;
+
+const h = vi.hoisted(() => {
+  const store = new Map<string, unknown>();
+  const state = {
+    store,
+    writeFails: false,
+    radarRows: [] as unknown[],
+    renderMode: "done" as "done" | "running" | "error",
+    igMode: "ok" as "ok" | "container_error" | "poll_forever",
+    renderCalls: 0,
+    igCalls: [] as { url: string; method: string; body: string }[],
+    igPolls: 0,
+  };
+  const client = {
+    from(table: string) {
+      if (table !== "growth_state") throw new Error(`unexpected table: ${table}`);
+      return {
+        select(_cols: string) {
+          const info: { key?: string } = {};
+          const builder = {
+            eq(_col: string, value: string) {
+              info.key = value;
+              return builder;
+            },
+            maybeSingle() {
+              const has = info.key !== undefined && state.store.has(info.key);
+              return Promise.resolve({
+                data: has ? { payload: state.store.get(info.key!) } : null,
+                error: null,
+              });
+            },
+          };
+          return builder;
+        },
+        upsert(row: { key: string; payload: unknown }) {
+          if (state.writeFails) {
+            return Promise.resolve({ error: { message: "growth_state yok" } });
+          }
+          state.store.set(row.key, row.payload);
+          return Promise.resolve({ error: null });
+        },
+      };
+    },
+  };
+
+  function jsonRes(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body = typeof init?.body === "string" ? init.body : "";
+
+    if (url.startsWith("https://api.json2video.com/v2/movies")) {
+      state.renderCalls += 1;
+      if (method === "POST") {
+        const payload = JSON.parse(body) as { "client-data"?: { draft?: string } };
+        const draft = payload["client-data"]?.draft ?? "x";
+        // Anahtar istek gövdesine yazılmamalı.
+        expect(body).not.toContain("j2v-secret-key");
+        return jsonRes({ success: true, project: `PRJ${draft.replace(/[^a-z0-9]/gi, "")}` });
+      }
+      const project = new URL(url).searchParams.get("project") ?? "";
+      if (state.renderMode === "error") {
+        return jsonRes({ success: true, movie: { status: "error", message: "render failed" } });
+      }
+      if (state.renderMode === "running") {
+        return jsonRes({ success: true, movie: { status: "running" } });
+      }
+      return jsonRes({
+        success: true,
+        movie: {
+          status: "done",
+          url: `https://cdn.test/${project}.mp4`,
+          thumbnail: `https://cdn.test/${project}.jpg`,
+        },
+      });
+    }
+
+    if (url.startsWith("https://graph.instagram.com/")) {
+      state.igCalls.push({ url, method, body });
+      if (url.includes("/media_publish")) return jsonRes({ id: "ig-media-123" });
+      if (method === "POST" && url.endsWith("/media")) {
+        if (state.igMode === "container_error") {
+          return jsonRes({ error: { message: "Invalid token: ig-secret-token" } }, 400);
+        }
+        return jsonRes({ id: "container-1" });
+      }
+      state.igPolls += 1;
+      if (state.igMode === "poll_forever") return jsonRes({ status_code: "IN_PROGRESS" });
+      return jsonRes({ status_code: state.igPolls >= 2 ? "FINISHED" : "IN_PROGRESS" });
+    }
+
+    throw new Error(`unexpected fetch: ${url}`);
+  });
+
+  return { state, client, fetchImpl };
+});
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: h.client }));
+vi.mock("@/lib/growth/niche-pages.server", () => ({
+  loadNicheRadarRows: async () => h.state.radarRows,
+  resetNicheCacheForTests: () => {},
+}));
+
+const mail = vi.hoisted(() => ({
+  sent: [] as { to: string; subject: string; html: string; text: string }[],
+  fail: false,
+}));
+
+vi.mock("@/lib/email-service", () => ({
+  trySendEmail: async (args: { to: string; subject: string; html: string; text: string }) => {
+    if (mail.fail) return { sent: false };
+    mail.sent.push(args);
+    return { sent: true };
+  },
+}));
+
+import {
+  GROWTH_NICHES,
+  nichePath,
+} from "./niches";
+import type { NicheRadarRow } from "./niche-page";
+import {
+  SOCIAL_STATE_KEY,
+  addSocialDraft,
+  buildMovieJson,
+  buildSocialDraft,
+  buildSocialDrafts,
+  escapeMovieText,
+  findSocialDraft,
+  formatDelta,
+  parseSocialQueue,
+  pickBestMeasuredNiche,
+  signSocialToken,
+  updateSocialDraft,
+  verifySocialToken,
+  type SocialDraft,
+} from "./social-post";
+import { buildSocialApprovalEmail } from "./social-approval-email";
+import { runSocialDrafts, decideSocialDraft, readSocialQueue } from "./social-drafts.server";
+
+const NOW = Date.parse("2026-12-21T06:00:00Z");
+const DAY = "2026-12-21";
+const BASE = "https://ornek.test";
+const SECRET = "test-social-secret";
+const fan = GROWTH_NICHES[0]!;
+const second = GROWTH_NICHES[1]!;
+
+function row(niche = fan, momentum = 25, day = "2026-12-20"): NicheRadarRow {
+  return {
+    day,
+    title: niche.productTitle,
+    niche: niche.radarNiche,
+    category: niche.category,
+    country: "US",
+    platform: niche.platform,
+    winner_score: 71,
+    momentum,
+    price_min: 19,
+    price_max: 39,
+    est_margin_pct: 42,
+    reason: "radar",
+    payload: {
+      keyword: niche.searchTerm,
+      trend_source: "google-trends",
+      trend_momentum_pct: momentum,
+      series: [40, 45, 50],
+    },
+  };
+}
+
+const fastOpts = { pollIntervalMs: 0, maxPolls: 3, sleep: async () => {} };
+
+beforeEach(() => {
+  h.state.store.clear();
+  h.state.writeFails = false;
+  h.state.radarRows = [row()];
+  h.state.renderMode = "done";
+  h.state.igMode = "ok";
+  h.state.renderCalls = 0;
+  h.state.igCalls.length = 0;
+  h.state.igPolls = 0;
+  mail.sent.length = 0;
+  mail.fail = false;
+  vi.stubEnv("SOCIAL_APPROVAL_SECRET", SECRET);
+  vi.stubEnv("JSON2VIDEO_API_KEY", "j2v-secret-key");
+  vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "17841400000000000");
+  vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "ig-secret-token");
+  vi.stubEnv("APP_URL", BASE);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
+  it("en yüksek ölçülmüş talebi seçer; tahmini satırı yok sayar", () => {
+    const estimated: NicheRadarRow = {
+      ...row(second, 999),
+      payload: { keyword: "x", trend_source: "estimated", trend_momentum_pct: 999 },
+    };
+    const best = pickBestMeasuredNiche([row(fan, 25), row(second, 42, "2026-12-19"), estimated]);
+    expect(best?.niche.slug).toBe(second.slug);
+    expect(best?.momentumPct).toBe(42);
+    expect(pickBestMeasuredNiche([])).toBeNull();
+    expect(pickBestMeasuredNiche([estimated])).toBeNull();
+  });
+
+  it("TR ve EN taslak aynı nişi anlatır, ölçülmüş rakamı ve doğru adresi taşır", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    expect(tr).toBeDefined();
+    expect(en).toBeDefined();
+    expect(tr!.locale).toBe("tr");
+    expect(en!.locale).toBe("en");
+    expect(tr!.id).toBe(`${DAY}-tr`);
+    expect(en!.id).toBe(`${DAY}-en`);
+    expect(tr!.slug).toBe(fan.slug);
+    expect(en!.slug).toBe(fan.slug);
+    expect(tr!.stat).toBe("+25%");
+    expect(tr!.hook).toContain("+25%");
+    expect(en!.hook).toContain("+25%");
+    expect(tr!.caption).toContain("+25%");
+    expect(tr!.caption).toContain(fan.name);
+    expect(en!.caption).toContain(fan.productTitle);
+    // Adres çağıranın tabanından kurulur; sabit domain yok.
+    expect(tr!.caption).toContain(`${BASE}${nichePath(fan.slug)}`);
+    expect(en!.caption).toContain(`${BASE}${nichePath(fan.slug)}`);
+    expect(tr!.caption).not.toContain("https://aroless.tech");
+    expect(tr!.hashtags).toContain("eticaret");
+    expect(en!.hashtags).toContain("ecommerce");
+    expect(tr!.status).toBe("rendering");
+    expect(tr!.videoUrl).toBeNull();
+  });
+
+  it("düşen talepte kanca ve işaret doğru yazılır", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, -8.5)], DAY, BASE, NOW);
+    expect(tr!.stat).toBe("-8.5%");
+    expect(tr!.hook).toContain("DÜŞTÜ");
+    expect(en!.hook).toContain("DROPPED");
+    expect(formatDelta(0)).toBe("0%");
+    expect(formatDelta(25)).toBe("+25%");
+  });
+
+  it("ölçülmüş veri yoksa taslak üretilmez", () => {
+    expect(buildSocialDrafts([], DAY, BASE, NOW)).toEqual([]);
+  });
+
+  it("video JSON'u dikey 5 sahne, güvenli metin ve dikkat çeken renkler içerir", () => {
+    const draft = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "tr", DAY, BASE, NOW);
+    const unsafe: SocialDraft = { ...draft, hook: "<b>TEST & DENEME</b>" };
+    const movie = buildMovieJson(unsafe);
+    expect(movie["resolution"]).toBe("instagram-story");
+    const scenes = movie["scenes"] as AnyRecord[];
+    expect(scenes).toHaveLength(5);
+    expect(scenes.map((s) => s["transition"]).filter(Boolean)).toHaveLength(4);
+    expect(scenes[0]!["background-color"]).toBe("#0B0F1A");
+    expect(scenes[1]!["background-color"]).toBe("#7AA2FF");
+    const json = JSON.stringify(movie);
+    expect(json).toContain("&lt;b&gt;TEST &amp; DENEME&lt;/b&gt;");
+    expect(json).not.toContain("<b>TEST");
+    expect(json).toContain(draft.stat);
+    expect(json).toContain("ornek.test");
+    expect(movie["client-data"]).toEqual({ draft: draft.id, locale: "tr" });
+    expect(escapeMovieText("a < b & c")).toBe("a &lt; b &amp; c");
+  });
+
+  it("onay e-postası iki taslağı, açıklamayı ve imzalı bağlantıları içerir", () => {
+    const drafts = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    const mailContent = buildSocialApprovalEmail({
+      day: DAY,
+      baseUrl: BASE,
+      items: drafts.map((draft) => ({
+        draft,
+        publishUrl: `${BASE}/api/social/approve?t=pub-${draft.locale}`,
+        rejectUrl: `${BASE}/api/social/approve?t=rej-${draft.locale}`,
+      })),
+    });
+    expect(mailContent.subject).toContain(DAY);
+    expect(mailContent.html).toContain("api/social/approve?t=pub-tr");
+    expect(mailContent.html).toContain("api/social/approve?t=rej-en");
+    expect(mailContent.html).toContain(fan.name);
+    expect(mailContent.text).toContain("+25%");
+    expect(mailContent.html).toContain("#eticaret");
+  });
+});
+
+describe("kuyruk ve onay jetonu (saf)", () => {
+  it("kuyruk ayrıştırma bozuk kayıtları atar; ekleme tekrar etmez ve budanır", () => {
+    expect(parseSocialQueue(null)).toEqual({ drafts: [] });
+    expect(parseSocialQueue({ drafts: [{ id: "x" }, 5] })).toEqual({ drafts: [] });
+    const draft = buildSocialDraft(pickBestMeasuredNiche([row()])!, "tr", DAY, BASE, NOW);
+    let queue = addSocialDraft({ drafts: [] }, draft);
+    queue = addSocialDraft(queue, draft);
+    expect(queue.drafts).toHaveLength(1);
+    queue = updateSocialDraft(queue, draft.id, { status: "pending", videoUrl: "https://cdn.test/a.mp4" });
+    expect(findSocialDraft(queue, draft.id)?.videoUrl).toBe("https://cdn.test/a.mp4");
+    for (let i = 0; i < 45; i += 1) {
+      queue = addSocialDraft(queue, {
+        ...draft,
+        id: `day-${i}-tr`,
+        createdAt: new Date(NOW + i * 1000).toISOString(),
+      });
+    }
+    expect(queue.drafts.length).toBeLessThanOrEqual(40);
+    expect(parseSocialQueue(queue).drafts).toHaveLength(queue.drafts.length);
+  });
+
+  it("jeton id + karar + süre taşır; kurcalama, yanlış sır ve süre dolması reddedilir", async () => {
+    const exp = NOW + 60_000;
+    for (const action of ["publish", "reject"] as const) {
+      const token = await signSocialToken(`${DAY}-tr`, action, exp, SECRET);
+      const parsed = await verifySocialToken(token, SECRET, NOW);
+      expect(parsed).toEqual({ id: `${DAY}-tr`, action, exp });
+      expect(await verifySocialToken(token, "baska-sir", NOW)).toBeNull();
+      expect(await verifySocialToken(token, SECRET, exp + 1)).toBeNull();
+      expect(await verifySocialToken(`${token}x`, SECRET, NOW)).toBeNull();
+      expect(await verifySocialToken("bozuk", SECRET, NOW)).toBeNull();
+    }
+    const publishToken = await signSocialToken(`${DAY}-tr`, "publish", exp, SECRET);
+    expect((await verifySocialToken(publishToken, SECRET, NOW))?.action).toBe("publish");
+  });
+});
+
+describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
+  it("TR + EN taslak üretir, iki videoyu hazırlar ve tek onay e-postası gönderir", async () => {
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(true);
+    expect(res.day).toBe(DAY);
+    expect(res.created.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(res.ready.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(res.failed).toEqual([]);
+    expect(res.email.sent).toBe(true);
+
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    expect(stored.drafts).toHaveLength(2);
+    for (const draft of stored.drafts) {
+      expect(draft.status).toBe("pending");
+      expect(draft.videoUrl).toContain("https://cdn.test/");
+      expect(draft.thumbnailUrl).toContain("https://cdn.test/");
+      expect(draft.renderProjectId).toContain("PRJ");
+      expect(draft.approvalEmailSentAt).toBe(new Date(NOW).toISOString());
+    }
+
+    expect(mail.sent).toHaveLength(1);
+    const email = mail.sent[0]!;
+    expect(email.to).toBe("destek@aroless.tech");
+    expect(email.html).toContain("api/social/approve?t=");
+    expect(email.html).toContain(fan.name);
+    expect(email.html).toContain(fan.productTitle);
+    expect(email.html).toContain("Onayla ve Instagram'da paylaş");
+
+    // Paylaşım kendiliğinden yapılmadı: Instagram'a hiç çağrı gitmedi.
+    expect(h.state.igCalls).toHaveLength(0);
+
+    // Sırlar sonuçta veya kuyrukta yok.
+    const serialized = JSON.stringify(res) + JSON.stringify(stored);
+    expect(serialized).not.toContain("j2v-secret-key");
+    expect(serialized).not.toContain("ig-secret-token");
+  });
+
+  it("aynı gün ikinci koşu yeni taslak üretmez, e-postayı tekrarlamaz", async () => {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const callsAfterFirst = h.state.renderCalls;
+    const second = await runSocialDrafts({ now: NOW + 3_600_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(second.created).toEqual([]);
+    expect(second.email.sent).toBe(false);
+    expect(mail.sent).toHaveLength(1);
+    expect(h.state.renderCalls).toBe(callsAfterFirst);
+    expect((h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] }).drafts).toHaveLength(2);
+  });
+
+  it("ertesi gün yeni iki taslak üretir", async () => {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const next = await runSocialDrafts({ now: NOW + 86_400_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(next.day).toBe("2026-12-22");
+    expect(next.created.sort()).toEqual(["2026-12-22-en", "2026-12-22-tr"]);
+    expect(mail.sent).toHaveLength(2);
+  });
+
+  it("render hatası taslakları failed yapar, e-posta göndermez, çökmez", async () => {
+    h.state.renderMode = "error";
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(true);
+    expect(res.failed.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(res.email.sent).toBe(false);
+    expect(res.note).toContain("Video üretilemedi");
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    expect(stored.drafts.every((d) => d.status === "failed" && d.note)).toBe(true);
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it("render sürerken taslak rendering kalır; sonraki koşu tamamlar ve e-posta gönderir", async () => {
+    h.state.renderMode = "running";
+    const first = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(first.ready).toEqual([]);
+    expect(first.rendering.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(first.email.sent).toBe(false);
+    expect(mail.sent).toHaveLength(0);
+
+    h.state.renderMode = "done";
+    const done = await runSocialDrafts({ now: NOW + 120_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(done.created).toEqual([]);
+    expect(done.ready.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(done.email.sent).toBe(true);
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("JSON2VIDEO_API_KEY yoksa adıyla uyarır, render çağrısı yapmaz", async () => {
+    vi.stubEnv("JSON2VIDEO_API_KEY", "");
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(false);
+    expect(res.note).toContain("JSON2VIDEO_API_KEY");
+    expect(h.state.renderCalls).toBe(0);
+  });
+
+  it("onay sırrı yoksa taslak hazırlamaz", async () => {
+    vi.stubEnv("SOCIAL_APPROVAL_SECRET", "");
+    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("JOB_WORKER_SECRET", "");
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(false);
+    expect(res.note).toContain("SOCIAL_APPROVAL_SECRET");
+    expect(h.state.renderCalls).toBe(0);
+  });
+
+  it("ölçülmüş veri yoksa taslak üretmez ve not yazar", async () => {
+    h.state.radarRows = [];
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(true);
+    expect(res.created).toEqual([]);
+    expect(res.note).toContain("Ölçülmüş talep verisi yok");
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it("growth_state yazılamazsa render kredisi harcamadan durur", async () => {
+    h.state.writeFails = true;
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(false);
+    expect(res.note).toContain("growth_state");
+    expect(h.state.renderCalls).toBe(0);
+  });
+
+  it("onay e-postası gönderilemezse taslak pending kalır ve tekrar denenir", async () => {
+    mail.fail = true;
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(true);
+    expect(res.email.sent).toBe(false);
+    expect(res.email.note).toContain("Onay e-postası gönderilemedi");
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    expect(stored.drafts.every((d) => d.status === "pending" && d.approvalEmailSentAt === null)).toBe(true);
+
+    mail.fail = false;
+    const retry = await runSocialDrafts({ now: NOW + 60_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(retry.email.sent).toBe(true);
+    expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe("onay kararı ve Instagram yayını (sahte DB + sahte ağ)", () => {
+  async function seedPending() {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    mail.sent.length = 0;
+  }
+
+  it("publish: Reels kabı oluşturur, FINISHED bekler, yayınlar ve durumu kaydeder", async () => {
+    await seedPending();
+    const before = h.state.igCalls.length;
+    expect(before).toBe(0);
+    const res = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe("published");
+    expect(res.mediaId).toBe("ig-media-123");
+
+    const igCalls = h.state.igCalls;
+    expect(igCalls).toHaveLength(4); // container + 2 durum + publish
+    expect(igCalls[0]!.url).toBe("https://graph.instagram.com/v27.0/17841400000000000/media");
+    const createBody = new URLSearchParams(igCalls[0]!.body);
+    expect(createBody.get("media_type")).toBe("REELS");
+    expect(createBody.get("video_url")).toContain("https://cdn.test/");
+    expect(createBody.get("caption")).toContain(fan.name);
+    expect(igCalls[3]!.url).toContain("/media_publish");
+    expect(new URLSearchParams(igCalls[3]!.body).get("creation_id")).toBe("container-1");
+
+    const stored = (h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] }).drafts;
+    const draft = stored.find((d) => d.id === `${DAY}-tr`)!;
+    expect(draft.status).toBe("published");
+    expect(draft.instagramMediaId).toBe("ig-media-123");
+    expect(draft.publishedAt).toBe(new Date(NOW + 5_000).toISOString());
+
+    // İkinci kez publish: Instagram'a tekrar gitmez.
+    const again = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 6_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(again.ok).toBe(true);
+    expect(again.note).toContain("zaten paylaşıldı");
+    expect(h.state.igCalls).toHaveLength(4);
+
+    const rejectAfter = await decideSocialDraft(`${DAY}-tr`, "reject", {
+      now: NOW + 7_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(rejectAfter.ok).toBe(false);
+    expect(rejectAfter.note).toContain("reddedilemez");
+  });
+
+  it("reject: hiçbir şey paylaşmaz; reddedilen taslak sonradan yayınlanmaz", async () => {
+    await seedPending();
+    const res = await decideSocialDraft(`${DAY}-en`, "reject", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe("rejected");
+    expect(h.state.igCalls).toHaveLength(0);
+
+    const publish = await decideSocialDraft(`${DAY}-en`, "publish", {
+      now: NOW + 6_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(publish.ok).toBe(false);
+    expect(publish.status).toBe("rejected");
+    expect(h.state.igCalls).toHaveLength(0);
+  });
+
+  it("Instagram hatası çökertmez; token sonuç ve nota sızmaz; taslak pending kalır", async () => {
+    await seedPending();
+    h.state.igMode = "container_error";
+    const res = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.status).toBe("pending");
+    expect(res.note).toContain("Instagram medya kabı oluşturulamadı");
+    expect(res.note).toContain("***");
+    expect(res.note).not.toContain("ig-secret-token");
+    const draft = (h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] }).drafts.find(
+      (d) => d.id === `${DAY}-tr`,
+    )!;
+    expect(draft.status).toBe("pending");
+    expect(draft.note).not.toContain("ig-secret-token");
+    expect(draft.instagramMediaId).toBeNull();
+  });
+
+  it("video işlemesi bitmezse zaman aşımı notu döner", async () => {
+    await seedPending();
+    h.state.igMode = "poll_forever";
+    const res = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      pollIntervalMs: 0,
+      maxPolls: 2,
+      sleep: async () => {},
+    });
+    expect(res.ok).toBe(false);
+    expect(res.note).toContain("zaman aşımına");
+    // media_publish çağrısı yapılmadı.
+    expect(h.state.igCalls.some((c) => c.url.includes("/media_publish"))).toBe(false);
+  });
+
+  it("Instagram yapılandırılmadıysa eksik adları yazar, taslağı değiştirmez", async () => {
+    await seedPending();
+    vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "");
+    const res = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.note).toContain("INSTAGRAM_ACCESS_TOKEN");
+    expect(h.state.igCalls).toHaveLength(0);
+    expect((await readSocialQueue()).drafts.find((d) => d.id === `${DAY}-tr`)?.status).toBe("pending");
+  });
+
+  it("video hazır değilken (rendering) publish ve reject sırası beklenir", async () => {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    // Yeni bir koşuda render'ı süren bir taslak taklit et.
+    const queue = await readSocialQueue();
+    const stored = updateSocialDraft(queue, `${DAY}-tr`, { status: "rendering", videoUrl: null });
+    h.client.from("growth_state").upsert({ key: SOCIAL_STATE_KEY, payload: stored });
+    const res = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.status).toBe("rendering");
+    expect(res.note).toContain("henüz hazır değil");
+  });
+
+  it("olmayan taslak için missing döner", async () => {
+    const res = await decideSocialDraft("yok-tr", "publish", { now: NOW, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(false);
+    expect(res.status).toBe("missing");
+  });
+});
