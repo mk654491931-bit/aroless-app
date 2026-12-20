@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BarChart3,
   Calculator,
+  Check,
   Info,
+  Mail,
   ShieldCheck,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { subscribeNicheLeadFn } from "@/lib/growth/niche-leads.functions";
 import type { NicheHubResult } from "@/lib/growth/niche-pages.server";
 import type { NichePageData } from "@/lib/growth/niche-page";
 import type { NicheQueryInsight } from "@/lib/growth/search-console";
@@ -249,6 +253,144 @@ export function NicheHubView({ data }: { data: NicheHubResult }) {
 
 /* --------------------------------------------------------------- DETAIL */
 
+/** Sunucu yanıt vermezse ziyaretçiyi sonsuza kadar bekletmemek için üst sınır. */
+const LEAD_REQUEST_TIMEOUT_MS = 12_000;
+
+function withLeadTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/**
+ * Niş sayfası e-posta kayıt formu.
+ *
+ * E-posta sunucuya gider, `calculator_leads` tablosuna `calculator = 'niche'`
+ * olarak yazılır ve mevcut 4 adımlı takip serisine girer. Onay kutusu işaretli
+ * değilse form gönderilmez (ticari e-posta için açık onay).
+ */
+function NicheLeadForm({ slug, name }: { slug: string; name: string }) {
+  const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (status === "sending" || status === "done" || !consent) return;
+    setStatus("sending");
+    try {
+      const response = await withLeadTimeout(
+        subscribeNicheLeadFn({
+          data: {
+            email,
+            slug,
+            sourcePath: typeof window === "undefined" ? undefined : window.location.pathname,
+          },
+        }),
+        LEAD_REQUEST_TIMEOUT_MS,
+      );
+      setStatus(response.ok ? "done" : "error");
+    } catch {
+      setStatus("error");
+    }
+  };
+
+  if (status === "done") {
+    return (
+      <div
+        className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] p-5"
+        role="status"
+      >
+        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/15">
+            <Check size={14} />
+          </span>
+          Kaydınız alındı
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {name} analizinin yeni ölçümlerini ve kısa büyüme ipuçlarını e-posta ile göndereceğiz.
+          İlk e-posta yolda; istediğiniz an her e-postanın altındaki bağlantıyla çıkabilirsiniz.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-8 rounded-2xl border border-primary/25 bg-primary/[0.04] p-5"
+      aria-label={`${name} nişini e-posta ile takip et`}
+    >
+      <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary">
+          <Mail size={13} />
+        </span>
+        Bu nişin yeni ölçümlerini e-postana al
+      </p>
+      <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+        E-postanı bırak; {name} nişinin ölçülmüş talep güncellemelerini ve bu analizi kâra çeviren
+        kısa ipuçlarını birkaç e-postayla gönderelim. Kayıt ücretsiz, çıkış tek tıkla.
+      </p>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (status === "error") setStatus("idle");
+          }}
+          placeholder="ornek@eposta.com"
+          aria-label="E-posta adresi"
+          autoComplete="email"
+          className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
+        />
+        <button
+          type="submit"
+          disabled={status === "sending" || !consent}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+        >
+          {status === "sending" ? "Gönderiliyor…" : "Ücretsiz takip et"} <ArrowRight size={15} />
+        </button>
+      </div>
+      <label className="mt-3 flex cursor-pointer items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
+        <input
+          type="checkbox"
+          required
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[hsl(var(--primary))]"
+        />
+        <span>
+          Bana bu niş analizi ve e-ticaret büyüme ipuçları için e-posta gönderilmesini kabul
+          ediyorum. E-posta adresim yalnız bu amaçla kullanılır; istediğim zaman çıkabilirim.
+        </span>
+      </label>
+      <div aria-live="polite">
+        {status === "error" && (
+          <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+            Kayıt şu anda tamamlanamadı. Lütfen biraz sonra tekrar deneyin ya da{" "}
+            <a className="font-semibold underline" href="mailto:destek@aroless.tech">
+              destek@aroless.tech
+            </a>{" "}
+            adresine yazın.
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
 function HistoryBars({ history }: { history: { day: string; momentumPct: number }[] }) {
   const max = Math.max(1, ...history.map((h) => Math.abs(h.momentumPct)));
   return (
@@ -352,6 +494,8 @@ export function NicheDetailView({
           )}
         </p>
       </header>
+
+      <NicheLeadForm slug={niche.slug} name={niche.name} />
 
       {snapshots.length > 0 ? (
         <>

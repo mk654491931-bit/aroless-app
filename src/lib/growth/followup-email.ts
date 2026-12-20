@@ -6,6 +6,7 @@
  */
 
 import { normalizeLocale, type FollowupLocale } from "./followup";
+import { NICHE_LEAD_CALCULATOR, nicheLeadPath } from "./niche-lead";
 
 export type FollowupEmailArgs = {
   step: number;
@@ -31,14 +32,19 @@ const TEXT = "#e5e7eb";
 const MUTED = "#9ca3af";
 
 const CALC_LABEL: Record<FollowupLocale, Record<string, string>> = {
-  tr: { "landed-cost": "Landed cost hesaplayıcı", profit: "Kâr hesaplayıcı" },
-  en: { "landed-cost": "Landed cost calculator", profit: "Profit calculator" },
-  es: { "landed-cost": "Calculadora de coste real", profit: "Calculadora de beneficio" },
+  tr: { "landed-cost": "Landed cost hesaplayıcı", profit: "Kâr hesaplayıcı", niche: "Niş analizi" },
+  en: { "landed-cost": "Landed cost calculator", profit: "Profit calculator", niche: "Niche analysis" },
+  es: {
+    "landed-cost": "Calculadora de coste real",
+    profit: "Calculadora de beneficio",
+    niche: "Análisis de nicho",
+  },
 };
 
 const CALC_PATH: Record<string, string> = {
   "landed-cost": "/tools/landed-cost-calculator",
   profit: "/tools/profit-calculator",
+  niche: "/kazanan-urun",
 };
 
 function esc(value: unknown): string {
@@ -64,13 +70,20 @@ function shell(opts: {
   baseUrl: string;
   locale: FollowupLocale;
   unsubscribeUrl?: string;
+  isNiche?: boolean;
 }): string {
   const lang = opts.locale;
-  const footerUnsub: Record<FollowupLocale, string> = {
+  const footerCalc: Record<FollowupLocale, string> = {
     tr: "Bu e-postaları hesaplayıcı sonucunuzu istediğiniz için alıyorsunuz.",
     en: "You receive these emails because you asked for your calculator result.",
     es: "Recibes estos correos porque pediste tu resultado de la calculadora.",
   };
+  const footerNiche: Record<FollowupLocale, string> = {
+    tr: "Bu e-postaları niş analizini takip etmek istediğiniz için alıyorsunuz.",
+    en: "You receive these emails because you asked to follow the niche analysis.",
+    es: "Recibes estos correos porque pediste seguir el análisis del nicho.",
+  };
+  const footerUnsub = opts.isNiche ? footerNiche : footerCalc;
   const unsubLabel: Record<FollowupLocale, string> = {
     tr: "E-posta listesinden çık",
     en: "Unsubscribe",
@@ -124,9 +137,26 @@ type StepCopy = {
   secondCta?: { path: string; label: string };
 };
 
-function stepCopy(step: number, locale: FollowupLocale, calcPath: string): StepCopy {
+function stepCopy(
+  step: number,
+  locale: FollowupLocale,
+  calcPath: string,
+  isNiche = false,
+): StepCopy {
   const tr: Record<number, StepCopy> = {
-    0: {
+    0: isNiche
+      ? {
+          subject: (label) => `Niş analizi kaydedildi — ${label}`,
+          preview: "Bu nişin ölçülmüş verileri ve yeni ipuçları bu adrese gelecek.",
+          heading: "Niş analiziniz kaydedildi",
+          paragraphs: [
+            "Bu nişin ölçülmüş talep analizini takibe aldık. Yeni ölçümler geldikçe sayfa kendiliğinden güncellenir; dilediğiniz zaman açıp bakabilirsiniz.",
+            "Önümüzdeki günlerde bu analizi kâra çevirmek için kısa ipuçları göndereceğiz. İstemezseniz her e-postanın altındaki bağlantıyla tek tıkla çıkabilirsiniz.",
+          ],
+          bullets: [],
+          cta: { path: calcPath, label: "Niş analizine git" },
+        }
+      : {
       subject: (label) => `Hesaplama sonucunuz hazır — ${label}`,
       preview: "Girdiğiniz sayılar ve sonuç özeti bu e-postada.",
       heading: "Hesaplama sonucunuz hazır",
@@ -178,7 +208,19 @@ function stepCopy(step: number, locale: FollowupLocale, calcPath: string): StepC
   };
 
   const en: Record<number, StepCopy> = {
-    0: {
+    0: isNiche
+      ? {
+          subject: (label) => `Niche analysis saved — ${label}`,
+          preview: "Measured data and short tips for this niche will arrive at this address.",
+          heading: "Your niche analysis is saved",
+          paragraphs: [
+            "We are now tracking the measured demand analysis for this niche. The page updates itself as new measurements arrive; you can open it any time.",
+            "Over the next days we will send short tips to turn this analysis into profit. If you do not want them, you can leave with one click in any email.",
+          ],
+          bullets: [],
+          cta: { path: calcPath, label: "Open the niche analysis" },
+        }
+      : {
       subject: (label) => `Your calculation result is ready — ${label}`,
       preview: "Your inputs and the result summary are in this email.",
       heading: "Your calculation result is ready",
@@ -228,7 +270,19 @@ function stepCopy(step: number, locale: FollowupLocale, calcPath: string): StepC
   };
 
   const es: Record<number, StepCopy> = {
-    0: {
+    0: isNiche
+      ? {
+          subject: (label) => `Análisis de nicho guardado — ${label}`,
+          preview: "Los datos medidos y los consejos de este nicho llegarán a esta dirección.",
+          heading: "Tu análisis de nicho está guardado",
+          paragraphs: [
+            "Seguimos el análisis de demanda medido de este nicho. La página se actualiza sola cuando llegan nuevas mediciones; puedes abrirla cuando quieras.",
+            "En los próximos días te enviaremos consejos cortos para convertir este análisis en beneficio. Si no los quieres, puedes salir con un clic.",
+          ],
+          bullets: [],
+          cta: { path: calcPath, label: "Abrir el análisis del nicho" },
+        }
+      : {
       subject: (label) => `Tu resultado está listo — ${label}`,
       preview: "Tus datos y el resumen del resultado están en este correo.",
       heading: "Tu resultado está listo",
@@ -284,9 +338,17 @@ function stepCopy(step: number, locale: FollowupLocale, calcPath: string): StepC
 export function buildFollowupEmail(args: FollowupEmailArgs): FollowupEmailContent {
   const locale = normalizeLocale(args.locale);
   const base = cleanBase(args.baseUrl);
-  const calcLabel = CALC_LABEL[locale][args.calculator] ?? CALC_LABEL[locale]["profit"]!;
-  const calcPath = CALC_PATH[args.calculator] ?? CALC_PATH["profit"]!;
-  const c = stepCopy(args.step, locale, calcPath);
+  const isNiche = args.calculator === NICHE_LEAD_CALCULATOR;
+  const rawNicheName =
+    typeof args.inputs["nicheName"] === "string" ? args.inputs["nicheName"].trim() : "";
+  const nicheName = rawNicheName.slice(0, 120);
+  const calcLabel = isNiche
+    ? nicheName || CALC_LABEL[locale]["niche"]!
+    : (CALC_LABEL[locale][args.calculator] ?? CALC_LABEL[locale]["profit"]!);
+  const calcPath = isNiche
+    ? nicheLeadPath(args.inputs)
+    : (CALC_PATH[args.calculator] ?? CALC_PATH["profit"]!);
+  const c = stepCopy(args.step, locale, calcPath, isNiche);
   const subject = c.subject(calcLabel);
 
   const intro = c.paragraphs.map((p) => `<p style="margin:0 0 12px;">${esc(p)}</p>`).join("");
@@ -295,7 +357,17 @@ export function buildFollowupEmail(args: FollowupEmailArgs): FollowupEmailConten
         .map((b) => `<li style="margin:0 0 8px;">${esc(b)}</li>`)
         .join("")}</ul>`
     : "";
-  const summary = args.step === 0 ? summaryTable(args.inputs, args.result) : "";
+  const nicheFollowLabel: Record<FollowupLocale, string> = {
+    tr: "Takip edilen niş",
+    en: "Tracked niche",
+    es: "Nicho seguido",
+  };
+  const summary =
+    args.step === 0
+      ? isNiche
+        ? `<p style="margin:0 0 12px;">${esc(nicheFollowLabel[locale])}: <strong>${esc(calcLabel)}</strong></p>`
+        : summaryTable(args.inputs, args.result)
+      : "";
   const ctaPath = c.cta ? c.cta.path : calcPath;
   const cta = c.cta ? button(`${base}${ctaPath}`, c.cta.label) : "";
   const secondCta = c.secondCta
@@ -312,6 +384,7 @@ ${intro}${bullets}${summary}${cta}${secondCta}`;
     baseUrl: base,
     locale,
     unsubscribeUrl: args.unsubscribeUrl,
+    isNiche,
   });
 
   const textLines = [
@@ -320,11 +393,13 @@ ${intro}${bullets}${summary}${cta}${secondCta}`;
     ...c.paragraphs,
     ...c.bullets.map((b) => `- ${b}`),
     ...(args.step === 0
-      ? [
-          "",
-          "Girdiler: " + JSON.stringify(args.inputs),
-          "Sonuç: " + JSON.stringify(args.result),
-        ]
+      ? isNiche
+        ? ["", `${nicheFollowLabel[locale]}: ${calcLabel}`]
+        : [
+            "",
+            "Girdiler: " + JSON.stringify(args.inputs),
+            "Sonuç: " + JSON.stringify(args.result),
+          ]
       : []),
     "",
     `${base}${ctaPath}`,

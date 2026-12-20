@@ -826,3 +826,12 @@ sonra bu işi de koşar; elle denemek için: `GET /api/cron/radar-refresh?job=se
   değişmiş adresler `api.indexnow.org`'a bildirilir. Değişmeyen adres tekrar gönderilmez.
 - Anahtarlar tanımlı değilse iş sessizce atlanır; cron yanıtındaki `seoGrowth`
   alanı `missing` / `note` ile nedenini yazar.
+
+### Büyüme motoru — niş sayfası e-posta kayıt formu
+
+`/kazanan-urun/<slug>` sayfalarındaki form e-postayı mevcut `calculator_leads`
+tablosuna `calculator = 'niche'` olarak yazar (`20261220180000_growth_niche_leads.sql`
+CHECK kısıtına `niche` değerini ekler). Kayıt, hesaplayıcı kayıtlarıyla aynı 4 adımlı
+takip serisine girer: gün 0 e-postası hemen denenir, sonrakiler günlük cron ile
+gün 2, 5 ve 8'de gider. Aynı adres tekrar kaydolursa seri sıfırlanmaz; çıkış yapmış
+adrese e-posta gitmez. Hata durumunda kayıt çökmez, `{ ok: false }` döner.
