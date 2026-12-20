@@ -129,6 +129,7 @@ const SEO_SNAPSHOT = {
 
 const INDEXNOW_STATE = {
   submittedAt: "2026-12-19T05:01:00.000Z",
+  submittedCount: 3,
   urls: {
     "https://aroless.tech/kazanan-urun": "aaaa",
     "https://aroless.tech/kazanan-urun/tasinabilir-boyun-fani": "bbbb",
@@ -198,7 +199,8 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
         configured: true,
         missing: [],
         lastSubmittedAt: "2026-12-19T05:01:00.000Z",
-        submittedUrls: 2,
+        // Son gönderim adedi 3; kayıtlı adres sayısı (2) DEĞİL.
+        lastSubmittedCount: 3,
         note: null,
       },
       note: null,
@@ -271,7 +273,7 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(h.calls).toHaveLength(0);
     // SEO: env yapılandırılmış ama DB okunamadı → sayaçlar null, neden yazılı.
     expect(res.seo.searchConsole).toMatchObject({ configured: true, pages: null, queries: null, fetchedAt: null });
-    expect(res.seo.indexNow).toMatchObject({ configured: true, submittedUrls: null, lastSubmittedAt: null });
+    expect(res.seo.indexNow).toMatchObject({ configured: true, lastSubmittedCount: null, lastSubmittedAt: null });
     expect(res.seo.note).toContain("SEO durumu okunamadı");
   });
 
@@ -293,7 +295,7 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     // Kayıtlı veri okunabilir olduğu için sayımlar yine raporlanır.
     expect(res.seo.searchConsole.pages).toBe(2);
     expect(res.seo.searchConsole.queries).toBe(4);
-    expect(res.seo.indexNow.submittedUrls).toBe(2);
+    expect(res.seo.indexNow.lastSubmittedCount).toBe(3);
     // Sır değerleri çıktıya sızmaz.
     const text = JSON.stringify(res);
     expect(text).not.toContain("test-private-pem-value");
@@ -318,7 +320,7 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(res.seo.searchConsole.pages).toBeNull();
     expect(res.seo.searchConsole.queries).toBeNull();
     expect(res.seo.indexNow.lastSubmittedAt).toBeNull();
-    expect(res.seo.indexNow.submittedUrls).toBeNull();
+    expect(res.seo.indexNow.lastSubmittedCount).toBeNull();
     expect(res.seo.searchConsole.note).toContain("growth_state");
     expect(res.seo.indexNow.note).toContain("growth_state");
     // Diğer bloklar etkilenmez.
@@ -331,6 +333,24 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     const res = await growthHealth({ now: NOW });
     expect(res.ok).toBe(true);
     expect(res.seo.searchConsole).toMatchObject({ configured: true, fetchedAt: null, pages: 0, queries: 0, note: null });
-    expect(res.seo.indexNow).toMatchObject({ configured: true, lastSubmittedAt: null, submittedUrls: 0, note: null });
+    expect(res.seo.indexNow).toMatchObject({ configured: true, lastSubmittedAt: null, lastSubmittedCount: null, note: null });
+  });
+
+  it("eski IndexNow kaydında gönderim adedi yoksa null raporlanır (kayıtlı adres sayısı uydurulmaz)", async () => {
+    h.growthState = {
+      data: [
+        { key: "growth:seo:queries:v1", payload: SEO_SNAPSHOT },
+        {
+          key: "growth:indexnow:v1",
+          // Eski sürüm: submittedCount alanı yok, 11 kayıtlı adres var.
+          payload: { submittedAt: "2026-12-18T05:01:00.000Z", urls: { "https://aroless.tech/a": "x", "https://aroless.tech/b": "y" } },
+        },
+      ],
+      error: null,
+    };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.seo.indexNow.lastSubmittedAt).toBe("2026-12-18T05:01:00.000Z");
+    expect(res.seo.indexNow.lastSubmittedCount).toBeNull();
   });
 });

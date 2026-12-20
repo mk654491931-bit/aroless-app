@@ -14,7 +14,8 @@
  *  - seo.searchConsole   : yapılandırıldı mı, eksik env adları, son veri çekimi
  *                          (fetchedAt), kaç sayfa ve kaç gerçek arama sorgusu var
  *  - seo.indexNow        : yapılandırıldı mı, eksik env adları, son gönderim
- *                          zamanı (lastSubmittedAt) ve son gönderilen adres sayısı
+ *                          zamanı (lastSubmittedAt) ve SON gönderimde bildirilen
+ *                          adres sayısı (lastSubmittedCount)
  *
  * Hata fırlatmaz. Tablo/sütun yoksa (migration bekliyor) veya Supabase yoksa
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
@@ -71,8 +72,11 @@ export type GrowthHealth = {
       missing: string[];
       /** Son başarılı IndexNow gönderimi (ISO) ya da hiç gönderilmediyse null. */
       lastSubmittedAt: string | null;
-      /** Kayıtlı (en son gönderilen) adres sayısı. */
-      submittedUrls: number | null;
+      /**
+       * Son başarılı gönderimde IndexNow'a bildirilen adres sayısı.
+       * Kayıtlı tüm adresler değildir; eski kayıtta bu alan yoksa null olur.
+       */
+      lastSubmittedCount: number | null;
       note: string | null;
     };
     note: string | null;
@@ -137,7 +141,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
         configured: indexNowStatus.configured,
         missing: indexNowStatus.missing,
         lastSubmittedAt: null,
-        submittedUrls: null,
+        lastSubmittedCount: null,
         note: indexNowStatus.configured ? null : indexNowStatus.note,
       },
       note: null,
@@ -238,7 +242,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
 
       const indexState = parseIndexNowState(byKey.get(INDEXNOW_STATE_KEY));
       out.seo.indexNow.lastSubmittedAt = indexState?.submittedAt ?? null;
-      out.seo.indexNow.submittedUrls = indexState ? Object.keys(indexState.urls).length : 0;
+      out.seo.indexNow.lastSubmittedCount = indexState?.submittedCount ?? null;
     }
 
     if (radar.error) {

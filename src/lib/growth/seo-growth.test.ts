@@ -221,6 +221,7 @@ describe("runSeoGrowth — Search Console + IndexNow", () => {
     const state = h.state.store.get(INDEXNOW_STATE_KEY) as IndexNowState;
     expect(Object.keys(state.urls)).toHaveLength(GROWTH_NICHES.length + 1);
     expect(state.submittedAt).toBe(new Date(NOW).toISOString());
+    expect(state.submittedCount).toBe(GROWTH_NICHES.length + 1);
 
     // 5) Sonuca sır sızmaz.
     const text = JSON.stringify(res);
@@ -258,6 +259,12 @@ describe("runSeoGrowth — Search Console + IndexNow", () => {
     const indexCall = second.calls.find((c) => c.url === INDEXNOW_ENDPOINT)!;
     const payload = JSON.parse(indexCall.body) as { urlList: string[] };
     expect(payload.urlList).toEqual([`${BASE}/kazanan-urun/${FAN_SLUG}`]);
+
+    // Kayıtlı adres sayısı 11 kalır ama son gönderim adedi 1 olarak saklanır.
+    const state = h.state.store.get(INDEXNOW_STATE_KEY) as IndexNowState;
+    expect(Object.keys(state.urls)).toHaveLength(GROWTH_NICHES.length + 1);
+    expect(state.submittedCount).toBe(1);
+    expect(state.submittedAt).toBe(new Date(NOW + 86_400_000).toISOString());
   });
 
   it("yapılandırma eksikse çökmez, eksik adları ve notu döner; ağa çıkmaz", async () => {

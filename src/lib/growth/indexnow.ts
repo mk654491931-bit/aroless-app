@@ -19,6 +19,8 @@ export const INDEXNOW_MAX_URLS = 10_000;
 
 export type IndexNowState = {
   submittedAt: string | null;
+  /** Son başarılı gönderimde IndexNow'a bildirilen adres SAYISI (kayıtlı tüm adresler değil). */
+  submittedCount: number | null;
   /** Adres → gönderildiği andaki içerik özeti. */
   urls: Record<string, string>;
 };
@@ -144,7 +146,11 @@ export function mergeIndexNowState(
     const fp = fingerprints[url];
     if (fp) urls[url] = fp;
   }
-  return { submittedAt: new Date(now).toISOString(), urls };
+  return {
+    submittedAt: new Date(now).toISOString(),
+    submittedCount: submittedUrls.length,
+    urls,
+  };
 }
 
 /** Depodan okunan durumu güvenle ayrıştırır. */
@@ -158,5 +164,11 @@ export function parseIndexNowState(value: unknown): IndexNowState | null {
     if (typeof fp === "string" && fp) urls[url] = fp;
   }
   const submittedAt = typeof v["submittedAt"] === "string" ? v["submittedAt"] : null;
-  return { submittedAt, urls };
+  // Eski kayıtlarda bu alan yoktur; o durumda bilinmiyorsa null kalır (0 uydurulmaz).
+  const rawCount = v["submittedCount"];
+  const submittedCount =
+    typeof rawCount === "number" && Number.isFinite(rawCount) && rawCount >= 0
+      ? Math.floor(rawCount)
+      : null;
+  return { submittedAt, submittedCount, urls };
 }

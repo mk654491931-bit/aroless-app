@@ -122,6 +122,7 @@ describe("içerik özeti ve değişen adres planı", () => {
 
     const state = mergeIndexNowState(null, fingerprints, first, Date.parse("2026-12-19T06:00:00Z"));
     expect(state.submittedAt).toBe("2026-12-19T06:00:00.000Z");
+    expect(state.submittedCount).toBe(3);
     expect(Object.keys(state.urls)).toHaveLength(3);
     expect(planIndexNowUrls(fingerprints, state)).toEqual([]);
 
@@ -130,11 +131,25 @@ describe("içerik özeti ve değişen adres planı", () => {
     const next = mergeIndexNowState(state, changed, [`${BASE}/kazanan-urun/tasinabilir-boyun-fani`], Date.parse("2026-12-20T06:00:00Z"));
     expect(next.urls[`${BASE}/kazanan-urun/tasinabilir-boyun-fani`]).toBe("dddd");
     expect(next.urls[`${BASE}/kazanan-urun`]).toBe("aaaa");
+    // Kayıtlı adres sayısı 3 kalsa da son gönderim adedi 1'dir.
+    expect(Object.keys(next.urls)).toHaveLength(3);
+    expect(next.submittedCount).toBe(1);
   });
 
-  it("bozuk depo değeri null döner", () => {
+  it("bozuk depo değeri null döner; eski kayıtta gönderim adedi bilinmiyorsa null kalır", () => {
     expect(parseIndexNowState(null)).toBeNull();
     expect(parseIndexNowState({ urls: [] })).toBeNull();
-    expect(parseIndexNowState({ submittedAt: "x", urls: { a: "1", b: 2 } })).toEqual({ submittedAt: "x", urls: { a: "1" } });
+    expect(parseIndexNowState({ submittedAt: "x", urls: { a: "1", b: 2 } })).toEqual({
+      submittedAt: "x",
+      submittedCount: null,
+      urls: { a: "1" },
+    });
+    expect(parseIndexNowState({ submittedAt: "x", submittedCount: 7, urls: { a: "1" } })).toEqual({
+      submittedAt: "x",
+      submittedCount: 7,
+      urls: { a: "1" },
+    });
+    expect(parseIndexNowState({ submittedAt: "x", submittedCount: -2, urls: { a: "1" } })?.submittedCount).toBeNull();
+    expect(parseIndexNowState({ submittedAt: "x", submittedCount: "7", urls: { a: "1" } })?.submittedCount).toBeNull();
   });
 });

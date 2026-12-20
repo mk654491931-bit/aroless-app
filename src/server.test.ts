@@ -129,7 +129,7 @@ describe("sunucu girişi / /health", () => {
             configured: boolean;
             missing: string[];
             lastSubmittedAt: string | null;
-            submittedUrls: number | null;
+            lastSubmittedCount: number | null;
             note: string | null;
           };
         };
@@ -150,7 +150,7 @@ describe("sunucu girişi / /health", () => {
       configured: false,
       missing: ["INDEXNOW_KEY"],
       lastSubmittedAt: null,
-      submittedUrls: null,
+      lastSubmittedCount: null,
     });
     expect(body.growth!.seo.indexNow.note).toContain("INDEXNOW_KEY");
     expect(body.growth!.ok).toBe(false);
