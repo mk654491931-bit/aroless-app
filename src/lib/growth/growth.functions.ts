@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { NicheHubResult } from "./niche-pages.server";
 import type { NichePageData } from "./niche-page";
+import type { NicheQueryInsight } from "./search-console";
+
+export type NichePageView = NichePageData & { searchQueries: NicheQueryInsight | null };
 
 /**
  * Büyüme motoru — herkese açık niş sayfaları için sunucu fonksiyonları.
@@ -17,7 +20,11 @@ export const getNicheHub = createServerFn({ method: "GET" }).handler(
 
 export const getNichePage = createServerFn({ method: "GET" })
   .validator(z.object({ slug: z.string().trim().min(1).max(80) }).parse)
-  .handler(async ({ data }): Promise<NichePageData | null> => {
-    const { getNichePageData } = await import("./niche-pages.server");
-    return getNichePageData(data.slug);
+  .handler(async ({ data }): Promise<NichePageView | null> => {
+    const { getNichePageData, getNicheQueryInsight } = await import("./niche-pages.server");
+    const [page, searchQueries] = await Promise.all([
+      getNichePageData(data.slug),
+      getNicheQueryInsight(data.slug),
+    ]);
+    return page ? { ...page, searchQueries } : null;
   });

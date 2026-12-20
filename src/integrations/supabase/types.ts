@@ -457,6 +457,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      growth_state: {
+        Row: {
+          key: string;
+          payload: Json;
+          updated_at: string;
+        };
+        Insert: {
+          key: string;
+          payload?: Json;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          payload?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       notification_preferences: {
         Row: {
           created_at: string;

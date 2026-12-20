@@ -22,11 +22,15 @@ export const Route = createFileRoute("/kazanan-urun/$slug")({
       ? `${niche.name} nişinde 30 günlük talep ${primary.momentumPct >= 0 ? "+" : ""}${Math.round(primary.momentumPct * 10) / 10}% (${primary.sourceLabel}, ${primary.latestDay}). Fiyat bandı, kâr marjı ve ücretsiz hesaplayıcı.`
       : `${niche.name} nişi için ölçülmüş talep, fiyat bandı ve kâr analizi. Gerçek arama verisiyle her gün tazelenir; ücretsiz kâr hesaplayıcıyla devam edin.`;
     const shared = publicPageHead({ path, title, description });
+    // Gerçek arama sorguları (Search Console) meta anahtar kelimelere de girer:
+    // sayfa zamanla gerçekten aranan uzun kuyruk terimlerle büyür.
+    const realQueries = (loaderData?.searchQueries?.queries ?? []).map((q) => q.query);
+    const keywords = Array.from(new Set([...niche.keywords, ...realQueries])).slice(0, 20);
     return {
       meta: [
         { title },
         { name: "description", content: description },
-        { name: "keywords", content: niche.keywords.join(", ") },
+        { name: "keywords", content: keywords.join(", ") },
         { property: "og:type", content: "article" },
         { name: "twitter:card", content: "summary_large_image" },
         ...shared.meta,
@@ -42,5 +46,5 @@ export const Route = createFileRoute("/kazanan-urun/$slug")({
 
 function NicheDetailRoute() {
   const data = Route.useLoaderData();
-  return <NicheDetailView data={data} />;
+  return <NicheDetailView data={data} searchQueries={data.searchQueries} />;
 }

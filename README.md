@@ -801,3 +801,28 @@ npm run typecheck
 npm run build
 npm run dev      # Google girişi, ürün bulucu, admin paneli akışlarını elle dene
 ```
+
+### Büyüme motoru — Search Console + IndexNow
+
+`/kazanan-urun` sayfaları gerçek arama verisiyle büyür ve içerik değişince arama
+motorlarına bildirilir. Günlük cron (`/api/cron/radar-refresh`) radar tazelemeden
+sonra bu işi de koşar; elle denemek için: `GET /api/cron/radar-refresh?job=seo-growth`
+(`CRON_SECRET` ile).
+
+| Değişken | Ne işe yarar |
+| --- | --- |
+| `GSC_SERVICE_ACCOUNT_EMAIL` | Google servis hesabının e-postası (Search Console mülküne kullanıcı olarak eklenir) |
+| `GSC_PRIVATE_KEY` | Servis hesabının özel anahtarı (PEM; tek satırda `\n` kaçışlı olabilir) |
+| `GSC_SITE_URL` | Mülk adı: `sc-domain:aroless.tech` veya `https://aroless.tech/` |
+| `INDEXNOW_KEY` | 8-128 karakter anahtar; `https://<domain>/<INDEXNOW_KEY>.txt` otomatik yayınlanır |
+
+- **Search Console:** son 28 günün (sorgu × sayfa) verisi çekilir; her niş sayfası kendi
+  gerçek sorgularını, gösterim/tıklama/sıralamasını gösterir. Sorgular meta anahtar
+  kelimelere de eklenir. Veri `growth_state` tablosunda tutulur
+  (`20261220120000_growth_seo_indexnow.sql`).
+- **Fırsat sorguları:** 8-30. sırada ve en az 20 gösterim alan sorgular sayfada
+  "yükselme fırsatı" olarak işaretlenir.
+- **IndexNow:** hub + niş sayfalarının içerik özeti saklanır; yalnız yeni veya
+  değişmiş adresler `api.indexnow.org`'a bildirilir. Değişmeyen adres tekrar gönderilmez.
+- Anahtarlar tanımlı değilse iş sessizce atlanır; cron yanıtındaki `seoGrowth`
+  alanı `missing` / `note` ile nedenini yazar.

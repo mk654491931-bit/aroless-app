@@ -22,6 +22,13 @@ import {
   type NichePageData,
   type NicheRadarRow,
 } from "./niche-page";
+import {
+  GSC_QUERY_STATE_KEY,
+  parseSeoSnapshot,
+  type NicheQueryInsight,
+  type SeoQueriesSnapshot,
+} from "./search-console";
+import { readGrowthState } from "./growth-state.server";
 
 const CACHE_TTL_MS = 10 * 60_000;
 const LOOKBACK_DAYS = 21;
@@ -145,4 +152,31 @@ export async function getNichePageData(slug: string): Promise<NichePageData | nu
   if (!niche) return null;
   const rows = await loadNicheRadarRows();
   return buildNichePageData(niche, rows);
+}
+
+/* ------------------------------------------- Search Console gerçek sorgular */
+
+const SEO_CACHE_TTL_MS = 5 * 60_000;
+let seoCache: { at: number; snapshot: SeoQueriesSnapshot | null } | null = null;
+
+/**
+ * Son Search Console anlık görüntüsü (günlük cron yazar). Önbellek 5 dakika.
+ * Tablo yoksa/veri yoksa null döner; sayfa sorgu bölümü göstermez.
+ */
+export async function loadSeoQueriesSnapshot(now = Date.now()): Promise<SeoQueriesSnapshot | null> {
+  if (seoCache && now - seoCache.at < SEO_CACHE_TTL_MS) return seoCache.snapshot;
+  const snapshot = parseSeoSnapshot(await readGrowthState<unknown>(GSC_QUERY_STATE_KEY));
+  seoCache = { at: now, snapshot };
+  return snapshot;
+}
+
+/** Tek niş sayfasının gerçek arama sorgusu özeti (yoksa null). */
+export async function getNicheQueryInsight(slug: string): Promise<NicheQueryInsight | null> {
+  const snapshot = await loadSeoQueriesSnapshot();
+  return snapshot?.pages.find((p) => p.slug === slug) ?? null;
+}
+
+/** Testler için Search Console önbelleğini sıfırlar. */
+export function resetSeoCacheForTests(): void {
+  seoCache = null;
 }

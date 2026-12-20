@@ -9,6 +9,10 @@
  *      yeniden denenir). `?job=followups` yalnız bu işi koşar.
  *   2. Radar günde bir kez tazelenir ve `trend_alert` açık kullanıcılara TEK
  *      özet bildirim yazar (kota koruması).
+ *   3. SEO büyümesi (radar tazelemeden SONRA): Search Console'dan gerçek arama
+ *      sorguları çekilip `growth_state`e yazılır ve içeriği değişen
+ *      `/kazanan-urun` adresleri IndexNow'a bildirilir. `?job=seo-growth`
+ *      yalnız bu işi koşar (elle test için).
  *
  * SIRA ÖNEMLİ: outbox işi ÖNCE ve kendi try/catch'inde koşar. Radar tarafı
  * hata verse bile CAPI kuyruğu işlenmiş olur. `?job=meta-capi` yalnız kuyruğu
@@ -95,6 +99,7 @@ async function run(request: Request): Promise<Response> {
 
   // --- 1b) Hesaplayıcı takip serisi (radar hatasından BAĞIMSIZ) ----------
   const onlyFollowups = url.searchParams.get("job") === "followups";
+  const onlySeoGrowth = url.searchParams.get("job") === "seo-growth";
   let followups: Record<string, unknown> | null = null;
   try {
     const { runCalculatorFollowups } = await import("@/lib/growth/followup.server");
@@ -116,13 +121,39 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // --- 3) SEO büyümesi (Search Console + IndexNow; radar/resimden bağımsız) --
+  const runSeo = async (): Promise<Record<string, unknown> | null> => {
+    try {
+      const { runSeoGrowth } = await import("@/lib/growth/seo-growth.server");
+      return { ...(await runSeoGrowth()) };
+    } catch (err) {
+      console.warn(
+        "[cron] SEO büyüme işi işlenemedi:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return { error: "seo_growth_failed" };
+    }
+  };
+
+  if (onlySeoGrowth) {
+    return json({
+      ok: true,
+      seoGrowth: await runSeo(),
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
   const { runRadarRefresh } = await import("@/lib/radar-refresh.server");
   try {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
+    // Radar yazıldıktan SONRA: yeni ölçülmüş günün sayfaları değiştiyse IndexNow bilir.
+    const seoGrowth = await runSeo();
     return json({
       ...result,
       metaCapi,
       followups,
+      seoGrowth,
       secrets: cronSecretNames(process.env),
       ms: Date.now() - started,
     });

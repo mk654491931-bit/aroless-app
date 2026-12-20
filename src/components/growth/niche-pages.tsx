@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { NicheHubResult } from "@/lib/growth/niche-pages.server";
 import type { NichePageData } from "@/lib/growth/niche-page";
+import type { NicheQueryInsight } from "@/lib/growth/search-console";
 import { GROWTH_NICHES, NICHE_BASE_PATH, nichePath } from "@/lib/growth/niches";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
 
@@ -20,6 +21,67 @@ function fmtPct(value: number): string {
 
 function fmtBand(min: number, max: number): string {
   return `$${Math.round(min)} – $${Math.round(max)}`;
+}
+
+function fmtNumber(value: number): string {
+  return new Intl.NumberFormat("tr-TR").format(Math.round(value));
+}
+
+/** Search Console gerçek arama sorguları: sayfanın zamanla büyüyen kısmı. */
+function SearchQueriesSection({ insight }: { insight: NicheQueryInsight }) {
+  return (
+    <section className="mt-8 rounded-2xl border border-border/70 bg-card p-5">
+      <h2 className="text-lg font-bold tracking-tight">Bu sayfa gerçek aramalarda nasıl görünüyor?</h2>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        Google Search Console · son 28 gün ·{" "}
+        {fmtNumber(insight.impressions)} gösterim · {fmtNumber(insight.clicks)} tıklama · ortalama
+        sıra {insight.position} · güncelleme {insight.updatedAt.slice(0, 10)}
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[460px] text-sm">
+          <thead>
+            <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th className="py-2 pr-3 font-semibold">Gerçek arama sorgusu</th>
+              <th className="py-2 pr-3 font-semibold">Gösterim</th>
+              <th className="py-2 pr-3 font-semibold">Tıklama</th>
+              <th className="py-2 font-semibold">Ort. sıra</th>
+            </tr>
+          </thead>
+          <tbody>
+            {insight.queries.map((q) => (
+              <tr key={q.query} className="border-b border-border/40">
+                <td className="py-2.5 pr-3 font-medium">{q.query}</td>
+                <td className="py-2.5 pr-3">{fmtNumber(q.impressions)}</td>
+                <td className="py-2.5 pr-3">{fmtNumber(q.clicks)}</td>
+                <td className="py-2.5 text-muted-foreground">{q.position}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {insight.opportunities.length > 0 && (
+        <div className="mt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Yükselme fırsatı (8–30. sıra)
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {insight.opportunities.map((q) => (
+              <span
+                key={q.query}
+                className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium"
+              >
+                {q.query} · {fmtNumber(q.impressions)} gösterim · sıra {q.position}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+        Bu sorgular Google Search Console'dan otomatik gelir; sayfa her gün gerçek aramalarla
+        büyür.
+      </p>
+    </section>
+  );
 }
 
 function MomentumBadge({ value }: { value: number }) {
@@ -209,7 +271,13 @@ function HistoryBars({ history }: { history: { day: string; momentumPct: number 
   );
 }
 
-export function NicheDetailView({ data }: { data: NichePageData }) {
+export function NicheDetailView({
+  data,
+  searchQueries,
+}: {
+  data: NichePageData;
+  searchQueries?: NicheQueryInsight | null;
+}) {
   const { niche, snapshots } = data;
   const primary = snapshots[0] ?? null;
   const related = GROWTH_NICHES.filter((n) => n.slug !== niche.slug).slice(0, 5);
@@ -390,6 +458,10 @@ export function NicheDetailView({ data }: { data: NichePageData }) {
             yazılmaz. Aşağıdaki ücretsiz hesaplayıcılarla kendi marjını şimdi çıkarabilirsin.
           </p>
         </section>
+      )}
+
+      {searchQueries && searchQueries.queries.length > 0 && (
+        <SearchQueriesSection insight={searchQueries} />
       )}
 
       <section className="mt-8 grid gap-4 md:grid-cols-2">

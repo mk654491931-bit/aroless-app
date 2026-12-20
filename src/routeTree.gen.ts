@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as KeyDottxtRouteImport } from './routes/$key[.]txt'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AffiliateRouteImport } from './routes/affiliate'
 import { Route as AffiliatePanelRouteImport } from './routes/affiliate-panel'
@@ -80,6 +81,11 @@ import { Route as ApiPublicWebhookPaddleRouteImport } from './routes/api/public/
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KeyDottxtRoute = KeyDottxtRouteImport.update({
+  id: '/$key.txt',
+  path: '/$key.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -420,6 +426,7 @@ const ApiPublicWebhookPaddleRoute = ApiPublicWebhookPaddleRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$key.txt': typeof KeyDottxtRoute
   '/admin': typeof AdminRoute
   '/affiliate': typeof AffiliateRoute
   '/affiliate-panel': typeof AffiliatePanelRoute
@@ -489,6 +496,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$key.txt': typeof KeyDottxtRoute
   '/admin': typeof AdminRoute
   '/affiliate': typeof AffiliateRoute
   '/affiliate-panel': typeof AffiliatePanelRoute
@@ -559,6 +567,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$key.txt': typeof KeyDottxtRoute
   '/admin': typeof AdminRoute
   '/affiliate': typeof AffiliateRoute
   '/affiliate-panel': typeof AffiliatePanelRoute
@@ -630,6 +639,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$key.txt'
     | '/admin'
     | '/affiliate'
     | '/affiliate-panel'
@@ -699,6 +709,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$key.txt'
     | '/admin'
     | '/affiliate'
     | '/affiliate-panel'
@@ -768,6 +779,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$key.txt'
     | '/admin'
     | '/affiliate'
     | '/affiliate-panel'
@@ -838,6 +850,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  KeyDottxtRoute: typeof KeyDottxtRoute
   AdminRoute: typeof AdminRoute
   AffiliateRoute: typeof AffiliateRoute
   AffiliatePanelRoute: typeof AffiliatePanelRoute
@@ -912,6 +925,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$key.txt': {
+      id: '/$key.txt'
+      path: '/$key.txt'
+      fullPath: '/$key.txt'
+      preLoaderRoute: typeof KeyDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -1391,6 +1411,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  KeyDottxtRoute: KeyDottxtRoute,
   AdminRoute: AdminRoute,
   AffiliateRoute: AffiliateRoute,
   AffiliatePanelRoute: AffiliatePanelRoute,
