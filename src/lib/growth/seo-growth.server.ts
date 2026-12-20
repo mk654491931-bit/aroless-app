@@ -95,17 +95,19 @@ export function gscConfigStatus(env: Record<string, string | undefined> = proces
 
 export function indexNowConfigStatus(env: Record<string, string | undefined> = process.env): {
   configured: boolean;
+  missing: string[];
   note: string | null;
 } {
   const key = String(env["INDEXNOW_KEY"] ?? "").trim();
-  if (!key) return { configured: false, note: "INDEXNOW_KEY tanımlı değil." };
+  if (!key) return { configured: false, missing: ["INDEXNOW_KEY"], note: "INDEXNOW_KEY tanımlı değil." };
   if (!validIndexNowKey(key)) {
     return {
       configured: false,
+      missing: [],
       note: "INDEXNOW_KEY geçersiz: 8-128 karakter; yalnız harf, rakam ve tire kullanın.",
     };
   }
-  return { configured: true, note: null };
+  return { configured: true, missing: [], note: null };
 }
 
 async function fetchWithTimeout(

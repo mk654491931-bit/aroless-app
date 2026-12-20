@@ -95,13 +95,18 @@ describe("sunucu girişi / /health", () => {
     expect(text).not.toContain("health-source-secret");
   });
 
-  it("büyüme motoru bloğu takip kuyruğu ve ölçülmüş radar durumunu raporlar", async () => {
+  it("büyüme motoru bloğu takip kuyruğu, ölçülmüş radar ve SEO durumunu raporlar", async () => {
     // Supabase anahtarları yok: /health yine 200 döner, alanlar null ve note açıklar.
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     vi.stubEnv("SUPABASE_URL", "");
     vi.stubEnv("VITE_SUPABASE_URL", "");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
     vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
+    // SEO env'leri de yok: eksik adlar tek tek yazılır.
+    vi.stubEnv("GSC_SERVICE_ACCOUNT_EMAIL", "");
+    vi.stubEnv("GSC_PRIVATE_KEY", "");
+    vi.stubEnv("GSC_SITE_URL", "");
+    vi.stubEnv("INDEXNOW_KEY", "");
     const res = await serverEntry.fetch(healthRequest(), {}, {});
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -110,13 +115,73 @@ describe("sunucu girişi / /health", () => {
         note: string | null;
         followups: { pending: number | null; scheduled: number | null; lastSentAt: string | null };
         radar: { measuredRows: number | null; latestDay: string | null; lookbackDays: number };
+        seo: {
+          ok: boolean;
+          searchConsole: {
+            configured: boolean;
+            missing: string[];
+            fetchedAt: string | null;
+            pages: number | null;
+            queries: number | null;
+            note: string | null;
+          };
+          indexNow: {
+            configured: boolean;
+            missing: string[];
+            lastSubmittedAt: string | null;
+            submittedUrls: number | null;
+            note: string | null;
+          };
+        };
       };
     };
     expect(body.growth).toBeTruthy();
     expect(body.growth!.followups).toMatchObject({ pending: null, scheduled: null, lastSentAt: null });
     expect(body.growth!.radar).toMatchObject({ measuredRows: null, latestDay: null, lookbackDays: 21 });
+    expect(body.growth!.seo.searchConsole).toMatchObject({
+      configured: false,
+      missing: ["GSC_SERVICE_ACCOUNT_EMAIL", "GSC_PRIVATE_KEY", "GSC_SITE_URL"],
+      fetchedAt: null,
+      pages: null,
+      queries: null,
+    });
+    expect(body.growth!.seo.searchConsole.note).toContain("GSC_SERVICE_ACCOUNT_EMAIL");
+    expect(body.growth!.seo.indexNow).toMatchObject({
+      configured: false,
+      missing: ["INDEXNOW_KEY"],
+      lastSubmittedAt: null,
+      submittedUrls: null,
+    });
+    expect(body.growth!.seo.indexNow.note).toContain("INDEXNOW_KEY");
     expect(body.growth!.ok).toBe(false);
     expect(body.growth!.note).toContain("eksik");
+  });
+
+  it("/health SEO durumunu raporlar ama anahtar DEĞERLERİNİ sızdırmaz", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    vi.stubEnv("GSC_SERVICE_ACCOUNT_EMAIL", "svc-sentinel@example.com");
+    vi.stubEnv("GSC_PRIVATE_KEY", "gsc-private-sentinel");
+    vi.stubEnv("GSC_SITE_URL", "sc-domain:sentinel.example");
+    vi.stubEnv("INDEXNOW_KEY", "indexnow-sentinel-123");
+    const res = await serverEntry.fetch(healthRequest(), {}, {});
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      growth: {
+        seo: {
+          searchConsole: { configured: boolean; missing: string[] };
+          indexNow: { configured: boolean; missing: string[] };
+        };
+      };
+    };
+    expect(json.growth.seo.searchConsole).toMatchObject({ configured: true, missing: [] });
+    expect(json.growth.seo.indexNow).toMatchObject({ configured: true, missing: [] });
+    const text = JSON.stringify(json);
+    expect(text).not.toContain("svc-sentinel@example.com");
+    expect(text).not.toContain("gsc-private-sentinel");
+    expect(text).not.toContain("sc-domain:sentinel.example");
+    expect(text).not.toContain("indexnow-sentinel-123");
   });
 
   it("AI havuzu sayaçlarını raporlar, anahtar değeri sızdırmaz", async () => {

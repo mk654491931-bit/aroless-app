@@ -2,8 +2,11 @@
  * /health BÜYÜME MOTORU BÖLÜMÜ TESTİ.
  *
  * Kilitlenen sözleşme: tek istekte takip kuyruğunda bekleyen kayıt sayısı, son
- * gönderim zamanı ve ÖLÇÜLMÜŞ radar satırı sayısı görünür. `estimated` radar
- * satırı sayılmaz. Migration yoksa /health çökmez; neden `note` alanında yazar.
+ * gönderim zamanı, ÖLÇÜLMÜŞ radar satırı sayısı ve SEO durumu (Search Console
+ * yapılandırıldı mı, eksik env adları, son çekim zamanı, sayfa/sorgu sayısı;
+ * IndexNow yapılandırıldı mı, son gönderim zamanı, gönderilen adres sayısı)
+ * görünür. `estimated` radar satırı sayılmaz. Migration yoksa /health çökmez;
+ * neden `note` alanında yazar. Sır değerleri çıktıya sızmaz.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +19,7 @@ const h = vi.hoisted(() => ({
   scheduled: { count: 9, error: null } as Result,
   last: { data: [{ followup_last_sent_at: "2026-12-18T06:00:00.000Z" }], error: null } as Result,
   radar: { data: [] as unknown[], error: null } as Result,
+  growthState: { data: [] as unknown[], error: null } as Result,
   calls: [] as Call[],
 }));
 
@@ -29,6 +33,7 @@ function resolveQuery(table: string, info: Call): Result {
     return { data: [], error: null };
   }
   if (table === "radar_items") return h.radar;
+  if (table === "growth_state") return h.growthState;
   return { data: [], error: null };
 }
 
@@ -61,6 +66,10 @@ const fakeClient = vi.hoisted(() => ({
         info.filters.push(`gte:${c}`);
         return b;
       },
+      in(c: string) {
+        info.filters.push(`in:${c}`);
+        return b;
+      },
       order() {
         return b;
       },
@@ -86,8 +95,59 @@ const measuredRow = (day: string, source: string, momentum: number) => ({
   payload: { keyword: "neck fan", trend_source: source, trend_momentum_pct: momentum, series: [1, 2] },
 });
 
+const SEO_SNAPSHOT = {
+  fetchedAt: "2026-12-19T05:00:00.000Z",
+  days: 28,
+  siteUrl: "sc-domain:aroless.tech",
+  totalRows: 42,
+  pages: [
+    {
+      slug: "tasinabilir-boyun-fani",
+      path: "/kazanan-urun/tasinabilir-boyun-fani",
+      clicks: 3,
+      impressions: 150,
+      ctr: 0.02,
+      position: 10.5,
+      queries: [{}, {}, {}],
+      opportunities: [{}],
+      updatedAt: "2026-12-19T05:00:00.000Z",
+    },
+    {
+      slug: "celik-termos-bardak",
+      path: "/kazanan-urun/celik-termos-bardak",
+      clicks: 1,
+      impressions: 40,
+      ctr: 0.025,
+      position: 14,
+      queries: [{}],
+      opportunities: [],
+      updatedAt: "2026-12-19T05:00:00.000Z",
+    },
+  ],
+  unmappedQueries: [],
+};
+
+const INDEXNOW_STATE = {
+  submittedAt: "2026-12-19T05:01:00.000Z",
+  urls: {
+    "https://aroless.tech/kazanan-urun": "aaaa",
+    "https://aroless.tech/kazanan-urun/tasinabilir-boyun-fani": "bbbb",
+  },
+};
+
 beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+  vi.stubEnv("GSC_SERVICE_ACCOUNT_EMAIL", "svc@test.iam.gserviceaccount.com");
+  vi.stubEnv("GSC_PRIVATE_KEY", "test-private-pem-value");
+  vi.stubEnv("GSC_SITE_URL", "sc-domain:aroless.tech");
+  vi.stubEnv("INDEXNOW_KEY", "test-indexnow-key-123");
+  h.growthState = {
+    data: [
+      { key: "growth:seo:queries:v1", payload: SEO_SNAPSHOT },
+      { key: "growth:indexnow:v1", payload: INDEXNOW_STATE },
+    ],
+    error: null,
+  };
   h.due = { count: 4, error: null };
   h.scheduled = { count: 9, error: null };
   h.last = { data: [{ followup_last_sent_at: "2026-12-18T06:00:00.000Z" }], error: null };
@@ -124,6 +184,28 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
       latestDay: "2026-12-19",
       note: null,
     });
+    expect(res.seo).toEqual({
+      ok: true,
+      searchConsole: {
+        configured: true,
+        missing: [],
+        fetchedAt: "2026-12-19T05:00:00.000Z",
+        pages: 2,
+        queries: 4,
+        note: null,
+      },
+      indexNow: {
+        configured: true,
+        missing: [],
+        lastSubmittedAt: "2026-12-19T05:01:00.000Z",
+        submittedUrls: 2,
+        note: null,
+      },
+      note: null,
+    });
+    const seoCall = h.calls.find((c) => c.table === "growth_state");
+    expect(seoCall).toBeTruthy();
+    expect(seoCall!.filters).toContain("in:key");
 
     // Kuyruk sorgusu doğru süzgeçlerle kurulmuş (çıkış yapan ve biten hariç).
     const queue = h.calls.find((c) => c.table === "calculator_leads" && c.opts?.head && c.filters.includes("lte:followup_next_at"));
@@ -187,5 +269,68 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(res.followups.pending).toBeNull();
     expect(res.radar.measuredRows).toBeNull();
     expect(h.calls).toHaveLength(0);
+    // SEO: env yapılandırılmış ama DB okunamadı → sayaçlar null, neden yazılı.
+    expect(res.seo.searchConsole).toMatchObject({ configured: true, pages: null, queries: null, fetchedAt: null });
+    expect(res.seo.indexNow).toMatchObject({ configured: true, submittedUrls: null, lastSubmittedAt: null });
+    expect(res.seo.note).toContain("SEO durumu okunamadı");
+  });
+
+  it("Search Console env eksikse adlarını, IndexNow anahtarı geçersizse nedenini yazar", async () => {
+    vi.stubEnv("GSC_SERVICE_ACCOUNT_EMAIL", "");
+    vi.stubEnv("GSC_SITE_URL", "");
+    vi.stubEnv("INDEXNOW_KEY", "kisa");
+    const res = await growthHealth({ now: NOW });
+
+    expect(res.ok).toBe(false);
+    expect(res.seo.searchConsole.configured).toBe(false);
+    expect(res.seo.searchConsole.missing).toEqual(["GSC_SERVICE_ACCOUNT_EMAIL", "GSC_SITE_URL"]);
+    expect(res.seo.searchConsole.note).toContain("GSC_SERVICE_ACCOUNT_EMAIL");
+    expect(res.seo.searchConsole.note).toContain("GSC_SITE_URL");
+    expect(res.seo.indexNow.configured).toBe(false);
+    expect(res.seo.indexNow.missing).toEqual([]);
+    expect(res.seo.indexNow.note).toContain("geçersiz");
+    expect(res.seo.ok).toBe(false);
+    // Kayıtlı veri okunabilir olduğu için sayımlar yine raporlanır.
+    expect(res.seo.searchConsole.pages).toBe(2);
+    expect(res.seo.searchConsole.queries).toBe(4);
+    expect(res.seo.indexNow.submittedUrls).toBe(2);
+    // Sır değerleri çıktıya sızmaz.
+    const text = JSON.stringify(res);
+    expect(text).not.toContain("test-private-pem-value");
+    expect(text).not.toContain("test-indexnow-key-123");
+  });
+
+  it("INDEXNOW_KEY hiç yoksa eksik env adı INDEXNOW_KEY yazılır", async () => {
+    vi.stubEnv("INDEXNOW_KEY", "");
+    const res = await growthHealth({ now: NOW });
+    expect(res.seo.indexNow.configured).toBe(false);
+    expect(res.seo.indexNow.missing).toEqual(["INDEXNOW_KEY"]);
+    expect(res.seo.indexNow.note).toContain("INDEXNOW_KEY");
+    expect(res.ok).toBe(false);
+  });
+
+  it("growth_state okunamazsa (migration yok) çökmez; SEO sayıları null olur ve neden yazılır", async () => {
+    h.growthState = { data: null, error: { message: 'relation "public.growth_state" does not exist' } };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.seo.ok).toBe(false);
+    expect(res.seo.searchConsole.fetchedAt).toBeNull();
+    expect(res.seo.searchConsole.pages).toBeNull();
+    expect(res.seo.searchConsole.queries).toBeNull();
+    expect(res.seo.indexNow.lastSubmittedAt).toBeNull();
+    expect(res.seo.indexNow.submittedUrls).toBeNull();
+    expect(res.seo.searchConsole.note).toContain("growth_state");
+    expect(res.seo.indexNow.note).toContain("growth_state");
+    // Diğer bloklar etkilenmez.
+    expect(res.followups.pending).toBe(4);
+    expect(res.radar.measuredRows).toBe(2);
+  });
+
+  it("daha önce hiç veri çekilmemişse fetchedAt null, sayılar 0 ve ok true olur", async () => {
+    h.growthState = { data: [], error: null };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.seo.searchConsole).toMatchObject({ configured: true, fetchedAt: null, pages: 0, queries: 0, note: null });
+    expect(res.seo.indexNow).toMatchObject({ configured: true, lastSubmittedAt: null, submittedUrls: 0, note: null });
   });
 });
