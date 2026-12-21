@@ -156,6 +156,7 @@ import {
   type SocialDraft,
 } from "./social-post";
 import { buildSocialApprovalEmail } from "./social-approval-email";
+import { INSTAGRAM_TOKEN_STATE_KEY } from "./instagram";
 import { runSocialDrafts, decideSocialDraft, readSocialQueue } from "./social-drafts.server";
 
 const NOW = Date.parse("2026-12-21T06:00:00Z");
@@ -375,6 +376,35 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     const serialized = JSON.stringify(res) + JSON.stringify(stored);
     expect(serialized).not.toContain("j2v-secret-key");
     expect(serialized).not.toContain("ig-secret-token");
+  });
+
+  it("jetonun ilk görülme zamanı özetiyle kaydedilir; aynı jeton korunur, değişen jeton yenilenir", async () => {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const first = h.state.store.get(INSTAGRAM_TOKEN_STATE_KEY) as {
+      tokenHash: string;
+      firstSeenAt: string;
+    };
+    expect(first.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.tokenHash).not.toContain("ig-secret-token");
+    expect(first.firstSeenAt).toBe(new Date(NOW).toISOString());
+    expect(JSON.stringify(first)).not.toContain("ig-secret-token");
+
+    // Aynı jetonla sonraki koşu ilk görülme zamanını değiştirmez.
+    await runSocialDrafts({ now: NOW + 3_600_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(
+      (h.state.store.get(INSTAGRAM_TOKEN_STATE_KEY) as { firstSeenAt: string }).firstSeenAt,
+    ).toBe(new Date(NOW).toISOString());
+
+    // Jeton değişince ilk görülme zamanı sıfırlanır.
+    vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "ig-new-secret-token");
+    await runSocialDrafts({ now: NOW + 7_200_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const changed = h.state.store.get(INSTAGRAM_TOKEN_STATE_KEY) as {
+      tokenHash: string;
+      firstSeenAt: string;
+    };
+    expect(changed.firstSeenAt).toBe(new Date(NOW + 7_200_000).toISOString());
+    expect(changed.tokenHash).not.toBe(first.tokenHash);
+    expect(JSON.stringify(changed)).not.toContain("ig-new-secret-token");
   });
 
   it("aynı gün ikinci koşu yeni taslak üretmez, e-postayı tekrarlamaz", async () => {

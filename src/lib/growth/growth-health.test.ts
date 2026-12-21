@@ -87,6 +87,7 @@ const fakeClient = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeClient }));
 
 import { growthHealth, GROWTH_HEALTH_LOOKBACK_DAYS } from "@/lib/growth/growth-health.server";
+import { tokenFingerprint } from "@/lib/growth/instagram";
 
 const NOW = Date.parse("2026-12-19T06:30:00Z");
 
@@ -142,6 +143,11 @@ beforeEach(() => {
   vi.stubEnv("GSC_PRIVATE_KEY", "test-private-pem-value");
   vi.stubEnv("GSC_SITE_URL", "sc-domain:aroless.tech");
   vi.stubEnv("INDEXNOW_KEY", "test-indexnow-key-123");
+  vi.stubEnv("JSON2VIDEO_API_KEY", "j2v-secret-key");
+  vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "17841400000000000");
+  vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "ig-secret-token");
+  vi.stubEnv("INSTAGRAM_TOKEN_ISSUED_AT", "");
+  vi.stubEnv("SOCIAL_APPROVAL_SECRET", "test-social-secret");
   h.growthState = {
     data: [
       { key: "growth:seo:queries:v1", payload: SEO_SNAPSHOT },
@@ -352,5 +358,170 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(res.ok).toBe(true);
     expect(res.seo.indexNow.lastSubmittedAt).toBe("2026-12-18T05:01:00.000Z");
     expect(res.seo.indexNow.lastSubmittedCount).toBeNull();
+  });
+
+  it("social: onay bekleyen sayısı, son paylaşım, son hata ve jetonun kalan günü görünür", async () => {
+    const id = "ig-secret-token";
+    const hash = await tokenFingerprint(id);
+    const base = { locale: "tr", slug: "tasinabilir-boyun-fani", caption: "açıklama" };
+    h.growthState = {
+      data: [
+        { key: "growth:seo:queries:v1", payload: SEO_SNAPSHOT },
+        { key: "growth:indexnow:v1", payload: INDEXNOW_STATE },
+        {
+          key: "growth:social:queue:v1",
+          payload: {
+            drafts: [
+              {
+                ...base,
+                id: "2026-12-21-tr",
+                day: "2026-12-21",
+                status: "pending",
+                createdAt: "2026-12-21T05:00:00.000Z",
+                note: null,
+              },
+              {
+                ...base,
+                id: "2026-12-20-en",
+                day: "2026-12-20",
+                locale: "en",
+                status: "published",
+                createdAt: "2026-12-20T05:00:00.000Z",
+                publishedAt: "2026-12-20T09:15:00.000Z",
+                note: null,
+              },
+              {
+                ...base,
+                id: "2026-12-19-en",
+                day: "2026-12-19",
+                locale: "en",
+                status: "failed",
+                createdAt: "2026-12-19T05:00:00.000Z",
+                note: "Video üretilemedi: ig-secret-token reddedildi",
+              },
+              {
+                ...base,
+                id: "2026-12-18-tr",
+                day: "2026-12-18",
+                status: "pending",
+                createdAt: "2026-12-18T05:00:00.000Z",
+                note: "eski hata",
+              },
+            ],
+          },
+        },
+        {
+          key: "growth:social:token:v1",
+          payload: { tokenHash: hash, firstSeenAt: "2026-12-09T06:30:00.000Z" },
+        },
+      ],
+      error: null,
+    };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.social.ok).toBe(true);
+    expect(res.social.missing).toEqual([]);
+    expect(res.social.awaitingApproval).toBe(2);
+    expect(res.social.lastPublishedAt).toBe("2026-12-20T09:15:00.000Z");
+    expect(res.social.lastErrorNote).toContain("2026-12-19-en");
+    expect(res.social.lastErrorNote).toContain("***");
+    expect(res.social.lastErrorNote).not.toContain(id);
+    expect(res.social.instagram).toMatchObject({
+      configured: true,
+      missing: [],
+      // İlk görülme 2026-12-09T06:30Z; +60 gün = 2027-02-07T06:30Z; NOW'a 50 gün.
+      tokenDaysLeft: 50,
+      tokenExpiresAt: "2027-02-07T06:30:00.000Z",
+      tokenEstimateBasis: "first-seen",
+      tokenNote: null,
+      note: null,
+    });
+    expect(res.social.video).toEqual({ configured: true, missing: [], note: null });
+    expect(res.social.note).toBeNull();
+    const text = JSON.stringify(res);
+    expect(text).not.toContain(id);
+    expect(text).not.toContain("j2v-secret-key");
+    expect(text).not.toContain(hash);
+  });
+
+  it("social: eksik env adları listelenir; video/onay eksikse neden not edilir", async () => {
+    h.growthState = { data: [], error: null };
+    vi.stubEnv("JSON2VIDEO_API_KEY", "");
+    vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "");
+    vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "");
+    vi.stubEnv("SOCIAL_APPROVAL_SECRET", "");
+    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("JOB_WORKER_SECRET", "");
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.social.ok).toBe(false);
+    expect(res.social.missing).toEqual([
+      "INSTAGRAM_BUSINESS_ACCOUNT_ID",
+      "INSTAGRAM_ACCESS_TOKEN",
+      "JSON2VIDEO_API_KEY",
+      "SOCIAL_APPROVAL_SECRET",
+    ]);
+    expect(res.social.instagram.missing).toEqual([
+      "INSTAGRAM_BUSINESS_ACCOUNT_ID",
+      "INSTAGRAM_ACCESS_TOKEN",
+    ]);
+    expect(res.social.video.missing).toEqual(["JSON2VIDEO_API_KEY"]);
+    expect(res.social.instagram.tokenDaysLeft).toBeNull();
+    expect(res.social.instagram.note).toContain("INSTAGRAM_BUSINESS_ACCOUNT_ID");
+    expect(res.social.video.note).toContain("JSON2VIDEO_API_KEY");
+    expect(res.social.note).toContain("INSTAGRAM_BUSINESS_ACCOUNT_ID");
+    // Kuyruk okunabildiği için sayaçlar 0 olur.
+    expect(res.social.awaitingApproval).toBe(0);
+  });
+
+  it("social: jetonun kalan günü ilk görülmeden ya da INSTAGRAM_TOKEN_ISSUED_AT'ten tahmin edilir", async () => {
+    // Kayıt yok → tahmin yok, neden not edilir.
+    let res = await growthHealth({ now: NOW });
+    expect(res.social.instagram.tokenDaysLeft).toBeNull();
+    expect(res.social.instagram.tokenExpiresAt).toBeNull();
+    expect(res.social.instagram.tokenEstimateBasis).toBe("unknown");
+    expect(res.social.instagram.tokenNote).toContain("ilk görülme");
+
+    // Kayıtlı özet başka jetona ait → ilk görülme tarihi kullanılmaz.
+    h.growthState = {
+      data: [
+        {
+          key: "growth:social:token:v1",
+          payload: { tokenHash: "baska-ozet", firstSeenAt: "2026-12-09T06:30:00.000Z" },
+        },
+      ],
+      error: null,
+    };
+    res = await growthHealth({ now: NOW });
+    expect(res.social.instagram.tokenDaysLeft).toBeNull();
+    expect(res.social.instagram.tokenNote).toContain("farklı");
+
+    // Veriliş tarihi girilmiş → 60 günlük ömür o tarihten sayılır.
+    vi.stubEnv("INSTAGRAM_TOKEN_ISSUED_AT", "2026-12-01");
+    res = await growthHealth({ now: NOW });
+    expect(res.social.instagram).toMatchObject({
+      tokenDaysLeft: 42,
+      tokenExpiresAt: "2027-01-30T00:00:00.000Z",
+      tokenEstimateBasis: "issued-at",
+      tokenNote: null,
+    });
+
+    // Tahmini süre dolmuş → 0 gün ve yenileme notu.
+    vi.stubEnv("INSTAGRAM_TOKEN_ISSUED_AT", "2026-10-01");
+    res = await growthHealth({ now: NOW });
+    expect(res.social.instagram.tokenDaysLeft).toBe(0);
+    expect(res.social.instagram.tokenNote).toContain("süresi doldu");
+  });
+
+  it("social: growth_state okunamazsa sayaçlar null olur ve neden yazılır", async () => {
+    h.growthState = { data: null, error: { message: 'relation "public.growth_state" does not exist' } };
+    const res = await growthHealth({ now: NOW });
+    expect(res.social.awaitingApproval).toBeNull();
+    expect(res.social.lastPublishedAt).toBeNull();
+    expect(res.social.lastErrorNote).toBeNull();
+    expect(res.social.ok).toBe(false);
+    expect(res.social.note).toContain("Sosyal durum okunamadı");
+    expect(res.social.note).toContain("growth_state");
+    expect(res.ok).toBe(false);
   });
 });

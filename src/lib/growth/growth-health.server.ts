@@ -16,6 +16,12 @@
  *  - seo.indexNow        : yapılandırıldı mı, eksik env adları, son gönderim
  *                          zamanı (lastSubmittedAt) ve SON gönderimde bildirilen
  *                          adres sayısı (lastSubmittedCount)
+ *  - social              : Instagram Reels taslak durumu: onay bekleyen taslak
+ *                          sayısı (awaitingApproval), son paylaşım zamanı
+ *                          (lastPublishedAt), son hata notu (lastErrorNote),
+ *                          eksik env adları (missing) ve Instagram jetonunun
+ *                          tahmini kalan günü (instagram.tokenDaysLeft)
+ *                          (jeton değeri asla okunmaz/yazılmaz; yalnız özeti)
  *
  * Hata fırlatmaz. Tablo/sütun yoksa (migration bekliyor) veya Supabase yoksa
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
@@ -31,6 +37,20 @@ import {
 } from "./search-console";
 import { INDEXNOW_STATE_KEY, parseIndexNowState } from "./indexnow";
 import { gscConfigStatus, indexNowConfigStatus } from "./seo-growth.server";
+import { SOCIAL_STATE_KEY, parseSocialQueue, socialApprovalSecret } from "./social-post";
+import type { SocialDraft } from "./social-post";
+import {
+  INSTAGRAM_TOKEN_ISSUED_AT_ENV,
+  INSTAGRAM_TOKEN_STATE_KEY,
+  estimateInstagramTokenRemainingDays,
+  instagramConfigStatus,
+  parseInstagramTokenIssuedAt,
+  parseInstagramTokenState,
+  redactSecret,
+  tokenFingerprint,
+  type InstagramTokenState,
+} from "./instagram";
+import { json2VideoConfigStatus } from "./video-render.server";
 
 export const GROWTH_HEALTH_LOOKBACK_DAYS = 21;
 
@@ -81,10 +101,104 @@ export type GrowthHealth = {
     };
     note: string | null;
   };
+  social: {
+    ok: boolean;
+    /** Instagram + video + onay sırrı için eksik ortam değişkeni ADLARI. */
+    missing: string[];
+    instagram: {
+      configured: boolean;
+      missing: string[];
+      /** Tahmini kalan gün; 0 = tahmini süre doldu. Bilinmiyorsa null. */
+      tokenDaysLeft: number | null;
+      /** Tahmini bitiş zamanı (ISO) ya da bilinmiyorsa null. */
+      tokenExpiresAt: string | null;
+      /** Tahminin dayandığı tarih: issued-at (env) | first-seen | unknown. */
+      tokenEstimateBasis: "issued-at" | "first-seen" | "unknown";
+      /** Kalan gün hesaplanamadıysa ya da tahmini süre dolduysa açıklama. */
+      tokenNote: string | null;
+      note: string | null;
+    };
+    video: {
+      configured: boolean;
+      missing: string[];
+      note: string | null;
+    };
+    /** Onay bekleyen (video hazır, `pending`) taslak sayısı. */
+    awaitingApproval: number | null;
+    /** Son paylaşılan taslağın zamanı (ISO) ya da hiç paylaşılmadıysa null. */
+    lastPublishedAt: string | null;
+    /** En son taslak hata notu (taslak kimliğiyle) ya da yoksa null. */
+    lastErrorNote: string | null;
+    note: string | null;
+  };
   note: string | null;
 };
 
 type Client = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
+
+type TokenHealth = {
+  tokenDaysLeft: number | null;
+  tokenExpiresAt: string | null;
+  tokenEstimateBasis: "issued-at" | "first-seen" | "unknown";
+  tokenNote: string | null;
+};
+
+async function instagramTokenHealth(
+  env: Record<string, string | undefined>,
+  state: InstagramTokenState,
+  now: number,
+): Promise<TokenHealth> {
+  const token = String(env["INSTAGRAM_ACCESS_TOKEN"] ?? "").trim();
+  if (!token) {
+    return {
+      tokenDaysLeft: null,
+      tokenExpiresAt: null,
+      tokenEstimateBasis: "unknown",
+      tokenNote: null,
+    };
+  }
+  const issuedAt = parseInstagramTokenIssuedAt(env[INSTAGRAM_TOKEN_ISSUED_AT_ENV]);
+  let firstSeenAt: string | null = null;
+  // Kayıt başka bir jetona aitse (hash tutmuyorsa) ilk görülme tarihi kullanılmaz.
+  if (state.firstSeenAt && state.tokenHash) {
+    const hash = await tokenFingerprint(token);
+    if (state.tokenHash === hash) firstSeenAt = state.firstSeenAt;
+  }
+  const est = estimateInstagramTokenRemainingDays({ issuedAt, firstSeenAt, now });
+  let tokenNote: string | null = null;
+  if (est.daysLeft === null) {
+    tokenNote =
+      state.firstSeenAt !== null
+        ? "Jeton son kayıttan farklı; tahmini kalan gün sonraki sosyal işten sonra görünür (ya da INSTAGRAM_TOKEN_ISSUED_AT gir)."
+        : "Jetonun ilk görülme zamanı kayıtlı değil; tahmini kalan gün için sonraki sosyal işi bekle ya da INSTAGRAM_TOKEN_ISSUED_AT gir.";
+  } else if (est.daysLeft <= 0) {
+    tokenNote = "Tahmini jeton süresi doldu; Instagram jetonunu yenile.";
+  }
+  return {
+    tokenDaysLeft: est.daysLeft,
+    tokenExpiresAt: est.expiresAt,
+    tokenEstimateBasis: est.basis,
+    tokenNote,
+  };
+}
+
+/** Taslaklardaki en güncel hata notu; token/anahtar değerleri silinir. */
+function latestSocialError(
+  drafts: readonly SocialDraft[],
+  env: Record<string, string | undefined>,
+): string | null {
+  let latest: { at: string; text: string } | null = null;
+  for (const d of drafts) {
+    const note = typeof d.note === "string" ? d.note.trim() : "";
+    if (!note) continue;
+    const at = d.decidedAt ?? d.publishedAt ?? d.createdAt ?? "";
+    if (!latest || at >= latest.at) latest = { at, text: `${d.id}: ${note}` };
+  }
+  if (!latest) return null;
+  const igToken = String(env["INSTAGRAM_ACCESS_TOKEN"] ?? "").trim();
+  const j2vKey = String(env["JSON2VIDEO_API_KEY"] ?? "").trim();
+  return redactSecret(redactSecret(latest.text, igToken), j2vKey).slice(0, 240);
+}
 
 async function readClient(): Promise<Client | null> {
   if (String(process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "").trim()) {
@@ -119,8 +233,22 @@ function short(message: unknown, max = 140): string {
 
 export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthHealth> {
   const now = opts.now ?? Date.now();
-  const gscStatus = gscConfigStatus(process.env);
-  const indexNowStatus = indexNowConfigStatus(process.env);
+  const env = process.env;
+  const gscStatus = gscConfigStatus(env);
+  const indexNowStatus = indexNowConfigStatus(env);
+  const igStatus = instagramConfigStatus(env);
+  const videoStatus = json2VideoConfigStatus(env);
+  const approvalMissing = socialApprovalSecret(env) === null;
+  const socialMissing = [
+    ...igStatus.missing,
+    ...videoStatus.missing,
+    ...(approvalMissing ? ["SOCIAL_APPROVAL_SECRET"] : []),
+  ];
+  const approvalNote = approvalMissing
+    ? "Onay sırrı tanımlı değil: SOCIAL_APPROVAL_SECRET (veya CRON_SECRET / JOB_WORKER_SECRET) eksik."
+    : null;
+  const tokenBase = await instagramTokenHealth(env, { tokenHash: null, firstSeenAt: null }, now);
+  let socialReadNote: string | null = null;
   const out: GrowthHealth = {
     ok: false,
     followups: { pending: null, scheduled: null, lastSentAt: null, note: null },
@@ -146,15 +274,48 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       },
       note: null,
     },
+    social: {
+      ok: false,
+      missing: socialMissing,
+      instagram: {
+        configured: igStatus.configured,
+        missing: igStatus.missing,
+        tokenDaysLeft: tokenBase.tokenDaysLeft,
+        tokenExpiresAt: tokenBase.tokenExpiresAt,
+        tokenEstimateBasis: tokenBase.tokenEstimateBasis,
+        tokenNote: tokenBase.tokenNote,
+        note: igStatus.note,
+      },
+      video: {
+        configured: videoStatus.configured,
+        missing: videoStatus.missing,
+        note: videoStatus.note,
+      },
+      awaitingApproval: null,
+      lastPublishedAt: null,
+      lastErrorNote: null,
+      note: null,
+    },
     note: null,
   };
   out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
+  const syncSocialNote = () => {
+    out.social.ok =
+      out.social.instagram.note === null &&
+      out.social.video.note === null &&
+      approvalNote === null &&
+      socialReadNote === null;
+    out.social.note =
+      out.social.instagram.note ?? out.social.video.note ?? approvalNote ?? socialReadNote;
+  };
 
   let client: Client | null = null;
   try {
     client = await readClient();
   } catch (err) {
     out.note = `Supabase istemcisi kurulamadı: ${short(err)}`;
+    socialReadNote = `Supabase istemcisi kurulamadığı için sosyal durum okunamadı: ${short(err)}`;
+    syncSocialNote();
     return out;
   }
   if (!client) {
@@ -164,6 +325,8 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     if (out.seo.searchConsole.configured) out.seo.searchConsole.note = readNote;
     if (out.seo.indexNow.configured) out.seo.indexNow.note = readNote;
     out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
+    socialReadNote = "Supabase yapılandırılmadığı için sosyal durum okunamadı.";
+    syncSocialNote();
     return out;
   }
 
@@ -223,13 +386,19 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       client
         .from("growth_state")
         .select("key,payload")
-        .in("key", [GSC_QUERY_STATE_KEY, INDEXNOW_STATE_KEY]),
+        .in("key", [
+          GSC_QUERY_STATE_KEY,
+          INDEXNOW_STATE_KEY,
+          SOCIAL_STATE_KEY,
+          INSTAGRAM_TOKEN_STATE_KEY,
+        ]),
     ]);
 
     if (seoRows.error) {
       const seoNote = `SEO durumu okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
       if (out.seo.searchConsole.configured) out.seo.searchConsole.note = seoNote;
       if (out.seo.indexNow.configured) out.seo.indexNow.note = seoNote;
+      socialReadNote = `Sosyal durum okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
     } else {
       const byKey = new Map<string, unknown>();
       for (const row of (seoRows.data ?? []) as { key: string | null; payload: unknown }[]) {
@@ -243,6 +412,27 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       const indexState = parseIndexNowState(byKey.get(INDEXNOW_STATE_KEY));
       out.seo.indexNow.lastSubmittedAt = indexState?.submittedAt ?? null;
       out.seo.indexNow.lastSubmittedCount = indexState?.submittedCount ?? null;
+
+      // Sosyal: onay bekleyen taslaklar, son paylaşım, son hata ve jeton ömrü.
+      const queue = parseSocialQueue(byKey.get(SOCIAL_STATE_KEY));
+      out.social.awaitingApproval = queue.drafts.filter((d) => d.status === "pending").length;
+      const publishedTimes = queue.drafts
+        .map((d) => d.publishedAt)
+        .filter((v): v is string => typeof v === "string" && v.length > 0)
+        .sort();
+      out.social.lastPublishedAt = publishedTimes.length
+        ? publishedTimes[publishedTimes.length - 1]!
+        : null;
+      out.social.lastErrorNote = latestSocialError(queue.drafts, env);
+      const tokenInfo = await instagramTokenHealth(
+        env,
+        parseInstagramTokenState(byKey.get(INSTAGRAM_TOKEN_STATE_KEY)),
+        now,
+      );
+      out.social.instagram.tokenDaysLeft = tokenInfo.tokenDaysLeft;
+      out.social.instagram.tokenExpiresAt = tokenInfo.tokenExpiresAt;
+      out.social.instagram.tokenEstimateBasis = tokenInfo.tokenEstimateBasis;
+      out.social.instagram.tokenNote = tokenInfo.tokenNote;
     }
 
     if (radar.error) {
@@ -262,11 +452,14 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     }
   } catch (err) {
     out.note = `Büyüme motoru durumu okunamadı: ${short(err)}`;
+    socialReadNote = `Sosyal durum okunamadı: ${short(err)}`;
+    syncSocialNote();
     return out;
   }
 
   out.seo.ok = out.seo.searchConsole.note === null && out.seo.indexNow.note === null;
   out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
-  out.ok = out.followups.note === null && out.radar.note === null && out.seo.ok;
+  syncSocialNote();
+  out.ok = out.followups.note === null && out.radar.note === null && out.seo.ok && out.social.ok;
   return out;
 }

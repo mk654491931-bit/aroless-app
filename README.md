@@ -854,8 +854,18 @@ için: `GET /api/cron/radar-refresh?job=social` (`CRON_SECRET` ile).
 - **Güvenlik:** Onay jetonu HMAC imzalıdır (taslak + karar + 7 gün süre).
   Yayınlanmış taslak ikinci kez yayınlanmaz; reddedilen paylaşılmaz.
 - **Kuyruk:** `growth_state` tablosunda `growth:social:queue:v1` anahtarı.
+- **/health:** `growth.social` bloğu onay bekleyen taslak sayısını
+  (`awaitingApproval`), son paylaşım zamanını (`lastPublishedAt`), son hata
+  notunu (`lastErrorNote`), eksik env adlarını (`missing`) ve Instagram
+  jetonunun tahmini kalan gününü (`instagram.tokenDaysLeft`) gösterir. Jeton
+  opak olduğu için tahmin, `INSTAGRAM_TOKEN_ISSUED_AT` (varsa) ya da jetonun ilk
+  görüldüğü tarihe (sosyal iş kaydeder; jeton değeri değil SHA-256 özeti)
+  60 gün eklenerek yapılır. `tokenDaysLeft: 0` tahmini sürenin dolduğunu söyler;
+  jeton yenilenince sosyal iş ilk görülme tarihini sıfırlar.
 - **Env:** `JSON2VIDEO_API_KEY`, `INSTAGRAM_BUSINESS_ACCOUNT_ID`,
-  `INSTAGRAM_ACCESS_TOKEN`, isteğe bağlı `INSTAGRAM_GRAPH_HOST` (varsayılan
+  `INSTAGRAM_ACCESS_TOKEN`, isteğe bağlı `INSTAGRAM_TOKEN_ISSUED_AT`
+  (`YYYY-MM-DD` ya da ISO), `INSTAGRAM_GRAPH_HOST` (varsayılan
   `graph.instagram.com`), `SOCIAL_APPROVAL_EMAIL`, `SOCIAL_APPROVAL_SECRET`
-  (yoksa `CRON_SECRET`). Eksikler `social` çıktısındaki `note` alanında adıyla
-  yazılır. Play/publish için e-posta servisi (`RESEND_API_KEY` vb.) gerekir.
+  (yoksa `CRON_SECRET`). Eksikler `social` çıktısındaki `missing` ve `note`
+  alanlarında adıyla yazılır. Play/publish için e-posta servisi
+  (`RESEND_API_KEY` vb.) gerekir.

@@ -39,7 +39,12 @@ import {
 import { buildSocialApprovalEmail } from "./social-approval-email";
 import { json2VideoConfigStatus, submitMovie, waitForMovie } from "./video-render.server";
 import { publishInstagramReel } from "./instagram.server";
-import { instagramConfigStatus } from "./instagram";
+import {
+  INSTAGRAM_TOKEN_STATE_KEY,
+  instagramConfigStatus,
+  parseInstagramTokenState,
+  tokenFingerprint,
+} from "./instagram";
 
 export type SocialRunResult = {
   ok: boolean;
@@ -75,6 +80,32 @@ function defaultBaseUrl(env: Record<string, string | undefined>): string {
 export async function readSocialQueue(): Promise<SocialQueue> {
   const stored = await readGrowthState<unknown>(SOCIAL_STATE_KEY);
   return parseSocialQueue(stored);
+}
+
+/**
+ * Jetonun ilk görülme zamanını kaydeder (jeton değeri DEĞİL, yalnız SHA-256
+ * özeti). `/health` tahmini kalan günü bu tarihten hesaplar. Jeton değişmişse
+ * ilk görülme zamanı yenilenir. Yazılamazsa iş devam eder.
+ */
+async function rememberInstagramToken(
+  env: Record<string, string | undefined>,
+  now: number,
+): Promise<void> {
+  const token = String(env["INSTAGRAM_ACCESS_TOKEN"] ?? "").trim();
+  if (!token) return;
+  try {
+    const hash = await tokenFingerprint(token);
+    const previous = parseInstagramTokenState(
+      await readGrowthState<unknown>(INSTAGRAM_TOKEN_STATE_KEY),
+    );
+    if (previous.tokenHash === hash && previous.firstSeenAt) return;
+    await writeGrowthState(INSTAGRAM_TOKEN_STATE_KEY, {
+      tokenHash: hash,
+      firstSeenAt: new Date(now).toISOString(),
+    });
+  } catch {
+    /* jeton kaydı tutulamazsa sosyal iş yine devam eder */
+  }
 }
 
 export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<SocialRunResult> {
@@ -113,6 +144,7 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
       "Taslak kuyruğu yazılamadı: growth_state tablosu yok ya da Supabase yapılandırılmadı (20261220120000_growth_seo_indexnow.sql uygulandı mı?).";
     return result;
   }
+  await rememberInstagramToken(env, now);
 
   const renderOpts = {
     env,
