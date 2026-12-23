@@ -2,6 +2,8 @@
 
 export type RadarSeed = {
   title: string;
+  /** Ölçüm için kullanılan kısa arama terimi (yoksa title kullanılır). */
+  keyword?: string;
   niche: string;
   category: string;
   country: string;
@@ -264,6 +266,7 @@ export const RADAR_TREND_KEYWORDS: {
 export function trendFallbackSeeds(country: string, count = 10): RadarSeed[] {
   return RADAR_TREND_KEYWORDS.slice(0, count).map((k) => ({
     title: k.title,
+    keyword: k.keyword,
     niche: k.niche,
     category: k.category,
     country,

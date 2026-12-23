@@ -72,8 +72,11 @@ async function enrichSeeds(
   const digests: RadarEvidence[] = [];
   const deadline = Date.now() + 60_000;
   for (const seed of seeds) {
+    // Ürün adı değil kısa arama terimi ölçülür ("Portable Neck Fan" değil "neck fan");
+    // Wikipedia eşleşmesi ve Google Trends sorgusu bu terimle daha isabetli olur.
+    const query = seed.keyword?.trim() || seed.title;
     const evidence: RadarEvidence = {
-      keyword: seed.title,
+      keyword: query,
       trend_source: "estimated",
       trend_momentum_pct: seed.momentum,
       series: [],
@@ -81,7 +84,7 @@ async function enrichSeeds(
     };
     if (Date.now() < deadline) {
       try {
-        const t = await getGoogleTrends(seed.title, country);
+        const t = await getGoogleTrends(query, country);
         evidence.trend_source = t.source;
         evidence.trend_momentum_pct = t.momentum_pct;
         evidence.series = t.yearly.slice(-26);
@@ -153,12 +156,16 @@ export async function runRadarRefresh(
       // ÖLÇÜLMÜŞ KANIT PAYLOAD'I ZORUNLU: `/kazanan-urun` sayfaları yalnız
       // `payload.trend_source` google-trends / wikipedia-views olan satırları
       // kullanır. Payload yazılmazsa radar sayfaları sonsuza kadar boş kalır.
-      const payload = rows.map((seed, i) => ({
-        ...seed,
-        day,
-        country,
-        payload: (digests[i] ?? null) as unknown as Json,
-      }));
+      const payload = rows.map((seed, i) => {
+        // `keyword` yalnız ölçüm içindir; tabloda sütunu yok.
+        const { keyword: _query, ...insertRow } = seed;
+        return {
+          ...insertRow,
+          day,
+          country,
+          payload: (digests[i] ?? null) as unknown as Json,
+        };
+      });
       const { error } = await supabaseAdmin.from("radar_items").insert(payload);
       if (error) {
         // Tek bir çakışma toplu yazmayı düşürmesin: satır satır dene.

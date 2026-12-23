@@ -5,6 +5,11 @@
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 
+// Wikimedia API tarayıcı taklidi User-Agent'lı isteklere 429 veriyor (ölçüldü).
+// Kendini tanıtan, iletişim içeren kimlik zorunlu.
+const WIKI_UA = "ArolessBot/1.0 (https://aroless.tech; destek@aroless.tech)";
+const WIKI_HEADERS = { "user-agent": WIKI_UA, accept: "application/json" };
+
 async function timedFetch(url: string, init: RequestInit = {}, ms = 7000): Promise<Response> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
@@ -187,6 +192,42 @@ function wikiTitleCandidates(keyword: string): string[] {
   ).filter(Boolean);
 }
 
+const TITLE_STOPWORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "for",
+  "in",
+  "of",
+  "on",
+  "or",
+  "set",
+  "the",
+  "to",
+  "with",
+]);
+
+function titleTokens(value: string): string[] {
+  return value
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+}
+
+/**
+ * Wikipedia makalesi gerçekten bu anahtar kelimeyi mi anlatıyor?
+ * "neck fan" aramasının ilk sonucu "Polo neck" olabiliyor; ölçüm sayılmadan
+ * önce başlıkta anahtar kelimenin tüm anlamlı kelimeleri aranır.
+ */
+export function wikiTitleMatches(keyword: string, title: string): boolean {
+  const need = titleTokens(keyword).filter((t) => !TITLE_STOPWORDS.has(t));
+  if (need.length === 0) return false;
+  const have = new Set(titleTokens(title));
+  return need.every((t) => have.has(t));
+}
+
 /**
  * Wikimedia ARAMA ağ geçidi — nişi gerçek bir makale başlığına bağlar.
  *
@@ -205,7 +246,7 @@ async function wikiSearchTitles(keyword: string): Promise<string[]> {
     "https://api.wikimedia.org/core/v1/wikipedia/en/search/page" +
     `?q=${encodeURIComponent(keyword.slice(0, 80))}&limit=5`;
   try {
-    const res = await timedFetch(url, {}, 4_000);
+    const res = await timedFetch(url, { headers: WIKI_HEADERS }, 4_000);
     if (!res.ok) return [];
     const json = (await res.json()) as { pages?: { title?: string }[] };
     return (json.pages ?? [])
@@ -226,7 +267,7 @@ async function wikiPageviews(title: string, from: string, to: string): Promise<n
   const url = `${WIKI_PV}/per-article/en.wikipedia/all-access/user/${encodeURIComponent(
     title,
   )}/daily/${from}/${to}`;
-  const res = await timedFetch(url, {}, 5_000);
+  const res = await timedFetch(url, { headers: WIKI_HEADERS }, 5_000);
   if (!res.ok) return [];
   const json = (await res.json()) as WikiPvResponse;
   const values = (json.items ?? [])
@@ -275,9 +316,9 @@ export async function getWikipediaDemand(
   // ÖNCE kanonik başlık çözümle (ölçüldü: arama ağ geçidi gerçek makaleyi bulur),
   // olmazsa başlık tahminine düş. 13 aylık pencere 52 haftalık seriyi tam çıkarır.
   const searched = await wikiSearchTitles(keyword);
-  const candidates = Array.from(new Set([...searched, ...wikiTitleCandidates(keyword)])).filter(
-    Boolean,
-  );
+  const candidates = Array.from(new Set([...searched, ...wikiTitleCandidates(keyword)]))
+    .filter(Boolean)
+    .filter((title) => wikiTitleMatches(keyword, title));
   if (!candidates.length) return null;
 
   const yearlyRaw = await (async (): Promise<number[]> => {

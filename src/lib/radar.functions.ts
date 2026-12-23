@@ -208,11 +208,15 @@ export const getRadar = createServerFn({ method: "POST" })
     ).length;
 
     const now = new Date().toISOString();
-    const rows = enriched.map(({ seed, evidence }) => ({
-      ...seed,
-      day: today,
-      payload: evidence as unknown as Json,
-    }));
+    const rows = enriched.map(({ seed, evidence }) => {
+      // `keyword` yalnız ölçüm içindir; tabloda sütunu yok.
+      const { keyword: _query, ...insertRow } = seed;
+      return {
+        ...insertRow,
+        day: today,
+        payload: evidence as unknown as Json,
+      };
+    });
 
     // Kalıcılık "best effort": tablo yazamasa bile kullanıcı bugünün radarını görür.
     // (Eskiden yazma hatası sessizce yutuluyor ve ekran KALICI olarak boş kalıyordu.)

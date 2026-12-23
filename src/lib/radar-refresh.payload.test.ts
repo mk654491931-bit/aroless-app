@@ -86,7 +86,7 @@ describe("radar-refresh — ölçülmüş kanıt payload'ı", () => {
 
   it("Trends yanıt vermezse satır yine yazılır ama payload 'estimated' olur; sayfa onu ölçüm saymaz", async () => {
     trends.impl = async (keyword: string) => {
-      if (keyword === "Portable Neck Fan") throw new Error("429");
+      if (keyword === "neck fan") throw new Error("429");
       return trendResult(keyword, "wikipedia-views");
     };
     const result = await runRadarRefresh({ now: NOW, countries: ["US"] });
