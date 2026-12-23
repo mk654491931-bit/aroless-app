@@ -249,6 +249,11 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(tr!.caption).toContain(`${BASE}${nichePath(fan.slug)}`);
     expect(en!.caption).toContain(`${BASE}${nichePath(fan.slug)}`);
     expect(tr!.caption).not.toContain("https://aroless.tech");
+    // Açıklamadaki bağlantı video kaynak etiketi taşır (haftalık karne bu etikete bakar).
+    expect(tr!.caption).toContain(`utm_campaign=${tr!.id}`);
+    expect(en!.caption).toContain(`utm_campaign=${en!.id}`);
+    expect(tr!.caption).toContain("utm_source=instagram");
+    expect(en!.caption).toContain("utm_source=instagram");
     expect(tr!.hashtags).toContain("eticaret");
     expect(en!.hashtags).toContain("ecommerce");
     expect(tr!.status).toBe("rendering");

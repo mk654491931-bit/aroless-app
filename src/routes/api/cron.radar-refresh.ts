@@ -17,6 +17,9 @@
  *      üretilir, videolar JSON2Video'da hazırlanır ve onay e-postası gider.
  *      Paylaşım OTOMATİK DEĞİLDİR; onay sayfasındaki düğmeyle yapılır.
  *      `?job=social` yalnız bu işi koşar.
+ *   5. Haftalık video karnesi (pazartesi): son 7 günün video başına ziyaret ve
+ *      kayıt özeti e-posta ile gelir. `?job=video-report` hafta gününe bakmadan
+ *      koşar (elle test).
  *
  * SIRA ÖNEMLİ: outbox işi ÖNCE ve kendi try/catch'inde koşar. Radar tarafı
  * hata verse bile CAPI kuyruğu işlenmiş olur. `?job=meta-capi` yalnız kuyruğu
@@ -105,6 +108,7 @@ async function run(request: Request): Promise<Response> {
   const onlyFollowups = url.searchParams.get("job") === "followups";
   const onlySeoGrowth = url.searchParams.get("job") === "seo-growth";
   const onlySocial = url.searchParams.get("job") === "social";
+  const onlyVideoReport = url.searchParams.get("job") === "video-report";
   let followups: Record<string, unknown> | null = null;
   try {
     const { runCalculatorFollowups } = await import("@/lib/growth/followup.server");
@@ -172,6 +176,29 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // --- 3c) Haftalık video karnesi (pazartesi; elle test için force) ----------
+  const runVideoReport = async (force: boolean): Promise<Record<string, unknown>> => {
+    try {
+      const { runWeeklyVideoReport } = await import("@/lib/growth/video-report.server");
+      return { ...(await runWeeklyVideoReport({ force })) };
+    } catch (err) {
+      console.warn(
+        "[cron] Haftalık video karnesi işlenemedi:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return { ok: false, error: "video_report_failed" };
+    }
+  };
+
+  if (onlyVideoReport) {
+    return json({
+      ok: true,
+      videoReport: await runVideoReport(true),
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
   const { runRadarRefresh } = await import("@/lib/radar-refresh.server");
   try {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
@@ -179,12 +206,15 @@ async function run(request: Request): Promise<Response> {
     const seoGrowth = await runSeo();
     // En son: iki video render'ı bekleme bütçesi (fonksiyon tavanı 300 sn).
     const social = await runSocial();
+    // Haftalık karne yalnız pazartesi gönderilir; diğer günlerde iş yapmaz.
+    const videoReport = await runVideoReport(false);
     return json({
       ...result,
       metaCapi,
       followups,
       seoGrowth,
       social,
+      videoReport,
       secrets: cronSecretNames(process.env),
       ms: Date.now() - started,
     });

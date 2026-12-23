@@ -56,6 +56,7 @@ import { Route as ToolsListingRouteImport } from './routes/tools/listing'
 import { Route as ToolsProfitCalculatorRouteImport } from './routes/tools/profit-calculator'
 import { Route as ToolsSourcingRouteImport } from './routes/tools/sourcing'
 import { Route as ApiCronRadarRefreshRouteImport } from './routes/api/cron.radar-refresh'
+import { Route as ApiGrowthVideoEventRouteImport } from './routes/api/growth/video-event'
 import { Route as ApiProductDiscoveryPreflightRouteImport } from './routes/api/product-discovery.preflight'
 import { Route as ApiProductDiscoveryStartRouteImport } from './routes/api/product-discovery.start'
 import { Route as ApiProductDiscoveryStepRouteImport } from './routes/api/product-discovery.step'
@@ -315,6 +316,11 @@ const ApiCronRadarRefreshRoute = ApiCronRadarRefreshRouteImport.update({
   path: '/api/cron/radar-refresh',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGrowthVideoEventRoute = ApiGrowthVideoEventRouteImport.update({
+  id: '/api/growth/video-event',
+  path: '/api/growth/video-event',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiProductDiscoveryPreflightRoute =
   ApiProductDiscoveryPreflightRouteImport.update({
     id: '/api/product-discovery/preflight',
@@ -478,6 +484,7 @@ export interface FileRoutesByFullPath {
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
+  '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
   '/api/product-discovery/start': typeof ApiProductDiscoveryStartRoute
   '/api/product-discovery/step': typeof ApiProductDiscoveryStepRoute
@@ -549,6 +556,7 @@ export interface FileRoutesByTo {
   '/legal': typeof LegalIndexRoute
   '/tools': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
+  '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
   '/api/product-discovery/start': typeof ApiProductDiscoveryStartRoute
   '/api/product-discovery/step': typeof ApiProductDiscoveryStepRoute
@@ -621,6 +629,7 @@ export interface FileRoutesById {
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
+  '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
   '/api/product-discovery/start': typeof ApiProductDiscoveryStartRoute
   '/api/product-discovery/step': typeof ApiProductDiscoveryStepRoute
@@ -694,6 +703,7 @@ export interface FileRouteTypes {
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
+    | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
     | '/api/product-discovery/start'
     | '/api/product-discovery/step'
@@ -765,6 +775,7 @@ export interface FileRouteTypes {
     | '/legal'
     | '/tools'
     | '/api/cron/radar-refresh'
+    | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
     | '/api/product-discovery/start'
     | '/api/product-discovery/step'
@@ -836,6 +847,7 @@ export interface FileRouteTypes {
     | '/legal/'
     | '/tools/'
     | '/api/cron/radar-refresh'
+    | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
     | '/api/product-discovery/start'
     | '/api/product-discovery/step'
@@ -907,6 +919,7 @@ export interface RootRouteChildren {
   LegalIndexRoute: typeof LegalIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
   ApiCronRadarRefreshRoute: typeof ApiCronRadarRefreshRoute
+  ApiGrowthVideoEventRoute: typeof ApiGrowthVideoEventRoute
   ApiProductDiscoveryPreflightRoute: typeof ApiProductDiscoveryPreflightRoute
   ApiProductDiscoveryStartRoute: typeof ApiProductDiscoveryStartRoute
   ApiProductDiscoveryStepRoute: typeof ApiProductDiscoveryStepRoute
@@ -1262,6 +1275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronRadarRefreshRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/growth/video-event': {
+      id: '/api/growth/video-event'
+      path: '/api/growth/video-event'
+      fullPath: '/api/growth/video-event'
+      preLoaderRoute: typeof ApiGrowthVideoEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/product-discovery/preflight': {
       id: '/api/product-discovery/preflight'
       path: '/api/product-discovery/preflight'
@@ -1476,6 +1496,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalIndexRoute: LegalIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
   ApiCronRadarRefreshRoute: ApiCronRadarRefreshRoute,
+  ApiGrowthVideoEventRoute: ApiGrowthVideoEventRoute,
   ApiProductDiscoveryPreflightRoute: ApiProductDiscoveryPreflightRoute,
   ApiProductDiscoveryStartRoute: ApiProductDiscoveryStartRoute,
   ApiProductDiscoveryStepRoute: ApiProductDiscoveryStepRoute,

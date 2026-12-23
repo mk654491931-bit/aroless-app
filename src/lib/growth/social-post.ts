@@ -90,6 +90,42 @@ export type BestMeasuredNiche = {
   sourceLabelEn: string;
 };
 
+/**
+ * Video kaynak etiketi: taslak kimliği `YYYY-MM-DD-tr|en` biçimindedir.
+ * Açıklamadaki analiz bağlantısı bu etiketle `utm_campaign` olarak işaretlenir;
+ * haftalık karne ziyaret ve kayıtları bu etikete göre sayar.
+ */
+export const VIDEO_TAG_RE = /^\d{4}-\d{2}-\d{2}-(tr|en)$/;
+
+export function isVideoDraftId(value: unknown): value is string {
+  return typeof value === "string" && VIDEO_TAG_RE.test(value);
+}
+
+/** Kaynak etiketli niş sayfası adresi (açıklamadaki bağlantı). */
+export function videoTrackedUrl(
+  baseUrl: string,
+  slug: string,
+  day: string,
+  locale: SocialLocale,
+): string {
+  const params = new URLSearchParams({
+    utm_source: "instagram",
+    utm_medium: "reels",
+    utm_campaign: `${day}-${locale}`,
+    utm_content: locale,
+  });
+  return `${cleanBase(baseUrl)}${nichePath(slug)}?${params.toString()}`;
+}
+
+/** E-posta alıcısı: SOCIAL_APPROVAL_EMAIL → LEADS_NOTIFICATION_EMAIL → destek@aroless.tech. */
+export function socialEmailRecipient(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  return String(
+    env["SOCIAL_APPROVAL_EMAIL"] || env["LEADS_NOTIFICATION_EMAIL"] || "destek@aroless.tech",
+  ).trim();
+}
+
 export function formatDelta(pct: number): string {
   const rounded = Math.round(pct * 10) / 10;
   const abs = String(Math.abs(rounded));
@@ -152,7 +188,7 @@ export function buildSocialDraft(
   now = Date.now(),
 ): SocialDraft {
   const base = cleanBase(baseUrl);
-  const url = `${base}${nichePath(best.niche.slug)}`;
+  const url = videoTrackedUrl(base, best.niche.slug, day, locale);
   const stat = formatDelta(best.momentumPct);
   const up = best.momentumPct >= 0;
   const hashtags = HASHTAGS[locale];

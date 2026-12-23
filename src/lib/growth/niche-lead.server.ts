@@ -22,6 +22,8 @@ export type NicheLeadSubscribeInput = {
   slug: string;
   name: string;
   sourcePath?: string | null;
+  /** Kaynak etiketli bağlantıdan gelen video taslak kimliği (isteğe bağlı). */
+  video?: string | null;
 };
 
 export type NicheLeadSubscribeResult = {
@@ -58,7 +60,7 @@ export async function subscribeNicheLead(
       email,
       calculator: NICHE_LEAD_CALCULATOR,
       locale: NICHE_LEAD_LOCALE,
-      inputs: nicheLeadInputs({ slug: input.slug, name: input.name }),
+      inputs: nicheLeadInputs({ slug: input.slug, name: input.name }, input.video),
       result: {},
       source_path: input.sourcePath ?? null,
       updated_at: new Date(opts.now ?? Date.now()).toISOString(),
@@ -76,6 +78,16 @@ export async function subscribeNicheLead(
       (opts.baseUrl ?? defaultBaseUrl()).trim() || "https://aroless.tech",
       opts.now,
     );
+    // Kayıt ilk kez kabul edildiyse (seri zaten başlamışsa değil) video
+    // karnesindeki "kayıt" sayacına eklenir. Sayaç yazılamazsa kayıt yine ok.
+    if (input.video && (series === "sent" || series === "queued")) {
+      try {
+        const { trackVideoLead } = await import("./video-stats.server");
+        await trackVideoLead(input.video, opts.now ?? Date.now());
+      } catch {
+        /* sayaç hatası kaydı bozmaz */
+      }
+    }
     return { ok: true, series };
   } catch {
     // Kayıt yazıldı; seri günlük cron ile başlayabilir diye ok döneriz.

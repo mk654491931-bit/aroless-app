@@ -33,6 +33,7 @@ import {
   signSocialToken,
   socialApprovalSecret,
   socialApprovalUrl,
+  socialEmailRecipient,
   updateSocialDraft,
   type SocialAction,
   type SocialDraft,
@@ -256,9 +257,7 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
       (d.status === "pending" || d.status === "manual") && d.videoUrl && !d.approvalEmailSentAt,
   );
   if (toNotify.length > 0) {
-    const recipient = String(
-      env["SOCIAL_APPROVAL_EMAIL"] || env["LEADS_NOTIFICATION_EMAIL"] || "destek@aroless.tech",
-    ).trim();
+    const recipient = socialEmailRecipient(env);
     let mail: { subject: string; html: string; text: string } | null = null;
     if (manualMode) {
       mail = buildSocialManualEmail({ day, drafts: toNotify, baseUrl });

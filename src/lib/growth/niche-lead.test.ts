@@ -28,11 +28,37 @@ type LeadRow = {
 
 const h = vi.hoisted(() => {
   const rows: LeadRow[] = [];
-  const state = { rows, dbError: null as string | null };
+  const growthStore = new Map<string, unknown>();
+  const state = { rows, growthStore, dbError: null as string | null };
   const key = (r: { email: string; calculator: string }) => `${r.email}::${r.calculator}`;
+
+  const growthClient = {
+    select(_cols: string) {
+      const info: { key?: string } = {};
+      const builder = {
+        eq(_col: string, value: string) {
+          info.key = value;
+          return builder;
+        },
+        maybeSingle() {
+          const has = info.key !== undefined && growthStore.has(info.key);
+          return Promise.resolve({
+            data: has ? { payload: growthStore.get(info.key!) } : null,
+            error: null,
+          });
+        },
+      };
+      return builder;
+    },
+    upsert(row: { key: string; payload: unknown }) {
+      growthStore.set(row.key, row.payload);
+      return Promise.resolve({ error: null });
+    },
+  };
 
   const client = {
     from(table: string) {
+      if (table === "growth_state") return growthClient;
       if (table !== "calculator_leads") throw new Error(`unexpected table: ${table}`);
       return {
         upsert(row: Partial<LeadRow>) {
@@ -134,6 +160,7 @@ const niche = GROWTH_NICHES[0]!;
 
 beforeEach(() => {
   h.state.rows.length = 0;
+  h.state.growthStore.clear();
   h.state.dbError = null;
   mail.sent.length = 0;
   mail.fail = false;
@@ -162,6 +189,15 @@ describe("niş kaydı yardımcıları (saf)", () => {
       nicheName: niche.name,
     });
     expect(nicheLeadInputs({ slug: "../x", name: "ad" })).toEqual({ niche: "", nicheName: "ad" });
+    expect(nicheLeadInputs({ slug: niche.slug, name: niche.name }, "2026-12-21-tr")).toEqual({
+      niche: niche.slug,
+      nicheName: niche.name,
+      video: "2026-12-21-tr",
+    });
+    expect(nicheLeadInputs({ slug: niche.slug, name: niche.name }, "../kotu")).toEqual({
+      niche: niche.slug,
+      nicheName: niche.name,
+    });
     expect(
       nicheLeadInputs({ slug: niche.slug, name: "a".repeat(300) }).nicheName.length,
     ).toBe(120);
@@ -306,6 +342,34 @@ describe("niş kaydı → takip serisi", () => {
       expect(call.join(" ")).not.toContain("hata@ornek.com");
     }
     spy.mockRestore();
+  });
+
+  it("video etiketiyle gelen kayıt inputs.video'ya yazılır ve videonun kayıt sayacı artar", async () => {
+    const video = "2026-12-20-tr";
+    const res = await subscribeNicheLead(
+      { email: "video@ornek.com", slug: niche.slug, name: niche.name, video },
+      { baseUrl: BASE, now: NOW },
+    );
+    expect(res).toEqual({ ok: true, series: "sent" });
+    expect(h.state.rows[0]!.inputs).toEqual({
+      niche: niche.slug,
+      nicheName: niche.name,
+      video,
+    });
+    const stats = h.state.growthStore.get("growth:social:video-stats:v1") as {
+      drafts: Record<string, { visits: number; leads: number }>;
+    };
+    expect(stats.drafts[video]).toMatchObject({ visits: 0, leads: 1 });
+
+    // Aynı adres ikinci kez: seri zaten başlamış → kayıt sayacı tekrar artmaz.
+    await subscribeNicheLead(
+      { email: "video@ornek.com", slug: niche.slug, name: niche.name, video },
+      { baseUrl: BASE, now: NOW + 60_000 },
+    );
+    const again = h.state.growthStore.get("growth:social:video-stats:v1") as {
+      drafts: Record<string, { leads: number }>;
+    };
+    expect(again.drafts[video]!.leads).toBe(1);
   });
 
   it("geçersiz e-posta reddedilir ve hiçbir şey yazılmaz", async () => {

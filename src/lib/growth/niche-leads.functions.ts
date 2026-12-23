@@ -31,6 +31,8 @@ const Input = z.object({
     .max(80)
     .regex(/^[a-z0-9-]+$/),
   sourcePath: z.string().trim().max(200).optional(),
+  /** Kaynak etiketli bağlantının `utm_campaign` değeri (video taslak kimliği). */
+  video: z.string().trim().max(40).optional(),
 });
 
 /** IP başına saatlik kayıt sınırı. */
@@ -75,6 +77,8 @@ export const subscribeNicheLeadFn = createServerFn({ method: "POST" })
       /* istek bağlamı yoksa varsayılan adres kullanılır */
     }
 
+    const { isVideoDraftId } = await import("./social-post");
+    const video = isVideoDraftId(data.video) ? data.video : null;
     const { subscribeNicheLead } = await import("./niche-lead.server");
     const result = await subscribeNicheLead(
       {
@@ -82,6 +86,7 @@ export const subscribeNicheLeadFn = createServerFn({ method: "POST" })
         slug: niche.slug,
         name: niche.name,
         sourcePath: data.sourcePath ?? null,
+        video,
       },
       baseUrl ? { baseUrl } : {},
     );

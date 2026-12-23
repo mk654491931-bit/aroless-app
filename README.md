@@ -858,6 +858,17 @@ için: `GET /api/cron/radar-refresh?job=social` (`CRON_SECRET` ile).
   yayınlanır. GET isteği paylaşmaz (e-posta tarayıcıları tetiklemesin diye).
   Onay jetonu HMAC imzalıdır (taslak + karar + 7 gün süre). Yayınlanmış taslak
   ikinci kez yayınlanmaz; reddedilen paylaşılmaz.
+- **Kaynak etiketi ve haftalık karne:** Her videonun açıklamasındaki analiz
+  bağlantısı `?utm_source=instagram&utm_medium=reels&utm_campaign=<taslak-id>&utm_content=<dil>`
+  ile gelir. Bu etiketli niş sayfası tarayıcıda açılınca ilgili videoya bir
+  ziyaret yazılır (`POST /api/growth/video-event`); aynı sayfadaki form o
+  e-posta için ilk kez kabul edilince bir kayıt yazılır. Sayaçlar
+  `growth_state` / `growth:social:video-stats:v1` altında tutulur. Pazartesi
+  günleri son 7 günün özeti e-posta ile gelir: video başına ziyaret ve kayıt,
+  toplamlar (aynı hafta ikinci kez gönderilmez). Elle denemek için:
+  `GET /api/cron/radar-refresh?job=video-report` (`CRON_SECRET` ile). Ziyaret =
+  etiketli sayfanın açılması, kayıt = formun ilk kabulü; bunlar tekil kişi ya
+  da Instagram görüntülenme sayısı değildir.
 - **Kuyruk:** `growth_state` tablosunda `growth:social:queue:v1` anahtarı.
 - **/health:** `growth.social` bloğu teslim yolunu (`mode`: `instagram` ya da
   `manual`), onay bekleyen taslak sayısını (`awaitingApproval`), son paylaşım

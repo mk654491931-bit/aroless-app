@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { subscribeNicheLeadFn } from "@/lib/growth/niche-leads.functions";
+import { isVideoDraftId } from "@/lib/growth/social-post";
 import type { NicheHubResult } from "@/lib/growth/niche-pages.server";
 import type { NichePageData } from "@/lib/growth/niche-page";
 import type { NicheQueryInsight } from "@/lib/growth/search-console";
@@ -256,6 +257,28 @@ export function NicheHubView({ data }: { data: NicheHubResult }) {
 /** Sunucu yanıt vermezse ziyaretçiyi sonsuza kadar bekletmemek için üst sınır. */
 const LEAD_REQUEST_TIMEOUT_MS = 12_000;
 
+/** URL'deki video kaynak etiketi (`utm_campaign`) geçerliyse döner. */
+function readVideoCampaign(): string | null {
+  if (typeof window === "undefined") return null;
+  const value = new URLSearchParams(window.location.search).get("utm_campaign");
+  return isVideoDraftId(value) ? value : null;
+}
+
+/** Aynı oturumda aynı video için ziyareti bir kez say (StrictMode çift çağrısı dahil). */
+let lastTrackedCampaign: string | null = null;
+function trackVideoVisitOnce(campaign: string): void {
+  if (lastTrackedCampaign === campaign) return;
+  lastTrackedCampaign = campaign;
+  void fetch("/api/growth/video-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ draft: campaign, kind: "visit" }),
+    keepalive: true,
+  }).catch(() => {
+    /* sayaç yazılamazsa sayfa etkilenmez */
+  });
+}
+
 function withLeadTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout")), ms);
@@ -295,6 +318,7 @@ function NicheLeadForm({ slug, name }: { slug: string; name: string }) {
             email,
             slug,
             sourcePath: typeof window === "undefined" ? undefined : window.location.pathname,
+            ...(readVideoCampaign() ? { video: readVideoCampaign()! } : {}),
           },
         }),
         LEAD_REQUEST_TIMEOUT_MS,
@@ -422,6 +446,12 @@ export function NicheDetailView({
 }) {
   const { niche, snapshots } = data;
   const primary = snapshots[0] ?? null;
+
+  // Video açıklamasındaki kaynak etiketli bağlantıyla gelindiyse ziyareti say.
+  useEffect(() => {
+    const campaign = readVideoCampaign();
+    if (campaign) trackVideoVisitOnce(campaign);
+  }, []);
   const related = GROWTH_NICHES.filter((n) => n.slug !== niche.slug).slice(0, 5);
   const status = primary
     ? primary.momentumPct >= 0

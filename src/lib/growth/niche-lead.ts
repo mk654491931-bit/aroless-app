@@ -7,6 +7,8 @@
  *   { niche: "<slug>", nicheName: "<görünen ad>" }
  */
 
+import { isVideoDraftId } from "./social-post";
+
 export const NICHE_LEAD_CALCULATOR = "niche" as const;
 export const NICHE_LEAD_LOCALE = "tr" as const;
 
@@ -18,16 +20,25 @@ export function safeNicheSlug(value: unknown): string | null {
   return SLUG_RE.test(slug) ? slug : null;
 }
 
-/** Tabloya yazılacak `inputs` gövdesi. Serbest metin sınırlı tutulur. */
-export function nicheLeadInputs(niche: { slug: string; name: string }): {
+/**
+ * Tabloya yazılacak `inputs` gövdesi. Serbest metin sınırlı tutulur.
+ * `video` verilirse (kaynak etiketli bağlantıdan gelen ziyaretçi) taslak
+ * kimliği `inputs.video` olarak saklanır ve haftalık karne kaydı bu videoya yazar.
+ */
+export function nicheLeadInputs(
+  niche: { slug: string; name: string },
+  video?: string | null,
+): {
   niche: string;
   nicheName: string;
+  video?: string;
 } {
   const slug = safeNicheSlug(niche.slug);
   const name = String(niche.name ?? "")
     .trim()
     .slice(0, 120);
-  return { niche: slug ?? "", nicheName: name };
+  const base = { niche: slug ?? "", nicheName: name };
+  return isVideoDraftId(video) ? { ...base, video } : base;
 }
 
 /** Kayıttan niş sayfası yolu. Geçersiz slug'da güvenli hub adresine düşer. */
