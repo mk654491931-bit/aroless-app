@@ -5,6 +5,9 @@
  * sorusunun TEK istekle cevabı. Sır içermez: yalnız sayaç ve zaman damgası.
  *
  * GÖSTERİLENLER:
+ *  - cron                : zamanlanmış iş sırlarının yalnız ADLARI (`CRON_SECRET` /
+ *                          `JOB_WORKER_SECRET`), `vercelCronReady` (Vercel'in otomatik
+ *                          günlük cron'u için `CRON_SECRET` tanımlı mı). Değer yazılmaz.
  *  - followups.pending   : zamanı gelmiş, gönderilmeyi bekleyen kayıt sayısı
  *  - followups.scheduled : açık serideki tüm kayıtlar (ileri tarihli dahil)
  *  - followups.lastSentAt: son başarılı takip e-postası zamanı
@@ -32,6 +35,7 @@
  */
 
 import type { Database } from "@/integrations/supabase/types";
+import { cronConfigured, cronSecretNames } from "@/lib/cron-auth";
 import { FOLLOWUP_STEP_COUNT } from "./followup";
 import { parseMeasuredEvidence } from "./niche-page";
 import {
@@ -60,6 +64,13 @@ export const GROWTH_HEALTH_LOOKBACK_DAYS = 21;
 
 export type GrowthHealth = {
   ok: boolean;
+  /** Zamanlanmış iş sırları: yalnız ADLAR (değer asla yazılmaz). */
+  cron: {
+    configured: boolean;
+    secrets: string[];
+    /** Vercel'in otomatik günlük cron'u yalnız CRON_SECRET adlı değişkeni gönderir. */
+    vercelCronReady: boolean;
+  };
   followups: {
     /** Zamanı gelmiş, gönderilmeyi bekleyen kayıt sayısı. */
     pending: number | null;
@@ -258,6 +269,11 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
   let socialReadNote: string | null = null;
   const out: GrowthHealth = {
     ok: false,
+    cron: {
+      configured: cronConfigured(env),
+      secrets: cronSecretNames(env),
+      vercelCronReady: Boolean(String(env["CRON_SECRET"] ?? "").trim()),
+    },
     followups: { pending: null, scheduled: null, lastSentAt: null, note: null },
     radar: { lookbackDays: GROWTH_HEALTH_LOOKBACK_DAYS, measuredRows: null, latestDay: null, note: null },
     seo: {

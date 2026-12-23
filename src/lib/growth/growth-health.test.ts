@@ -175,6 +175,28 @@ afterEach(() => {
 });
 
 describe("growthHealth — /health büyüme motoru bloğu", () => {
+  it("cron sırlarının yalnız ADLARINI ve Vercel cron hazır olup olmadığını döner", async () => {
+    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("JOB_WORKER_SECRET", "worker-secret");
+    const workerOnly = await growthHealth({ now: NOW });
+    expect(workerOnly.cron).toEqual({
+      configured: true,
+      secrets: ["JOB_WORKER_SECRET"],
+      vercelCronReady: false,
+    });
+
+    vi.stubEnv("CRON_SECRET", "cron-secret");
+    const both = await growthHealth({ now: NOW });
+    expect(both.cron).toEqual({
+      configured: true,
+      secrets: ["CRON_SECRET", "JOB_WORKER_SECRET"],
+      vercelCronReady: true,
+    });
+    // Değerler yanıta sızmaz.
+    expect(JSON.stringify(both)).not.toContain("cron-secret");
+    expect(JSON.stringify(both)).not.toContain("worker-secret");
+  });
+
   it("bekleyen kayıt, açık seri, son gönderim ve ölçülmüş radar satırı sayısını döner", async () => {
     const res = await growthHealth({ now: NOW });
     expect(res.ok).toBe(true);
