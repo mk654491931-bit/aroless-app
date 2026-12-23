@@ -30,6 +30,12 @@ export const SOCIAL_APPROVAL_TTL_MS = 7 * 86_400_000;
 /** Kuyrukta tutulan en fazla taslak sayısı (eski kayıtlar budanır). */
 export const SOCIAL_KEEP_DRAFTS = 40;
 
+/**
+ * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
+ * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
+ */
+export const SOCIAL_MOVIE_VERSION = 2;
+
 export type SocialDraftStatus =
   | "rendering"
   | "pending"
@@ -58,8 +64,14 @@ export type SocialDraft = {
   displayName: string;
   /** Video 4. sahne: arama terimi + kaynak satırı (satır sonu ile). */
   evidence: string;
-  /** Video 5. sahne: çağrı + adres (satır sonu ile). */
+  /** Video son sahne: çağrı + adres (satır sonu ile). */
   ctaBlock: string;
+  /** Videoda gösterilen ürün fotoğrafı adresi (tam URL); yoksa null. */
+  productImageUrl?: string | null;
+  /** Seslendirme metni: sahnelerle aynı sırada 5 satır (kanca, ürün, yüzde, kanıt, çağrı). */
+  narration?: string[];
+  /** Taslağın üretildiği video şablonu sürümü. */
+  movieVersion?: number;
   /** Instagram açıklaması (başlıktan hashtag'lere kadar tam metin). */
   caption: string;
   hashtags: string[];
@@ -133,6 +145,14 @@ export function formatDelta(pct: number): string {
   return `${sign}${abs}%`;
 }
 
+/** Seslendirme için yüzdeyi okunur yazıya çevirir ("+32%" → "yüzde 32 arttı"). */
+export function spokenDelta(pct: number, locale: SocialLocale): string {
+  const rounded = Math.round(pct * 10) / 10;
+  const abs = String(Math.abs(rounded)).replace(".", locale === "tr" ? "," : ".");
+  if (locale === "tr") return rounded >= 0 ? `yüzde ${abs} arttı` : `yüzde ${abs} düştü`;
+  return rounded >= 0 ? `up ${abs} percent` : `down ${abs} percent`;
+}
+
 function cleanBase(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
 }
@@ -202,39 +222,59 @@ export function buildSocialDraft(
 
   const hook = tr
     ? up
-      ? `TALEP 30 GÜNDE ${stat} YÜKSELDİ`
-      : `TALEP 30 GÜNDE ${stat} DÜŞTÜ`
+      ? `BU ÜRÜNE TALEP ${stat} PATLADI!`
+      : `BU ÜRÜNÜN TALEBİ ${stat} DÜŞTÜ!`
     : up
-      ? `DEMAND JUMPED ${stat} IN 30 DAYS`
-      : `DEMAND DROPPED ${stat} IN 30 DAYS`;
+      ? `DEMAND FOR THIS PRODUCT JUMPED ${stat}!`
+      : `DEMAND FOR THIS PRODUCT DROPPED ${stat}!`;
 
-  const cta = tr ? "ÖLÇÜLMÜŞ ANALİZİ GÖR" : "SEE THE MEASURED DATA";
+  const cta = tr
+    ? "BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN"
+    : "MORE PRODUCTS LIKE THIS AT";
 
+  // Videoda ve açıklamada kaynak adı (Wikipedia vb.) geçmez; buluşu Aroless AI yapar.
   const evidence = tr
-    ? `“${best.keyword}”\n${source} · son ölçüm ${best.latestDay}`
-    : `“${best.keyword}”\n${source} · latest ${best.latestDay}`;
+    ? `“${best.keyword}”\nAroless AI · son ölçüm ${best.latestDay}`
+    : `“${best.keyword}”\nAroless AI · latest ${best.latestDay}`;
 
   const caption = tr
     ? [
-        `🚀 ${nicheName} talebi 30 günde ${stat} değişti (${source}, son ölçüm ${best.latestDay}).`,
+        `🔥 Aroless AI buldu: ${nicheName} talebi 30 günde ${stat} değişti (son ölçüm ${best.latestDay}).`,
         "",
-        "Yükselen her ürün kâr getirmez. Bu nişin fiyat bandı ve tahmini marjı da sayfada; talep verisi ise gerçek arama verisinden ölçülür.",
+        "Yükselen her ürün kâr getirmez. Bu nişin fiyat bandı ve tahmini marjı da sayfada; talep verisi Aroless AI tarafından gerçek arama verisinden ölçülür.",
         "",
-        `👉 Ölçülmüş analizi gör: ${url}`,
+        `👉 Analizi gör: ${url}`,
         `💡 Kârını ücretsiz hesapla: ${base}/tools/profit-calculator`,
         "",
         hashtags.map((h) => `#${h}`).join(" "),
       ].join("\n")
     : [
-        `🚀 Demand for ${displayName} moved ${stat} in 30 ${dayWord} (${source}, latest ${best.latestDay}).`,
+        `🔥 Found by Aroless AI: demand for ${displayName} moved ${stat} in 30 ${dayWord} (latest ${best.latestDay}).`,
         "",
-        "Not every rising product makes money. The price band and estimated margin are on the page too; the demand data is measured from real search data.",
+        "Not every rising product makes money. The price band and estimated margin are on the page too; the demand data is measured by Aroless AI from real search data.",
         "",
-        `👉 See the measured analysis: ${url}`,
+        `👉 See the analysis: ${url}`,
         `💡 Check your margin for free: ${base}/tools/profit-calculator`,
         "",
         hashtags.map((h) => `#${h}`).join(" "),
       ].join("\n");
+
+  const spoken = spokenDelta(best.momentumPct, locale);
+  const narration = tr
+    ? [
+        `Aroless AI bu ürünü buldu! Talep 30 günde ${spoken}.`,
+        `İşte ürün: ${displayName}.`,
+        `30 günde talep ${spoken}.`,
+        `Aroless AI verisiyle ölçüldü. Fiyat ve tahmini marj analiz sayfasında.`,
+        `Bunun gibi daha fazla ürün için aroless nokta tech.`,
+      ]
+    : [
+        `Aroless AI found this product! Demand moved ${spoken} in 30 days.`,
+        `Meet the product: ${displayName}.`,
+        `Demand in 30 days: ${spoken}.`,
+        `Measured with Aroless AI data. Price and estimated margin are on the analysis page.`,
+        `For more products like this, go to aroless dot tech.`,
+      ];
 
   return {
     id: `${day}-${locale}`,
@@ -250,6 +290,9 @@ export function buildSocialDraft(
     displayName,
     evidence,
     ctaBlock: `${cta}\n${host}`,
+    productImageUrl: `${base}${best.niche.photo}`,
+    narration,
+    movieVersion: SOCIAL_MOVIE_VERSION,
     caption: caption.slice(0, 2200),
     hashtags,
     videoUrl: null,
@@ -284,6 +327,7 @@ const COLOR_CARD = "#111827";
 const COLOR_ACCENT = "#7AA2FF";
 const COLOR_YELLOW = "#FFE14D";
 const COLOR_TEXT = "#F8FAFC";
+const COLOR_HOT = "#FF3B5C";
 
 /** JSON2Video metni HTML olarak okur; kullanıcı/veri metnini kaçır. */
 export function escapeMovieText(value: string): string {
@@ -298,111 +342,288 @@ function textElement(opts: {
   fontWeight?: string;
   color: string;
   shadow?: string;
+  extraSettings?: Record<string, string>;
+  keyframes?: Record<string, unknown>[];
+  position?: Record<string, unknown>;
+  wiggle?: Record<string, unknown>;
 }): Record<string, unknown> {
   return {
     type: "text",
     style: opts.style,
     text: escapeMovieText(opts.text),
     duration: -2,
+    ...(opts.position ?? {}),
+    ...(opts.keyframes ? { keyframes: opts.keyframes } : {}),
+    ...(opts.wiggle ? { wiggle: opts.wiggle } : {}),
     settings: {
       "font-family": opts.fontFamily,
       "font-size": opts.fontSize,
       ...(opts.fontWeight ? { "font-weight": opts.fontWeight } : {}),
       color: opts.color,
       "text-align": "center",
-      "line-height": "1.08",
+      "line-height": "1.06",
       "margin": "0px",
       ...(opts.shadow ? { "text-shadow": opts.shadow } : {}),
+      ...(opts.extraSettings ?? {}),
     },
   };
 }
 
+/** Sahne seslendirmesi: Türkçe kadın (Emel) ya da İngilizce kadın (Emma) Azure sesi. */
+function voiceElement(text: string, locale: SocialLocale): Record<string, unknown> {
+  return {
+    type: "voice",
+    text,
+    model: "azure",
+    voice: locale === "tr" ? "tr-TR-EmelNeural" : "en-US-EmmaMultilingualNeural",
+    "extra-time": 0.35,
+  };
+}
+
 /**
- * Taslağın dikey Reels videosunu (1080×1920, ~17 sn) tarif eden JSON.
- * 5 sahne: kanca → ölçülmüş yüzde → ürün/niş adı → kanıt → çağrı.
- * Renkler ve animasyonlar dikkat çeksin diye yüksek kontrastlı seçildi.
+ * Taslağın dikey Reels videosunu (1080×1920) tarif eden JSON.
+ * Sahneler: kanca → ürün fotoğrafı + ad → ölçülmüş yüzde → Aroless AI kanıtı → çağrı.
+ * Her sahnede metin animasyonu (stil + keyframe), geçiş efekti, ürün fotoğrafı
+ * ve seslendirme vardır. Sahne süresi seslendirmeye göre kendiliğinden ayarlanır.
  */
 export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
+  const tr = draft.locale === "tr";
+  const kicker = tr ? "AROLESS AI BULDU" : "FOUND BY AROLESS AI";
+  const subLine = tr ? "30 GÜNDE TALEP DEĞİŞİMİ" : "30-DAY DEMAND CHANGE";
+  const ctaTop = tr ? "BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN" : "MORE PRODUCTS LIKE THIS AT";
+  const line = (i: number, fallback: string) => draft.narration?.[i] || fallback;
+  const image = (draft.productImageUrl ?? "").trim();
+  const imageUrl = /^https?:\/\//i.test(image) ? image : "";
+
+  const hookScene: Record<string, unknown> = {
+    "background-color": COLOR_BG,
+    duration: -1,
+    elements: [
+      textElement({
+        text: kicker,
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "3.6vw",
+        fontWeight: "900",
+        color: COLOR_BG,
+        extraSettings: {
+          "background-color": COLOR_YELLOW,
+          "letter-spacing": "0.16em",
+          padding: "14px 30px",
+          "border-radius": "999px",
+        },
+        keyframes: [
+          { time: 0, scale: 0.6, opacity: 0 },
+          { time: 0.22, scale: 1, opacity: 1, easing: "ease-out-back" },
+        ],
+        position: { position: "custom", x: 0, y: "8%", width: "100%" },
+      }),
+      textElement({
+        text: draft.hook,
+        style: "005",
+        fontFamily: "Anton",
+        fontSize: "13vw",
+        color: COLOR_YELLOW,
+        shadow: "0 12px 38px rgba(0,0,0,0.6)",
+        keyframes: [
+          { time: 0, scale: 0.7 },
+          { time: 0.18, scale: 1.06, easing: "ease-out-back" },
+          { time: 0.35, scale: 1 },
+        ],
+        wiggle: { angle: 1.5, distance: 3 },
+      }),
+      voiceElement(
+        line(0, tr ? `Aroless AI bu ürünü buldu!` : `Aroless AI found this product!`),
+        draft.locale,
+      ),
+    ],
+  };
+
+  const productScene: Record<string, unknown> = {
+    "background-color": COLOR_CARD,
+    duration: -1,
+    transition: { style: "circleopen", duration: 0.5 },
+    elements: [
+      ...(imageUrl
+        ? [
+            {
+              type: "image",
+              src: imageUrl,
+              position: "custom",
+              x: 90,
+              y: 340,
+              width: 900,
+              height: 900,
+              resize: "contain",
+              anchor: "bottom-center",
+              duration: -2,
+              keyframes: [
+                { time: 0, scale: 0.45, rotate: -8, opacity: 0 },
+                { time: 0.45, scale: 1, rotate: 0, opacity: 1, easing: "ease-out-back" },
+                { time: 1.6, scale: 1.06, rotate: 0, opacity: 1, easing: "ease-in-out-sine" },
+              ],
+            },
+          ]
+        : []),
+      textElement({
+        text: draft.displayName,
+        style: "005",
+        fontFamily: "Anton",
+        fontSize: "9vw",
+        color: COLOR_TEXT,
+        shadow: "0 10px 30px rgba(0,0,0,0.6)",
+        keyframes: [
+          { time: 0, scale: 0.6, opacity: 0 },
+          { time: 0.3, scale: 1.04, opacity: 1, easing: "ease-out-back" },
+          { time: 0.45, scale: 1 },
+        ],
+        position: { position: "custom", x: 0, y: imageUrl ? "70%" : "50%", width: "100%" },
+      }),
+      voiceElement(line(1, tr ? `İşte ürün: ${draft.displayName}.` : `Meet ${draft.displayName}.`), draft.locale),
+    ],
+  };
+
+  const statScene: Record<string, unknown> = {
+    "background-color": COLOR_ACCENT,
+    duration: -1,
+    transition: { style: "slideup", duration: 0.4 },
+    elements: [
+      textElement({
+        text: draft.stat,
+        style: "012",
+        fontFamily: "Anton",
+        fontSize: "30vw",
+        color: COLOR_BG,
+        keyframes: [
+          { time: 0, scale: 0.3, rotate: -10, opacity: 0 },
+          { time: 0.3, scale: 1.18, rotate: 0, opacity: 1, easing: "ease-out-back" },
+          { time: 0.48, scale: 1, easing: "ease-out-cubic" },
+          { time: 0.9, rotate: 4, easing: "ease-in-out-sine" },
+          { time: 1.3, rotate: -4, easing: "ease-in-out-sine" },
+        ],
+      }),
+      textElement({
+        text: subLine,
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "4.4vw",
+        fontWeight: "900",
+        color: COLOR_BG,
+        extraSettings: { "letter-spacing": "0.14em" },
+        position: { position: "custom", x: 0, y: "68%", width: "100%" },
+      }),
+      voiceElement(
+        line(2, tr ? `30 günde talep değişti: ${draft.stat}.` : `Demand changed in 30 days: ${draft.stat}.`),
+        draft.locale,
+      ),
+    ],
+  };
+
+  const evidenceScene: Record<string, unknown> = {
+    "background-color": COLOR_BG,
+    duration: -1,
+    transition: { style: "slideleft", duration: 0.4 },
+    elements: [
+      textElement({
+        text: draft.evidence,
+        style: "003",
+        fontFamily: "Roboto",
+        fontSize: "5.6vw",
+        fontWeight: "800",
+        color: COLOR_TEXT,
+        keyframes: [
+          { time: 0, opacity: 0, scale: 0.85 },
+          { time: 0.35, opacity: 1, scale: 1, easing: "ease-out-back" },
+        ],
+      }),
+      textElement({
+        text: tr ? "Aroless AI ile bulundu" : "Found with Aroless AI",
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "3.8vw",
+        fontWeight: "900",
+        color: COLOR_BG,
+        extraSettings: {
+          "background-color": COLOR_HOT,
+          color: COLOR_TEXT,
+          "letter-spacing": "0.1em",
+          padding: "12px 26px",
+          "border-radius": "999px",
+        },
+        position: { position: "custom", x: 0, y: "64%", width: "100%" },
+      }),
+      voiceElement(
+        line(
+          3,
+          tr
+            ? "Aroless AI verisiyle ölçüldü."
+            : "Measured with Aroless AI data.",
+        ),
+        draft.locale,
+      ),
+    ],
+  };
+
+  const ctaScene: Record<string, unknown> = {
+    "background-color": COLOR_YELLOW,
+    duration: -1,
+    transition: { style: "fade", duration: 0.4 },
+    elements: [
+      textElement({
+        text: ctaTop,
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "5vw",
+        fontWeight: "900",
+        color: COLOR_BG,
+        extraSettings: { "letter-spacing": "0.04em" },
+        keyframes: [
+          { time: 0, opacity: 0, scale: 0.8 },
+          { time: 0.3, opacity: 1, scale: 1, easing: "ease-out-back" },
+        ],
+        position: { position: "custom", x: 0, y: "26%", width: "100%" },
+      }),
+      textElement({
+        text: "aroless.tech",
+        style: "005",
+        fontFamily: "Anton",
+        fontSize: "15vw",
+        color: COLOR_BG,
+        keyframes: [
+          { time: 0, scale: 0.4, opacity: 0 },
+          { time: 0.35, scale: 1.1, opacity: 1, easing: "ease-out-back" },
+          { time: 0.55, scale: 1, easing: "ease-out-cubic" },
+        ],
+        wiggle: { angle: 1.2, distance: 2 },
+      }),
+      textElement({
+        text: tr ? "Aroless AI · her gün yeni ürün" : "Aroless AI · new products daily",
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "3.8vw",
+        fontWeight: "800",
+        color: COLOR_BG,
+        extraSettings: { "letter-spacing": "0.06em" },
+        position: { position: "custom", x: 0, y: "68%", width: "100%" },
+      }),
+      voiceElement(
+        line(
+          4,
+          tr
+            ? "Bunun gibi daha fazla ürün için aroless nokta tech."
+            : "For more products like this, go to aroless dot tech.",
+        ),
+        draft.locale,
+      ),
+    ],
+  };
+
   return {
     resolution: "instagram-story",
     quality: "high",
     cache: false,
     "client-data": { draft: draft.id, locale: draft.locale },
-    scenes: [
-      {
-        "background-color": COLOR_BG,
-        duration: 3.2,
-        elements: [
-          textElement({
-            text: draft.hook,
-            style: "005",
-            fontFamily: "Anton",
-            fontSize: "11vw",
-            color: COLOR_YELLOW,
-            shadow: "0 10px 34px rgba(0,0,0,0.55)",
-          }),
-        ],
-      },
-      {
-        "background-color": COLOR_ACCENT,
-        duration: 3.2,
-        transition: { style: "slideup", duration: 0.4 },
-        elements: [
-          textElement({
-            text: draft.stat,
-            style: "012",
-            fontFamily: "Anton",
-            fontSize: "26vw",
-            color: COLOR_BG,
-          }),
-        ],
-      },
-      {
-        "background-color": COLOR_CARD,
-        duration: 3.5,
-        transition: { style: "circleopen", duration: 0.5 },
-        elements: [
-          textElement({
-            text: draft.displayName,
-            style: "005",
-            fontFamily: "Anton",
-            fontSize: "10vw",
-            color: COLOR_TEXT,
-            shadow: "0 10px 30px rgba(0,0,0,0.6)",
-          }),
-        ],
-      },
-      {
-        "background-color": COLOR_BG,
-        duration: 3.5,
-        transition: { style: "slideleft", duration: 0.4 },
-        elements: [
-          textElement({
-            text: draft.evidence,
-            style: "003",
-            fontFamily: "Roboto",
-            fontSize: "4.6vw",
-            fontWeight: "700",
-            color: COLOR_TEXT,
-          }),
-        ],
-      },
-      {
-        "background-color": COLOR_YELLOW,
-        duration: 3.2,
-        transition: { style: "fade", duration: 0.4 },
-        elements: [
-          textElement({
-            text: draft.ctaBlock,
-            style: "012",
-            fontFamily: "Roboto",
-            fontSize: "5.2vw",
-            fontWeight: "900",
-            color: COLOR_BG,
-          }),
-        ],
-      },
-    ],
+    scenes: [hookScene, productScene, statScene, evidenceScene, ctaScene],
   };
 }
 
@@ -428,7 +649,16 @@ export function parseSocialQueue(value: unknown): SocialQueue {
   if (!value || typeof value !== "object") return { drafts: [] };
   const raw = (value as Record<string, unknown>)["drafts"];
   if (!Array.isArray(raw)) return { drafts: [] };
-  return { drafts: raw.filter(isDraft).map((d) => ({ ...d })) };
+  return {
+    drafts: raw.filter(isDraft).map((d) => ({
+      ...d,
+      productImageUrl: typeof d.productImageUrl === "string" ? d.productImageUrl : null,
+      narration: Array.isArray(d.narration)
+        ? d.narration.filter((v): v is string => typeof v === "string")
+        : [],
+      movieVersion: Number.isFinite(Number(d.movieVersion)) ? Number(d.movieVersion) : 1,
+    })),
+  };
 }
 
 /** Yeni taslağı ekler (aynı id varsa değiştirmez) ve eski kayıtları budar. */
@@ -440,6 +670,15 @@ export function addSocialDraft(queue: SocialQueue, draft: SocialDraft): SocialQu
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
     .slice(-SOCIAL_KEEP_DRAFTS);
   return { drafts: trimmed };
+}
+
+/** Var olan taslağı (aynı id) yenisiyle değiştirir; yoksa ekler. Şablon yenilenince kullanılır. */
+export function upsertSocialDraft(queue: SocialQueue, draft: SocialDraft): SocialQueue {
+  const existing = queue.drafts.some((d) => d.id === draft.id);
+  if (!existing) return addSocialDraft(queue, draft);
+  return {
+    drafts: queue.drafts.map((d) => (d.id === draft.id ? { ...draft, id: d.id } : d)),
+  };
 }
 
 /** Id'ye göre taslağı günceller; bulunamazsa kuyruk aynen döner. */

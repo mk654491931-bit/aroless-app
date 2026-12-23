@@ -23,6 +23,8 @@ export type GrowthNiche = {
   productTitle: string;
   /** Ölçüm için kullanılan arama terimi (Google Trends / Wikipedia). */
   searchTerm: string;
+  /** Videoda gösterilen ürün fotoğrafı (public altındaki yol). */
+  photo: string;
   category: string;
   platform: string;
   /** Meta anahtar kelimeleri (Türkçe arama niyeti). */
@@ -41,6 +43,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Taşınabilir boyun fanı",
     productTitle: "Portable Neck Fan",
     searchTerm: "neck fan",
+    photo: "/growth/products/tasinabilir-boyun-fani.jpg",
     category: "Teknoloji aksesuarı",
     platform: "TikTok Shop",
     keywords: ["boyun fanı", "taşınabilir fan", "neck fan", "yaz ürünü satmak"],
@@ -57,6 +60,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Evcil hayvan tüy toplayıcı",
     productTitle: "Reusable Pet Hair Remover Roller",
     searchTerm: "pet hair remover",
+    photo: "/growth/products/evcil-hayvan-tuy-toplayici.png",
     category: "Evcil hayvan bakımı",
     platform: "Amazon",
     keywords: ["evcil hayvan tüy toplayıcı", "pet hair remover", "kedi köpek tüyü temizleme"],
@@ -73,6 +77,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Çelik termos bardak",
     productTitle: "Insulated Stanley-Style Tumbler",
     searchTerm: "insulated tumbler",
+    photo: "/growth/products/celik-termos-bardak.png",
     category: "Mutfak / içecek",
     platform: "Shopify",
     keywords: ["çelik termos bardak", "insulated tumbler", "samowar bardak", "termos kupa"],
@@ -89,6 +94,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Duruş düzeltici korse",
     productTitle: "Posture Corrector Brace",
     searchTerm: "posture corrector",
+    photo: "/growth/products/durus-duzeltici-korse.jpg",
     category: "Sağlık",
     platform: "Amazon",
     keywords: ["duruş düzeltici", "posture corrector", "kamburluk korse", "sırt desteği"],
@@ -105,6 +111,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Gün batımı projeksiyon lambası",
     productTitle: "Sunset Projection Lamp",
     searchTerm: "sunset lamp",
+    photo: "/growth/products/gun-batimi-projeksiyon-lambasi.jpg",
     category: "Ev dekorasyonu",
     platform: "TikTok Shop",
     keywords: ["gün batımı lambası", "sunset lamp", "projeksiyon lambası", "oda dekoru"],
@@ -121,6 +128,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Direnç lastiği seti",
     productTitle: "Resistance Bands Set with Handles",
     searchTerm: "resistance bands set",
+    photo: "/growth/products/direnc-lastigi-seti.png",
     category: "Fitness",
     platform: "Amazon",
     keywords: ["direnç lastiği seti", "resistance bands", "evde spor ekipmanı", "lastik set"],
@@ -137,6 +145,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Ayarlanabilir laptop standı",
     productTitle: "Adjustable Laptop Stand",
     searchTerm: "laptop stand",
+    photo: "/growth/products/ayarlanabilir-laptop-standi.jpg",
     category: "Ofis",
     platform: "Amazon",
     keywords: ["laptop standı", "notebook yükseltici", "ayarlanabilir laptop standı", "ofis ekipmanı"],
@@ -153,6 +162,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Silikon mutfak gereçleri seti",
     productTitle: "Silicone Kitchen Utensil Set",
     searchTerm: "silicone utensils",
+    photo: "/growth/products/silikon-mutfak-gerecleri-seti.jpg",
     category: "Mutfak",
     platform: "Etsy",
     keywords: ["silikon mutfak gereçleri", "mutfak spatulası seti", "silicone utensils", "yapışmaz tava gereci"],
@@ -169,6 +179,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "Manyetik araba telefon tutucu",
     productTitle: "Magnetic Phone Mount for Car",
     searchTerm: "magnetic car mount",
+    photo: "/growth/products/manyetik-araba-telefon-tutucu.jpg",
     category: "Oto aksesuar",
     platform: "Amazon",
     keywords: ["manyetik telefon tutucu", "araba telefon tutucu", "magnetic car mount"],
@@ -185,6 +196,7 @@ export const GROWTH_NICHES: GrowthNiche[] = [
     name: "LED ışıklı makyaj aynası",
     productTitle: "LED Sunset Wall Mirror",
     searchTerm: "led wall mirror",
+    photo: "/growth/products/led-makyaj-ayna.jpg",
     category: "Güzellik",
     platform: "TikTok Shop",
     keywords: ["led makyaj aynası", "ışıklı ayna", "led wall mirror", "makyaj masası aynası"],

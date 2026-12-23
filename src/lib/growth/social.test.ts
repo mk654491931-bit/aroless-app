@@ -273,7 +273,7 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(buildSocialDrafts([], DAY, BASE, NOW)).toEqual([]);
   });
 
-  it("video JSON'u dikey 5 sahne, güvenli metin ve dikkat çeken renkler içerir", () => {
+  it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
     const draft = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "tr", DAY, BASE, NOW);
     const unsafe: SocialDraft = { ...draft, hook: "<b>TEST & DENEME</b>" };
     const movie = buildMovieJson(unsafe);
@@ -282,14 +282,51 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(scenes).toHaveLength(5);
     expect(scenes.map((s) => s["transition"]).filter(Boolean)).toHaveLength(4);
     expect(scenes[0]!["background-color"]).toBe("#0B0F1A");
-    expect(scenes[1]!["background-color"]).toBe("#7AA2FF");
+    // 2. sahne ürün fotoğrafı + ad, 3. sahne yüzde.
+    expect(scenes[1]!["background-color"]).toBe("#111827");
+    expect(scenes[2]!["background-color"]).toBe("#7AA2FF");
+    const productElements = scenes[1]!["elements"] as AnyRecord[];
+    const imageEl = productElements.find((e) => e["type"] === "image");
+    expect(imageEl?.["src"]).toBe(`${BASE}${fan.photo}`);
+    expect(fan.photo).toBe("/growth/products/tasinabilir-boyun-fani.jpg");
+    expect(Array.isArray(imageEl?.["keyframes"])).toBe(true);
+    for (const scene of scenes) {
+      const elements = scene["elements"] as AnyRecord[];
+      const voice = elements.find((e) => e["type"] === "voice");
+      expect(voice).toBeDefined();
+      expect(voice!["model"]).toBe("azure");
+      expect(voice!["voice"]).toBe("tr-TR-EmelNeural");
+      expect(String(voice!["text"]).length).toBeGreaterThan(10);
+      expect(scene["duration"]).toBe(-1);
+    }
+    expect(Array.isArray(productElements.find((e) => e["type"] === "text")?.["keyframes"])).toBe(true);
     const json = JSON.stringify(movie);
     expect(json).toContain("&lt;b&gt;TEST &amp; DENEME&lt;/b&gt;");
     expect(json).not.toContain("<b>TEST");
     expect(json).toContain(draft.stat);
     expect(json).toContain("ornek.test");
+    expect(json).toContain("AROLESS AI BULDU");
+    expect(json).toContain("BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN");
+    expect(json.toLowerCase()).not.toContain("wikipedia");
+    expect(json.toLowerCase()).not.toContain("google trends");
     expect(movie["client-data"]).toEqual({ draft: draft.id, locale: "tr" });
     expect(escapeMovieText("a < b & c")).toBe("a &lt; b &amp; c");
+  });
+
+  it("İngilizce taslakta ses, çağrı ve açıklama İngilizce; kaynak adı geçmez", () => {
+    const en = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "en", DAY, BASE, NOW);
+    const movie = buildMovieJson(en);
+    const scenes = movie["scenes"] as AnyRecord[];
+    const voices = scenes.map(
+      (s) => (s["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!,
+    );
+    expect(voices.every((v) => v["voice"] === "en-US-EmmaMultilingualNeural")).toBe(true);
+    const json = JSON.stringify(movie);
+    expect(json).toContain("MORE PRODUCTS LIKE THIS AT");
+    expect(json).toContain("FOUND BY AROLESS AI");
+    expect(en.caption).toContain("Aroless AI");
+    expect(en.caption.toLowerCase()).not.toContain("wikipedia");
+    expect(en.caption.toLowerCase()).not.toContain("google trends");
   });
 
   it("onay e-postası iki taslağı, açıklamayı ve imzalı bağlantıları içerir", () => {
@@ -424,6 +461,41 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     expect(h.state.renderCalls).toBe(callsAfterFirst);
     expect((h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] }).drafts).toHaveLength(2);
+  });
+
+  it("eski şablon taslağı yeni videoyla yenilenir ve e-posta yeniden gider", async () => {
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const queue = await readSocialQueue();
+    h.client.from("growth_state").upsert({
+      key: SOCIAL_STATE_KEY,
+      payload: {
+        drafts: queue.drafts.map((d) => ({
+          ...d,
+          movieVersion: 1,
+          narration: [],
+          productImageUrl: null,
+        })),
+      },
+    });
+    mail.sent.length = 0;
+    const callsBefore = h.state.renderCalls;
+    const res = await runSocialDrafts({
+      now: NOW + 60_000,
+      baseUrl: BASE,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(res.created.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(h.state.renderCalls).toBeGreaterThan(callsBefore);
+    expect(mail.sent).toHaveLength(1);
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    for (const draft of stored.drafts) {
+      expect(draft.movieVersion).toBe(2);
+      expect(draft.productImageUrl).toContain("/growth/products/");
+      expect(draft.narration).toHaveLength(5);
+      expect(draft.status).toBe("pending");
+      expect(draft.approvalEmailSentAt).toBe(new Date(NOW + 60_000).toISOString());
+    }
   });
 
   it("ertesi gün yeni iki taslak üretir", async () => {

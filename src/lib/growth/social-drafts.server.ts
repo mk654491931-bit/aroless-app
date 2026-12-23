@@ -24,8 +24,8 @@ import { loadNicheRadarRows } from "./niche-pages.server";
 import {
   SOCIAL_APPROVAL_TTL_MS,
   SOCIAL_LOCALES,
+  SOCIAL_MOVIE_VERSION,
   SOCIAL_STATE_KEY,
-  addSocialDraft,
   buildMovieJson,
   buildSocialDrafts,
   findSocialDraft,
@@ -35,6 +35,7 @@ import {
   socialApprovalUrl,
   socialEmailRecipient,
   updateSocialDraft,
+  upsertSocialDraft,
   type SocialAction,
   type SocialDraft,
   type SocialLocale,
@@ -189,19 +190,29 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
     }
   }
 
-  // 2) Bugünün eksik dilleri için taslak üret.
-  const existingIds = new Set(queue.drafts.map((d) => d.id));
-  const missingLocales: SocialLocale[] = SOCIAL_LOCALES.filter((l) => !existingIds.has(`${day}-${l}`));
+  // 2) Bugünün eksik dilleri için taslak üret. Eski video şablonuyla üretilmiş
+  //    ve henüz paylaşılmamış/reddedilmemiş taslaklar yeni şablonla yenilenir.
+  const existingById = new Map(queue.drafts.map((d) => [d.id, d]));
+  const needsDraft = (locale: SocialLocale): boolean => {
+    const existing = existingById.get(`${day}-${locale}`);
+    if (!existing) return true;
+    return (
+      (existing.movieVersion ?? 1) < SOCIAL_MOVIE_VERSION &&
+      existing.status !== "published" &&
+      existing.status !== "rejected"
+    );
+  };
+  const missingLocales: SocialLocale[] = SOCIAL_LOCALES.filter(needsDraft);
   if (missingLocales.length > 0) {
     const rows = await loadNicheRadarRows(now);
-    const drafts = buildSocialDrafts(rows, day, baseUrl, now).filter(
-      (d) => missingLocales.includes(d.locale) && !existingIds.has(d.id),
+    const drafts = buildSocialDrafts(rows, day, baseUrl, now).filter((d) =>
+      missingLocales.includes(d.locale),
     );
     if (drafts.length === 0) {
       notes.push("Ölçülmüş talep verisi yok: bugün için taslak üretilmedi.");
     } else {
       for (const draft of drafts) {
-        queue = addSocialDraft(queue, draft);
+        queue = upsertSocialDraft(queue, draft);
         result.created.push(draft.id);
       }
       await writeGrowthState(SOCIAL_STATE_KEY, queue);
