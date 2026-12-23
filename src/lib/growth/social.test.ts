@@ -6,6 +6,9 @@
  *  - Günde 2 taslak (TR + EN) üretilir, ikisi de aynı ölçülmüş nişi anlatır.
  *  - Taslaklar kendiliğinden PAYLAŞILMAZ; onay e-postası gider, onay sayfası
  *    imzalı jeton ister. Yayınlanan taslak ikinci kez yayınlanmaz.
+ *  - Instagram bağlı değilse (elle paylaşım modu) tek e-posta videoyu indirme
+ *    bağlantısı ve hazır açıklamayla birlikte gönderir; taslak `manual` olur
+ *    ve Instagram'a hiç çağrı gitmez.
  *  - Render/Instagram hataları çökertmez; `note` alanına neden yazılır.
  *  - API anahtarları ve token'lar sonuç, kuyruk veya nota sızmaz.
  */
@@ -651,5 +654,77 @@ describe("onay kararı ve Instagram yayını (sahte DB + sahte ağ)", () => {
     const res = await decideSocialDraft("yok-tr", "publish", { now: NOW, fetchImpl: h.fetchImpl, ...fastOpts });
     expect(res.ok).toBe(false);
     expect(res.status).toBe("missing");
+  });
+});
+
+describe("elle paylaşım modu (Instagram bağlı değil)", () => {
+  function stubNoInstagram() {
+    vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "");
+    vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "");
+    vi.stubEnv("SOCIAL_APPROVAL_SECRET", "");
+    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("JOB_WORKER_SECRET", "");
+  }
+
+  it("iki videoyu üretir, tek e-postada indirme bağlantısı ve açıklama gönderir; Instagram'a çağrı yapmaz", async () => {
+    stubNoInstagram();
+    const res = await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.ok).toBe(true);
+    expect(res.mode).toBe("manual");
+    expect(res.created.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(res.ready.sort()).toEqual([`${DAY}-en`, `${DAY}-tr`]);
+    expect(res.email.sent).toBe(true);
+    expect(res.email.note).toBeNull();
+    expect(h.state.igCalls).toHaveLength(0);
+
+    expect(mail.sent).toHaveLength(1);
+    const email = mail.sent[0]!;
+    expect(email.subject).toContain("indir ve paylaş");
+    expect(email.html).toContain("Videoyu indir (MP4)");
+    expect(email.html).toContain("https://cdn.test/PRJ20261221tr.mp4");
+    expect(email.html).toContain("https://cdn.test/PRJ20261221en.mp4");
+    expect(email.html).toContain(fan.name);
+    expect(email.html).toContain("#eticaret");
+    // Elle paylaşım e-postasında onay/red düğmesi ve imzalı bağlantı yoktur.
+    expect(email.html).not.toContain("/api/social/approve");
+    expect(email.text).toContain("https://cdn.test/PRJ20261221tr.mp4");
+    expect(email.text).toContain("Açıklama:");
+
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    expect(stored.drafts).toHaveLength(2);
+    for (const draft of stored.drafts) {
+      expect(draft.status).toBe("manual");
+      expect(draft.videoUrl).toContain("https://cdn.test/");
+      expect(draft.approvalEmailSentAt).toBe(new Date(NOW).toISOString());
+    }
+
+    // Aynı gün ikinci koşu e-postayı tekrarlamaz.
+    const again = await runSocialDrafts({ now: NOW + 3_600_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(again.mode).toBe("manual");
+    expect(again.email.sent).toBe(false);
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("manual taslak Instagram'a yayınlanmaz; reddedilebilir; reddedilen elle taslak yeniden işlenmez", async () => {
+    stubNoInstagram();
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    const pub = await decideSocialDraft(`${DAY}-tr`, "publish", {
+      now: NOW + 5_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(pub.ok).toBe(false);
+    expect(pub.status).toBe("manual");
+    expect(pub.note).toContain("elle paylaşım");
+    expect(h.state.igCalls).toHaveLength(0);
+
+    const rej = await decideSocialDraft(`${DAY}-tr`, "reject", {
+      now: NOW + 6_000,
+      fetchImpl: h.fetchImpl,
+      ...fastOpts,
+    });
+    expect(rej.ok).toBe(true);
+    expect(rej.status).toBe("rejected");
+    expect(h.state.igCalls).toHaveLength(0);
   });
 });

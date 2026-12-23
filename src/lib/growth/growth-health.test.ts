@@ -420,6 +420,7 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     const res = await growthHealth({ now: NOW });
     expect(res.ok).toBe(true);
     expect(res.social.ok).toBe(true);
+    expect(res.social.mode).toBe("instagram");
     expect(res.social.missing).toEqual([]);
     expect(res.social.awaitingApproval).toBe(2);
     expect(res.social.lastPublishedAt).toBe("2026-12-20T09:15:00.000Z");
@@ -444,7 +445,7 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(text).not.toContain(hash);
   });
 
-  it("social: eksik env adları listelenir; video/onay eksikse neden not edilir", async () => {
+  it("social: Instagram bağlı değilse manual mod geçerlidir; video eksikse adıyla uyarır", async () => {
     h.growthState = { data: [], error: null };
     vi.stubEnv("JSON2VIDEO_API_KEY", "");
     vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "");
@@ -455,23 +456,62 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     const res = await growthHealth({ now: NOW });
     expect(res.ok).toBe(false);
     expect(res.social.ok).toBe(false);
-    expect(res.social.missing).toEqual([
-      "INSTAGRAM_BUSINESS_ACCOUNT_ID",
-      "INSTAGRAM_ACCESS_TOKEN",
-      "JSON2VIDEO_API_KEY",
-      "SOCIAL_APPROVAL_SECRET",
-    ]);
+    // Instagram env'leri ve onay sırrı manual modda gerekmez; yalnız video anahtarı eksik.
+    expect(res.social.mode).toBe("manual");
+    expect(res.social.missing).toEqual(["JSON2VIDEO_API_KEY"]);
+    expect(res.social.instagram.configured).toBe(false);
     expect(res.social.instagram.missing).toEqual([
       "INSTAGRAM_BUSINESS_ACCOUNT_ID",
       "INSTAGRAM_ACCESS_TOKEN",
     ]);
     expect(res.social.video.missing).toEqual(["JSON2VIDEO_API_KEY"]);
     expect(res.social.instagram.tokenDaysLeft).toBeNull();
-    expect(res.social.instagram.note).toContain("INSTAGRAM_BUSINESS_ACCOUNT_ID");
+    // Instagram bağlı olmadığı için bu bir hata notu değildir.
+    expect(res.social.instagram.note).toBeNull();
     expect(res.social.video.note).toContain("JSON2VIDEO_API_KEY");
-    expect(res.social.note).toContain("INSTAGRAM_BUSINESS_ACCOUNT_ID");
+    expect(res.social.note).toContain("JSON2VIDEO_API_KEY");
     // Kuyruk okunabildiği için sayaçlar 0 olur.
     expect(res.social.awaitingApproval).toBe(0);
+  });
+
+  it("social: Instagram env'leri yokken manual modda ok true olur; elle gönderilen taslak onay beklemez", async () => {
+    vi.stubEnv("INSTAGRAM_BUSINESS_ACCOUNT_ID", "");
+    vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", "");
+    vi.stubEnv("SOCIAL_APPROVAL_SECRET", "");
+    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("JOB_WORKER_SECRET", "");
+    h.growthState = {
+      data: [
+        {
+          key: "growth:social:queue:v1",
+          payload: {
+            drafts: [
+              {
+                id: "2026-12-21-tr",
+                day: "2026-12-21",
+                locale: "tr",
+                slug: "tasinabilir-boyun-fani",
+                caption: "açıklama",
+                status: "manual",
+                createdAt: "2026-12-21T05:00:00.000Z",
+                note: null,
+              },
+            ],
+          },
+        },
+      ],
+      error: null,
+    };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.social.ok).toBe(true);
+    expect(res.social.mode).toBe("manual");
+    expect(res.social.missing).toEqual([]);
+    expect(res.social.note).toBeNull();
+    expect(res.social.instagram.configured).toBe(false);
+    expect(res.social.instagram.note).toBeNull();
+    expect(res.social.awaitingApproval).toBe(0);
+    expect(res.social.lastErrorNote).toBeNull();
   });
 
   it("social: jetonun kalan günü ilk görülmeden ya da INSTAGRAM_TOKEN_ISSUED_AT'ten tahmin edilir", async () => {

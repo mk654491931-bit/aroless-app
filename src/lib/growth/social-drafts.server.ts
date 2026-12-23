@@ -7,11 +7,14 @@
  *  3. İki video JSON2Video'ya paralel gönderilir; proje kimlikleri HEMEN
  *     kaydedilir, sonra bitmeleri beklenir. Bekleme sırasında süre dolarsa
  *     taslak `rendering` kalır; sonraki koşu tamamlar.
- *  4. Video hazır olan taslaklar için tek bir onay e-postası gider (bir kez).
+ *  4. Video hazır olan taslaklar için tek bir e-posta gider (bir kez):
+ *     - Instagram bağlıysa onay e-postası (onayla/reddet düğmeli, `pending`).
+ *     - Instagram bağlı değilse elle paylaşım e-postası: video indirme
+ *       bağlantısı + hazır açıklama (`manual`). Videoyu sen paylaşırsın.
  *
  * ONAY (`decideSocialDraft`): Onay sayfasından gelen `publish` kararı videoyu
  * Instagram'a yayınlar; `reject` yalnız taslağı reddeder. Yayınlanmış taslak
- * ikinci kez yayınlanmaz.
+ * ikinci kez yayınlanmaz. `manual` taslak Instagram'a gönderilmez.
  *
  * KURAL: Hata fırlatmaz; eksik yapılandırmayı `note` ile adıyla yazar.
  */
@@ -36,7 +39,7 @@ import {
   type SocialLocale,
   type SocialQueue,
 } from "./social-post";
-import { buildSocialApprovalEmail } from "./social-approval-email";
+import { buildSocialApprovalEmail, buildSocialManualEmail } from "./social-approval-email";
 import { json2VideoConfigStatus, submitMovie, waitForMovie } from "./video-render.server";
 import { publishInstagramReel } from "./instagram.server";
 import {
@@ -49,6 +52,8 @@ import {
 export type SocialRunResult = {
   ok: boolean;
   day: string;
+  /** Teslim yolu: Instagram bağlıysa `instagram`, değilse `manual` (e-posta ile sana gelir). */
+  mode: "instagram" | "manual";
   /** Bu koşuda yeni eklenen taslak kimlikleri. */
   created: string[];
   /** Video hazır, onay bekleyen taslak kimlikleri. */
@@ -113,9 +118,13 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
   const now = opts.now ?? Date.now();
   const day = new Date(now).toISOString().slice(0, 10);
   const baseUrl = (opts.baseUrl ?? defaultBaseUrl(env)).trim() || "https://aroless.tech";
+  const igStatus = instagramConfigStatus(env);
+  const manualMode = !igStatus.configured;
+  const mode: "instagram" | "manual" = manualMode ? "manual" : "instagram";
   const result: SocialRunResult = {
     ok: false,
     day,
+    mode,
     created: [],
     ready: [],
     rendering: [],
@@ -126,7 +135,8 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
   const notes: string[] = [];
 
   const secret = socialApprovalSecret(env);
-  if (!secret) {
+  // Elle paylaşımda imzalı bağlantı yoktur; sır gerekmez.
+  if (!manualMode && !secret) {
     result.note =
       "SOCIAL_APPROVAL_SECRET / CRON_SECRET tanımlı değil: onay bağlantıları imzalanamaz, taslak hazırlanmadı.";
     return result;
@@ -239,26 +249,37 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
     }
   }
 
-  // 4) Video hazır olan, henüz e-postası gitmemiş taslaklar için tek onay e-postası.
+  // 4) Video hazır olan, henüz e-postası gitmemiş taslaklar için tek e-posta.
+  //    Instagram bağlıysa onay e-postası, değilse elle paylaşım e-postası.
   const toNotify = queue.drafts.filter(
-    (d) => d.status === "pending" && d.videoUrl && !d.approvalEmailSentAt,
+    (d) =>
+      (d.status === "pending" || d.status === "manual") && d.videoUrl && !d.approvalEmailSentAt,
   );
   if (toNotify.length > 0) {
-    const exp = now + SOCIAL_APPROVAL_TTL_MS;
-    const items = await Promise.all(
-      toNotify.map(async (draft) => ({
-        draft,
-        publishUrl: socialApprovalUrl(
-          baseUrl,
-          await signSocialToken(draft.id, "publish", exp, secret),
-        ),
-        rejectUrl: socialApprovalUrl(baseUrl, await signSocialToken(draft.id, "reject", exp, secret)),
-      })),
-    );
-    const mail = buildSocialApprovalEmail({ day, items, baseUrl });
     const recipient = String(
       env["SOCIAL_APPROVAL_EMAIL"] || env["LEADS_NOTIFICATION_EMAIL"] || "destek@aroless.tech",
     ).trim();
+    let mail: { subject: string; html: string; text: string } | null = null;
+    if (manualMode) {
+      mail = buildSocialManualEmail({ day, drafts: toNotify, baseUrl });
+    } else {
+      const exp = now + SOCIAL_APPROVAL_TTL_MS;
+      const items = await Promise.all(
+        toNotify.map(async (draft) => ({
+          draft,
+          publishUrl: socialApprovalUrl(
+            baseUrl,
+            await signSocialToken(draft.id, "publish", exp, secret!),
+          ),
+          rejectUrl: socialApprovalUrl(
+            baseUrl,
+            await signSocialToken(draft.id, "reject", exp, secret!),
+          ),
+        })),
+      );
+      mail = buildSocialApprovalEmail({ day, items, baseUrl });
+    }
+    const emailKind = manualMode ? "Video e-postası" : "Onay e-postası";
     try {
       const { trySendEmail } = await import("@/lib/email-service");
       const sent = await trySendEmail({
@@ -270,20 +291,24 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
       result.email.sent = Boolean(sent.sent);
       if (sent.sent) {
         const at = new Date(now).toISOString();
-        for (const item of items) {
-          queue = updateSocialDraft(queue, item.draft.id, { approvalEmailSentAt: at });
+        for (const draft of toNotify) {
+          queue = updateSocialDraft(queue, draft.id, {
+            approvalEmailSentAt: at,
+            ...(manualMode ? { status: "manual" as const } : {}),
+          });
         }
         await writeGrowthState(SOCIAL_STATE_KEY, queue);
       } else {
-        result.email.note =
-          "Onay e-postası gönderilemedi: e-posta servisi (RESEND_API_KEY / SES) yapılandırılmadı ya da hata verdi.";
+        result.email.note = `${emailKind} gönderilemedi: e-posta servisi (RESEND_API_KEY / SES) yapılandırılmadı ya da hata verdi.`;
       }
     } catch {
-      result.email.note = "Onay e-postası gönderilirken beklenmeyen hata oluştu.";
+      result.email.note = `${emailKind} gönderilirken beklenmeyen hata oluştu.`;
     }
   }
 
-  result.ready = queue.drafts.filter((d) => d.status === "pending" && d.videoUrl).map((d) => d.id);
+  result.ready = queue.drafts
+    .filter((d) => (d.status === "pending" || d.status === "manual") && d.videoUrl)
+    .map((d) => d.id);
   result.rendering = queue.drafts.filter((d) => d.status === "rendering").map((d) => d.id);
   result.failed = queue.drafts.filter((d) => d.status === "failed").map((d) => d.id);
   result.ok = true;
@@ -350,6 +375,15 @@ export async function decideSocialDraft(
       status: "published",
       mediaId: draft.instagramMediaId,
       note: "Bu gönderi zaten paylaşıldı.",
+      draft,
+    };
+  }
+  if (draft.status === "manual") {
+    return {
+      ok: false,
+      status: "manual",
+      mediaId: null,
+      note: "Bu video elle paylaşım için e-posta ile gönderildi (Instagram bağlı değil). E-postadaki videoyu indirip kendin paylaşabilirsin.",
       draft,
     };
   }

@@ -4,8 +4,11 @@
  * MANTIK: Günde 2 taslak üretilir: biri Türkçe, biri İngilizce. İkisi de o gün
  * ölçülmüş talep verisi en yüksek nişi anlatır. Rakamlar yalnız ÖLÇÜLMÜŞ
  * satırlardan gelir (`google-trends` / `wikipedia-views`); tahmini satırlar
- * taslağa hiç girmez. Metinler hemen paylaşılmaz: onay e-postası gider, sen
- * onaylayınca Instagram'a gönderilir.
+ * taslağa hiç girmez. Metinler hemen paylaşılmaz. İki teslim yolu vardır:
+ *  - Instagram bağlıysa: onay e-postası gider, sen onaylayınca Instagram'a
+ *    gönderilir (`pending`).
+ *  - Instagram bağlı değilse: e-posta videoyu ve açıklamayı sana verir; sen
+ *    indirip elle paylaşırsın (`manual`).
  *
  * GÜVENLİK: Onay bağlantıları HMAC imzalıdır (id + karar + son kullanma).
  * İmza olmadan kimse taslak paylaşamaz veya reddedemez.
@@ -27,7 +30,14 @@ export const SOCIAL_APPROVAL_TTL_MS = 7 * 86_400_000;
 /** Kuyrukta tutulan en fazla taslak sayısı (eski kayıtlar budanır). */
 export const SOCIAL_KEEP_DRAFTS = 40;
 
-export type SocialDraftStatus = "rendering" | "pending" | "published" | "rejected" | "failed";
+export type SocialDraftStatus =
+  | "rendering"
+  | "pending"
+  /** Video hazır ve e-posta ile sana gönderildi; elle paylaşacaksın. */
+  | "manual"
+  | "published"
+  | "rejected"
+  | "failed";
 
 export type SocialDraft = {
   /** `${day}-${locale}` — gün ve dil başına tek taslak. */
@@ -372,7 +382,9 @@ function isDraft(value: unknown): value is SocialDraft {
     typeof d["slug"] === "string" &&
     typeof d["caption"] === "string" &&
     typeof d["status"] === "string" &&
-    ["rendering", "pending", "published", "rejected", "failed"].includes(d["status"] as string)
+    ["rendering", "pending", "manual", "published", "rejected", "failed"].includes(
+      d["status"] as string,
+    )
   );
 }
 

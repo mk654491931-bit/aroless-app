@@ -95,6 +95,15 @@ async function handleGet(request: Request): Promise<Response> {
       `<p>${esc(draft.displayName)} taslağı Instagram'da yayınlandı${draft.publishedAt ? ` (${esc(draft.publishedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}.</p><p><a href="/">aroless.tech</a></p>`,
     );
   }
+  if (draft.status === "manual") {
+    const body = `
+      ${meta}
+      <p>Bu video <strong>elle paylaşım</strong> için hazırlandı (Instagram bağlı değil). Videoyu indir, Instagram'da Reels olarak paylaş; açıklamayı kopyala-yapıştır.</p>
+      <div class="cap">${esc(draft.caption)}</div>
+      <p><a href="${esc(draft.videoUrl)}" target="_blank" rel="noopener noreferrer">Videoyu indir (MP4)</a></p>
+      <p class="meta">Video bağlantısı 7 gün geçerli.</p>`;
+    return page("Videonu indir ve paylaş", body);
+  }
   if (draft.status === "rejected") {
     return page("Bu taslak reddedildi", `<p>Bu taslak paylaşılmayacak. Yarın yeni taslaklar gelecek.</p>`);
   }

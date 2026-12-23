@@ -16,12 +16,16 @@
  *  - seo.indexNow        : yapılandırıldı mı, eksik env adları, son gönderim
  *                          zamanı (lastSubmittedAt) ve SON gönderimde bildirilen
  *                          adres sayısı (lastSubmittedCount)
- *  - social              : Instagram Reels taslak durumu: onay bekleyen taslak
+ *  - social              : Instagram Reels taslak durumu: teslim yolu (mode:
+ *                          `instagram` bağlıysa, değilse `manual` = videolar
+ *                          e-posta ile sana gelir), onay bekleyen taslak
  *                          sayısı (awaitingApproval), son paylaşım zamanı
  *                          (lastPublishedAt), son hata notu (lastErrorNote),
  *                          eksik env adları (missing) ve Instagram jetonunun
  *                          tahmini kalan günü (instagram.tokenDaysLeft)
  *                          (jeton değeri asla okunmaz/yazılmaz; yalnız özeti)
+ *                          Instagram env'leri boşsa `manual` mod geçerlidir;
+ *                          bu durum hata değildir ve `ok` değerini düşürmez.
  *
  * Hata fırlatmaz. Tablo/sütun yoksa (migration bekliyor) veya Supabase yoksa
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
@@ -103,7 +107,9 @@ export type GrowthHealth = {
   };
   social: {
     ok: boolean;
-    /** Instagram + video + onay sırrı için eksik ortam değişkeni ADLARI. */
+    /** `instagram`: onayla Instagram'a gider; `manual`: video e-posta ile sana gelir, sen paylaşırsın. */
+    mode: "instagram" | "manual";
+    /** Video + (Instagram bağlıysa) onay sırrı için eksik ortam değişkeni ADLARI. */
     missing: string[];
     instagram: {
       configured: boolean;
@@ -238,9 +244,10 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
   const indexNowStatus = indexNowConfigStatus(env);
   const igStatus = instagramConfigStatus(env);
   const videoStatus = json2VideoConfigStatus(env);
-  const approvalMissing = socialApprovalSecret(env) === null;
+  // Elle paylaşım modunda (Instagram bağlı değil) onay imzasına gerek yoktur.
+  const manualMode = !igStatus.configured;
+  const approvalMissing = !manualMode && socialApprovalSecret(env) === null;
   const socialMissing = [
-    ...igStatus.missing,
     ...videoStatus.missing,
     ...(approvalMissing ? ["SOCIAL_APPROVAL_SECRET"] : []),
   ];
@@ -276,6 +283,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     },
     social: {
       ok: false,
+      mode: manualMode ? "manual" : "instagram",
       missing: socialMissing,
       instagram: {
         configured: igStatus.configured,
@@ -284,7 +292,8 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
         tokenExpiresAt: tokenBase.tokenExpiresAt,
         tokenEstimateBasis: tokenBase.tokenEstimateBasis,
         tokenNote: tokenBase.tokenNote,
-        note: igStatus.note,
+        // Instagram bağlı değilse bu bir hata değildir: videolar e-posta ile gelir.
+        note: manualMode ? null : igStatus.note,
       },
       video: {
         configured: videoStatus.configured,
@@ -308,7 +317,6 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     out.social.note =
       out.social.instagram.note ?? out.social.video.note ?? approvalNote ?? socialReadNote;
   };
-
   let client: Client | null = null;
   try {
     client = await readClient();
