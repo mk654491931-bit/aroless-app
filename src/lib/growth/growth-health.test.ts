@@ -179,19 +179,20 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     vi.stubEnv("CRON_SECRET", "");
     vi.stubEnv("JOB_WORKER_SECRET", "worker-secret");
     const workerOnly = await growthHealth({ now: NOW });
-    expect(workerOnly.cron).toEqual({
-      configured: true,
-      secrets: ["JOB_WORKER_SECRET"],
-      vercelCronReady: false,
-    });
+    expect(workerOnly.cron.configured).toBe(true);
+    expect(workerOnly.cron.secrets).toEqual(["JOB_WORKER_SECRET"]);
+    expect(workerOnly.cron.vercelCronReady).toBe(false);
+    expect(workerOnly.cron.fingerprints["JOB_WORKER_SECRET"]).toMatch(/^[0-9a-f]{8}$/);
 
     vi.stubEnv("CRON_SECRET", "cron-secret");
     const both = await growthHealth({ now: NOW });
-    expect(both.cron).toEqual({
-      configured: true,
-      secrets: ["CRON_SECRET", "JOB_WORKER_SECRET"],
-      vercelCronReady: true,
-    });
+    expect(both.cron.configured).toBe(true);
+    expect(both.cron.secrets).toEqual(["CRON_SECRET", "JOB_WORKER_SECRET"]);
+    expect(both.cron.vercelCronReady).toBe(true);
+    expect(Object.keys(both.cron.fingerprints)).toEqual(["CRON_SECRET", "JOB_WORKER_SECRET"]);
+    expect(both.cron.fingerprints["CRON_SECRET"]).not.toBe(
+      both.cron.fingerprints["JOB_WORKER_SECRET"],
+    );
     // Değerler yanıta sızmaz.
     expect(JSON.stringify(both)).not.toContain("cron-secret");
     expect(JSON.stringify(both)).not.toContain("worker-secret");

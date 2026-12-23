@@ -34,6 +34,7 @@
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
  */
 
+import { createHash } from "node:crypto";
 import type { Database } from "@/integrations/supabase/types";
 import { cronConfigured, cronSecretNames } from "@/lib/cron-auth";
 import { FOLLOWUP_STEP_COUNT } from "./followup";
@@ -64,10 +65,12 @@ export const GROWTH_HEALTH_LOOKBACK_DAYS = 21;
 
 export type GrowthHealth = {
   ok: boolean;
-  /** Zamanlanmış iş sırları: yalnız ADLAR (değer asla yazılmaz). */
+  /** Zamanlanmış iş sırları: yalnız ADLAR ve kısa parmak izleri (değer asla yazılmaz). */
   cron: {
     configured: boolean;
     secrets: string[];
+    /** Sır başına SHA-256'nın ilk 8 hanesi; yerelde aynı değerle karşılaştırmak için. */
+    fingerprints: Record<string, string>;
     /** Vercel'in otomatik günlük cron'u yalnız CRON_SECRET adlı değişkeni gönderir. */
     vercelCronReady: boolean;
   };
@@ -267,11 +270,18 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     : null;
   const tokenBase = await instagramTokenHealth(env, { tokenHash: null, firstSeenAt: null }, now);
   let socialReadNote: string | null = null;
+  const cronSecrets = cronSecretNames(env);
+  const cronFingerprints: Record<string, string> = {};
+  for (const name of cronSecrets) {
+    const value = String(env[name as "CRON_SECRET" | "JOB_WORKER_SECRET"] ?? "").trim();
+    cronFingerprints[name] = createHash("sha256").update(value, "utf8").digest("hex").slice(0, 8);
+  }
   const out: GrowthHealth = {
     ok: false,
     cron: {
       configured: cronConfigured(env),
-      secrets: cronSecretNames(env),
+      secrets: cronSecrets,
+      fingerprints: cronFingerprints,
       vercelCronReady: Boolean(String(env["CRON_SECRET"] ?? "").trim()),
     },
     followups: { pending: null, scheduled: null, lastSentAt: null, note: null },
