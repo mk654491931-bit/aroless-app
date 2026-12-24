@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 12;
+export const SOCIAL_MOVIE_VERSION = 13;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -400,22 +400,24 @@ export function buildSocialDraft(
   const spokenSite = tr ? "Aroless nokta tek" : "Aroless dot tech";
   const spoken = spokenDelta(best.momentumPct, locale);
   const hasPlatforms = !!platforms && platforms.length > 0;
+  // Seslendirme sakin, sıcak ve ayrıntılıdır: ünlem yok, kısa cümleler yok;
+  // ürün, ölçülen talep, tahmini fiyat/marj, platform kârı ve kapanış anlatılır.
   const narration = tr
     ? [
-        `${spokenAi} bugün ne buldu? İşte cevabı!`,
-        `${displayName}. 30 günde talep ${spoken}.${priceSpoken}`,
+        `${spokenAi} bugün ne buldu? Ürünü ve sayıları birlikte inceleyelim.`,
+        `Bugünün ürünü ${displayName}. Son 30 günde talep ${spoken}.${priceSpoken}${hasPrice ? " Talep ölçüldü; fiyat ve marj tahminidir." : " Talep ölçüldü."}`,
         hasPlatforms
-          ? `Arama verisi son 30 gün. Platform başına ${profitSpoken} kalır.`
-          : "Arama verisi son 30 gün.",
-        `E-ticaret otomasyonu için tam analiz: ${spokenSite}.`,
+          ? `Bu değişim son 30 günlük arama verisinden ölçüldü. Platform başına ${profitSpoken} kalıyor; komisyon düşülmüş haliyle.`
+          : "Bu değişim son 30 günlük arama verisinden ölçüldü.",
+        `Bunu elle araştırmak yaklaşık 6 saat sürüyor. Aroless ile yaklaşık 5 dakikada bulabilirsin. Tam analiz için ${spokenSite}.`,
       ]
     : [
-        `What did ${spokenAi} find today? Here is the answer!`,
-        `${displayName}. Demand in 30 days: ${spoken}.${priceSpoken}`,
+        `What did ${spokenAi} find today? Let's look at the product and the numbers together.`,
+        `Today's product is ${displayName}. Demand in 30 days: ${spoken}.${priceSpoken}${hasPrice ? " Demand is measured; price and margin are estimates." : " Demand is measured."}`,
         hasPlatforms
-          ? `Search data for the last 30 days. Estimated profit per sale by platform: ${profitSpokenEn}.`
-          : "Search data for the last 30 days.",
-        `Full analysis for e-commerce automation: ${spokenSite}.`,
+          ? `This change is measured from the last 30 days of search data. Estimated profit per sale by platform: ${profitSpokenEn}, after fees.`
+          : "This change is measured from the last 30 days of search data.",
+        `Finding this by hand takes about 6 hours. With Aroless, it takes about 5 minutes. Full analysis for e-commerce automation: ${spokenSite}.`,
       ];
 
   return {
@@ -529,13 +531,14 @@ function textElement(opts: {
 /**
  * Sahne seslendirmesi: Türkçe erkek ElevenLabs (Jason) ya da İngilizce kadın
  * Azure (Emma) sesi. Türkçe ses düz metin alır (ElevenLabs SSML okumaz);
- * doğal ve sakin kalsın diye hız hafif yavaş (0.95), stabilite yüksek, stil
- * düşük tutulur ve konuşmacı yükseltmesi kapalıdır. İngilizce ses SSML ile
- * hızlandırılıp perdesi yükseltilir.
+ * heyecanlı değil, sakin, sıcak ve doğal okunsun diye hız hafif yavaş (0.95),
+ * stabilite yüksek (0.75), stil çok düşük (0.05) tutulur ve konuşmacı
+ * yükseltmesi kapalıdır. Türkçe cümleler arasında daha çok nefes payı vardır
+ * (başta 0.3s, sonda 0.5s). İngilizce ses SSML ile hızlandırılıp perdesi
+ * yükseltilir.
  *
- * Ses, sahne başında kısa bir nefes payıyla (0.25s) başlar ve cümle bitince
- * 0.4s ek süre kalır. Sahnelerin süresi -1 (otomatik) olduğu için sahne her
- * zaman seslendirmenin tamamını kapsar; kelimeler kesilmez.
+ * Sahnelerin süresi -1 (otomatik) olduğu için sahne her zaman seslendirmenin
+ * tamamını kapsar; kelimeler kesilmez.
  */
 function voiceElement(text: string, locale: SocialLocale): Record<string, unknown> {
   if (locale === "tr") {
@@ -545,17 +548,17 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
       model: "elevenlabs",
       voice: SOCIAL_VOICE_TR,
       speed: 0.95,
-      start: 0.25,
+      start: 0.3,
       "model-settings": {
         language_code: "tr",
         voice_settings: {
-          stability: 0.6,
+          stability: 0.75,
           similarity_boost: 0.85,
-          style: 0.15,
+          style: 0.05,
           use_speaker_boost: false,
         },
       },
-      "extra-time": 0.4,
+      "extra-time": 0.5,
     };
   }
   const spoken = text
@@ -794,7 +797,12 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         position: { position: "custom", x: 0, y: "76%", width: "100%" },
       }),
       voiceElement(
-        line(0, tr ? "Aroless yapay zekası bugün ne buldu? İşte cevabı!" : "What did Aroless ay eye find today? Here is the answer!"),
+        line(
+          0,
+          tr
+            ? "Aroless yapay zekası bugün ne buldu? Ürünü ve sayıları birlikte inceleyelim."
+            : "What did Aroless ay eye find today? Let's look at the product and the numbers together.",
+        ),
         draft.locale,
       ),
     ],
@@ -893,8 +901,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         line(
           1,
           tr
-            ? `${displayName}. 30 günde talep ${draft.stat} değişti.`
-            : `${displayName}. Demand changed in 30 days: ${draft.stat}.`,
+            ? `Bugünün ürünü ${displayName}. Son 30 günde talep ${draft.stat} değişti.`
+            : `Today's product is ${displayName}. Demand in 30 days: ${draft.stat}.`,
         ),
         draft.locale,
       ),
@@ -1073,8 +1081,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         line(
           2,
           tr
-            ? `Arama verisi son 30 gün. Talep ${draft.stat} değişti.`
-            : `Search data for the last 30 days. Demand changed ${draft.stat}.`,
+            ? `Bu değişim son 30 günlük arama verisinden ölçüldü. Talep ${draft.stat} değişti.`
+            : `This change is measured from the last 30 days of search data. Demand changed ${draft.stat}.`,
         ),
         draft.locale,
       ),
@@ -1146,8 +1154,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         line(
           3,
           tr
-            ? "E-ticaret otomasyonu için tam analiz: Aroless nokta tek."
-            : "Full analysis for e-commerce automation: Aroless dot tech.",
+            ? "Bunu elle araştırmak yaklaşık 6 saat sürüyor. Aroless ile yaklaşık 5 dakikada bulabilirsin. Tam analiz için Aroless nokta tek."
+            : "Finding this by hand takes about 6 hours. With Aroless, it takes about 5 minutes. Full analysis for e-commerce automation: Aroless dot tech.",
         ),
         draft.locale,
       ),

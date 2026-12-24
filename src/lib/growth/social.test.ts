@@ -416,8 +416,9 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(Number(voice["speed"])).toBeGreaterThanOrEqual(0.9);
     expect(Number(voice["speed"])).toBeLessThanOrEqual(1);
     const vs = (voice["model-settings"] as AnyRecord)["voice_settings"] as AnyRecord;
-    expect(Number(vs["stability"])).toBeGreaterThanOrEqual(0.5);
-    expect(Number(vs["style"])).toBeLessThanOrEqual(0.2);
+    // Sakin ve sıcak okunsun diye stabilite yüksek, stil çok düşük.
+    expect(Number(vs["stability"])).toBeGreaterThanOrEqual(0.7);
+    expect(Number(vs["style"])).toBeLessThanOrEqual(0.1);
     expect(vs["use_speaker_boost"]).toBe(false);
     // Sesin başında ve sonunda nefes payı var.
     expect(Number(voice["start"])).toBeGreaterThanOrEqual(0.2);
@@ -442,10 +443,14 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(tr!.caption).toContain("~5 dakika");
     expect(en!.caption).toContain("~6 hours");
     expect(en!.caption).toContain("~5 minutes");
-    // Seslendirme: kapanış cümlesi; marka okunuşu korunur.
-    expect(tr!.narration?.[3]).toContain("E-ticaret otomasyonu için tam analiz");
+    // Seslendirme: 6 saat / 5 dakika karşılaştırması ve tam analiz çağrısı; marka okunuşu korunur.
+    expect(tr!.narration?.[3]).toContain("6 saat");
+    expect(tr!.narration?.[3]).toContain("5 dakikada");
+    expect(tr!.narration?.[3]).toContain("Tam analiz için");
     expect(tr!.narration?.[3]).toContain("Aroless nokta tek");
     expect(tr!.narration?.[3]).not.toContain("Aroless AI");
+    expect(en!.narration?.[3]).toContain("6 hours");
+    expect(en!.narration?.[3]).toContain("5 minutes");
     expect(en!.narration?.[3]).toContain("Full analysis for e-commerce automation");
     expect(en!.narration?.[3]).toContain("Aroless dot tech");
     expect(en!.narration?.[3]).not.toContain("Aroless AI");
@@ -488,10 +493,13 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(tr!.platforms?.map((p) => p.profitUsd)).toEqual([7, 7, 8, 9]);
     expect(en!.platforms?.map((p) => p.profitUsd)).toEqual([8, 9, 11]);
     // Seslendirme: talep + platform kârı.
+    expect(tr!.narration?.[1]).toContain("Bugünün ürünü");
     expect(tr!.narration?.[1]).toContain("30 günde talep yüzde 25 arttı.");
-    expect(tr!.narration?.[2]).toContain("Arama verisi son 30 gün.");
+    expect(tr!.narration?.[1]).toContain("Talep ölçüldü; fiyat ve marj tahminidir.");
+    expect(tr!.narration?.[2]).toContain("son 30 günlük arama verisinden ölçüldü");
     expect(tr!.narration?.[2]).toContain("tahmini 7 ile 9 dolar");
-    expect(en!.narration?.[2]).toContain("Search data for the last 30 days.");
+    expect(tr!.narration?.[2]).toContain("komisyon düşülmüş");
+    expect(en!.narration?.[2]).toContain("last 30 days of search data");
     expect(en!.narration?.[2]).toContain("8 to 11 dollars");
 
     // Kanıt sahnesi: talep büyüklüğü + tek yatay bar grafiği + sorgu + not.
@@ -549,7 +557,7 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       NOW,
     );
     expect(noPrice.platforms).toBeNull();
-    expect(noPrice.narration?.[2]).toBe("Arama verisi son 30 gün.");
+    expect(noPrice.narration?.[2]).toBe("Bu değişim son 30 günlük arama verisinden ölçüldü.");
     const noPriceHtml = htmlOf((buildMovieJson(noPrice)["scenes"] as AnyRecord[])[2]!);
     expect(noPriceHtml).not.toContain("PLATFORM BAŞINA TAHMİNİ KÂR");
     expect(noPriceHtml).toContain("30 GÜNDE TALEP · ARTIŞ");
@@ -610,6 +618,10 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     }
     expect(draft.narration).toHaveLength(4);
     expect(draft.narration?.[0]).toContain("Aroless yapay zekası bugün ne buldu?");
+    // Anlatım sakin ve ayrıntılı: ünlem yok, kısa kuru cümle yok.
+    for (const sentence of draft.narration ?? []) expect(sentence).not.toContain("!");
+    expect(draft.narration?.[0]).toContain("birlikte inceleyelim");
+    expect((draft.narration?.[2] ?? "").length).toBeGreaterThan(70);
     expect(draft.narration?.[3]).toContain("Aroless nokta tek");
     // Arka plan müziği film düzeyinde, düşük seviyede (-24 ile -28 dB arası) çalar.
     const movieElements = movie["elements"] as AnyRecord[];
@@ -826,7 +838,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(12);
+      expect(draft.movieVersion).toBe(13);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(4);
       expect(draft.status).toBe("pending");
