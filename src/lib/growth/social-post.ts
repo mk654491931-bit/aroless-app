@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 5;
+export const SOCIAL_MOVIE_VERSION = 6;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -68,6 +68,8 @@ export type SocialDraft = {
   ctaBlock: string;
   /** Ürün sahnesi: fiyat bandı + tahmini marj etiketi (radar tahmini); veri yoksa null. */
   priceLine?: string | null;
+  /** Ürün sahnesindeki sayısal veri tablosu satırları (etiket + değer). */
+  tableRows?: { label: string; value: string }[] | null;
   /** Videoda gösterilen ürün fotoğrafı adresi (tam URL); yoksa null. */
   productImageUrl?: string | null;
   /** Seslendirme metni: sahnelerle aynı sırada 5 satır (kanca, ürün, yüzde, kanıt, çağrı). */
@@ -270,6 +272,26 @@ export function buildSocialDraft(
       : ` Price ${priceMin} to ${priceMax} dollars; estimated margin ${marginPct} percent.`
     : "";
 
+  const tableRows = tr
+    ? [
+        { label: "30 GÜNLÜK TALEP", value: stat },
+        ...(hasPrice
+          ? [
+              { label: "FİYAT BANDI", value: `$${priceMin}–${priceMax}` },
+              { label: "TAHMİNİ MARJ", value: `%${marginPct}` },
+            ]
+          : []),
+      ]
+    : [
+        { label: "30-DAY DEMAND", value: stat },
+        ...(hasPrice
+          ? [
+              { label: "PRICE BAND", value: `$${priceMin}–${priceMax}` },
+              { label: "EST. MARGIN", value: `${marginPct}%` },
+            ]
+          : []),
+      ];
+
   const caption = tr
     ? [
         hook,
@@ -334,6 +356,7 @@ export function buildSocialDraft(
     evidence,
     ctaBlock: `${cta}\n${host}`,
     priceLine,
+    tableRows,
     productImageUrl: `${base}${best.niche.photo}`,
     narration,
     movieVersion: SOCIAL_MOVIE_VERSION,
@@ -419,7 +442,7 @@ function textElement(opts: {
 }
 
 /**
- * Sahne seslendirmesi: Türkçe kadın (Emel) ya da İngilizce kadın (Emma) Azure
+ * Sahne seslendirmesi: Türkçe erkek (Ahmet) ya da İngilizce kadın (Emma) Azure
  * sesi. Ses soğuk/monoton kalmasın diye SSML ile biraz hızlandırılır ve perde
  * yükseltilir (Azure `<prosody>` destekler).
  */
@@ -433,9 +456,38 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
     type: "voice",
     text: `<prosody ${VOICE_PROSODY}>${spoken}</prosody>`,
     model: "azure",
-    voice: locale === "tr" ? "tr-TR-EmelNeural" : "en-US-EmmaMultilingualNeural",
+    voice: locale === "tr" ? "tr-TR-AhmetNeural" : "en-US-EmmaMultilingualNeural",
     "extra-time": 0.4,
   };
+}
+
+/** HTML/CSS ile çizilen grafik öğesi (veri tablosu, çubuk grafik, çıkartma). */
+function htmlElement(opts: {
+  html: string;
+  x: number | string;
+  y: number | string;
+  width: number;
+  height: number;
+  keyframes?: Record<string, unknown>[];
+  wiggle?: Record<string, unknown>;
+}): Record<string, unknown> {
+  return {
+    type: "html",
+    html: opts.html,
+    position: "custom",
+    x: opts.x,
+    y: opts.y,
+    width: opts.width,
+    height: opts.height,
+    duration: -2,
+    ...(opts.keyframes ? { keyframes: opts.keyframes } : {}),
+    ...(opts.wiggle ? { wiggle: opts.wiggle } : {}),
+  };
+}
+
+/** Yuvarlak, hafif eğik çıkartma (merak/enerji için). */
+function stickerHtml(text: string, bg: string, color: string): string {
+  return `<div style="width:200px;height:200px;box-sizing:border-box;border-radius:50%;background:${bg};border:6px solid ${COLOR_TEXT};display:flex;align-items:center;justify-content:center;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:900;line-height:1.05;color:${color};box-shadow:0 12px 34px rgba(0,0,0,0.45);">${escapeMovieText(text)}</div>`;
 }
 
 /**
@@ -524,6 +576,22 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           ]
         : []),
       pill({ text: kicker, bg: COLOR_YELLOW, color: COLOR_BG, y: "8%", rotateFrom: -8 }),
+      // Köşede dönen çıkartma.
+      htmlElement({
+        html: stickerHtml(tr ? "BUGÜN\nYENİ" : "NEW\nTODAY", COLOR_HOT, COLOR_TEXT),
+        x: 800,
+        y: 250,
+        width: 200,
+        height: 200,
+        keyframes: [
+          { time: 0.1, scale: 0.2, opacity: 0, rotate: -30 },
+          { time: 0.4, scale: 1.18, opacity: 1, rotate: 8, easing: "ease-out-back" },
+          { time: 0.58, scale: 1, rotate: 6, easing: "ease-out-cubic" },
+          { time: 1.4, rotate: -6, easing: "ease-in-out-sine" },
+          { time: 2.2, rotate: 6, easing: "ease-in-out-sine" },
+        ],
+        wiggle: { angle: 2.5, distance: 3 },
+      }),
       textElement({
         text: draft.hook,
         style: "005",
@@ -531,6 +599,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         fontSize: tr ? "12vw" : "13vw",
         color: COLOR_YELLOW,
         shadow: "0 12px 38px rgba(0,0,0,0.6)",
+        position: { position: "custom", x: 0, y: "27%", width: "100%" },
         keyframes: [
           { time: 0, scale: 0.45, rotate: -9, opacity: 0, blur: 10 },
           { time: 0.22, scale: 1.14, rotate: 4, opacity: 1, blur: 0, easing: "ease-out-back" },
@@ -587,6 +656,23 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     ],
   };
 
+  const rows = draft.tableRows?.length
+    ? draft.tableRows
+    : [{ label: tr ? "30 GÜNLÜK TALEP" : "30-DAY DEMAND", value: draft.stat }];
+  const rowsHtml = rows
+    .map(
+      (r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:${i === 0 ? "4px" : "14px"} 6px;border-bottom:1px solid rgba(255,255,255,0.12);">
+      <span style="font-size:25px;font-weight:800;letter-spacing:1px;color:#C7D2E3;">${escapeMovieText(r.label)}</span>
+      <span style="font-size:36px;font-weight:900;color:${i === 0 ? (up ? COLOR_YELLOW : COLOR_HOT) : COLOR_TEXT};">${escapeMovieText(r.value)}</span>
+    </div>`,
+    )
+    .join("");
+  const tableHtml = `<div style="width:900px;height:330px;box-sizing:border-box;padding:18px 30px;border-radius:30px;background:#0B0F1A;border:4px solid #FFE14D;font-family:Arial,Helvetica,sans-serif;">
+    <div style="font-size:19px;font-weight:800;letter-spacing:3px;color:#FFE14D;margin-bottom:4px;">${escapeMovieText(tr ? "SAYILARLA ÜRÜN" : "THE NUMBERS")}</div>
+    ${rowsHtml}
+    <div style="margin-top:10px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Talep ölçüldü · fiyat ve marj tahmini" : "Demand measured · price & margin estimated")}</div>
+  </div>`;
+
   const productScene: Record<string, unknown> = {
     "background-color": COLOR_CARD,
     duration: -1,
@@ -606,9 +692,9 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
               src: imageUrl,
               position: "custom",
               x: 90,
-              y: 300,
+              y: 225,
               width: 900,
-              height: 900,
+              height: 640,
               resize: "contain",
               anchor: "bottom-center",
               duration: -2,
@@ -641,27 +727,41 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 2.6, scale: 1, easing: "ease-in-out-sine" },
         ],
         wiggle: { angle: 1.2, distance: 3 },
-        position: { position: "custom", x: 0, y: imageUrl ? "62%" : "46%", width: "100%" },
+        position: { position: "custom", x: 0, y: imageUrl ? "45%" : "38%", width: "100%" },
       }),
-      ...(draft.priceLine
-        ? [
-            pill({
-              text: draft.priceLine,
-              bg: COLOR_YELLOW,
-              color: COLOR_BG,
-              y: imageUrl ? "77%" : "60%",
-              fontSize: "2.8vw",
-              rotateFrom: 6,
-              delay: 0.3,
-            }),
-          ]
-        : []),
+      // Sayısal veri tablosu: talep (ölçülmüş) + fiyat bandı ve marj (tahmini).
+      htmlElement({
+        html: tableHtml,
+        x: 90,
+        y: 1110,
+        width: 900,
+        height: 330,
+        keyframes: [
+          { time: 0.2, opacity: 0, scale: 0.72, rotate: -5 },
+          { time: 0.52, opacity: 1, scale: 1.04, rotate: 1, easing: "ease-out-back" },
+          { time: 0.68, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 1.6, scale: 1.02, easing: "ease-in-out-sine" },
+          { time: 2.4, scale: 1, easing: "ease-in-out-sine" },
+        ],
+      }),
       voiceElement(
         line(1, tr ? `İşte ürün: ${draft.displayName}.` : `Meet the product: ${draft.displayName}.`),
         draft.locale,
       ),
     ],
   };
+
+  const fillPct = Math.max(6, Math.min(100, Math.round(Math.abs(draft.momentumPct))));
+  const meterHtml = `<div style="width:780px;height:210px;box-sizing:border-box;padding:20px 26px;border-radius:26px;background:#0B0F1A;font-family:Arial,Helvetica,sans-serif;">
+    <div style="display:flex;justify-content:space-between;font-size:22px;font-weight:800;letter-spacing:1px;color:#C7D2E3;margin-bottom:14px;">
+      <span>${escapeMovieText(tr ? "TALEBİN 30 GÜNLÜK DEĞİŞİMİ" : "30-DAY DEMAND CHANGE")}</span>
+      <span style="color:${COLOR_YELLOW};">${escapeMovieText(draft.stat)}</span>
+    </div>
+    <div style="height:26px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;">
+      <div style="height:26px;width:${fillPct}%;border-radius:999px;background:${COLOR_YELLOW};"></div>
+    </div>
+    <div style="margin-top:12px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Çubuk uzunluğu değişimin büyüklüğünü gösterir" : "Bar length shows the size of the change")}</div>
+  </div>`;
 
   const statScene: Record<string, unknown> = {
     "background-color": COLOR_ACCENT,
@@ -706,7 +806,20 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.5, opacity: 1, scale: 1.06, easing: "ease-out-back" },
           { time: 0.68, scale: 1, easing: "ease-out-cubic" },
         ],
-        position: { position: "custom", x: 0, y: "66%", width: "100%" },
+        position: { position: "custom", x: 0, y: "62%", width: "100%" },
+      }),
+      // Değişimin büyüklüğünü gösteren çubuk (ölçülmüş yüzde).
+      htmlElement({
+        html: meterHtml,
+        x: 150,
+        y: 1370,
+        width: 780,
+        height: 210,
+        keyframes: [
+          { time: 0.15, opacity: 0, scale: 0.8 },
+          { time: 0.5, opacity: 1, scale: 1.05, easing: "ease-out-back" },
+          { time: 0.66, scale: 1, easing: "ease-out-cubic" },
+        ],
       }),
       voiceElement(
         line(2, tr ? `30 günde talep ${draft.stat} değişti.` : `Demand changed in 30 days: ${draft.stat}.`),
@@ -806,7 +919,22 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.3, opacity: 1, scale: 1.08, rotate: 1, easing: "ease-out-back" },
           { time: 0.46, scale: 1, rotate: 0, easing: "ease-out-cubic" },
         ],
-        position: { position: "custom", x: 0, y: "20%", width: "100%" },
+        position: { position: "custom", x: 0, y: "22%", width: "100%" },
+      }),
+      htmlElement({
+        html: stickerHtml(tr ? "HER GÜN\nYENİ" : "NEW\nDAILY", COLOR_HOT, COLOR_TEXT),
+        x: 810,
+        y: 170,
+        width: 200,
+        height: 200,
+        keyframes: [
+          { time: 0.15, scale: 0.2, opacity: 0, rotate: -28 },
+          { time: 0.45, scale: 1.18, opacity: 1, rotate: 8, easing: "ease-out-back" },
+          { time: 0.62, scale: 1, rotate: 6, easing: "ease-out-cubic" },
+          { time: 1.5, rotate: -6, easing: "ease-in-out-sine" },
+          { time: 2.3, rotate: 6, easing: "ease-in-out-sine" },
+        ],
+        wiggle: { angle: 2.5, distance: 3 },
       }),
       textElement({
         text: "aroless.tech",
@@ -918,6 +1046,17 @@ export function parseSocialQueue(value: unknown): SocialQueue {
     drafts: raw.filter(isDraft).map((d) => ({
       ...d,
       priceLine: typeof d.priceLine === "string" ? d.priceLine : null,
+      tableRows: Array.isArray(d.tableRows)
+        ? d.tableRows
+            .filter(
+              (r): r is { label: string; value: string } =>
+                !!r &&
+                typeof r === "object" &&
+                typeof (r as Record<string, unknown>)["label"] === "string" &&
+                typeof (r as Record<string, unknown>)["value"] === "string",
+            )
+            .map((r) => ({ label: r.label, value: r.value }))
+        : null,
       productImageUrl: typeof d.productImageUrl === "string" ? d.productImageUrl : null,
       narration: Array.isArray(d.narration)
         ? d.narration.filter((v): v is string => typeof v === "string")

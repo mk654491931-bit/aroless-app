@@ -305,7 +305,9 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     const movie = buildMovieJson(tr!);
     const json = JSON.stringify(movie);
     const scenes = movie["scenes"] as AnyRecord[];
-    expect(json).toContain("FİYAT $19–39 · TAHMİNİ MARJ %42");
+    // Fiyat ve marj artık ürün sahnesindeki veri tablosunda gösterilir.
+    expect(json).toContain("$19–39");
+    expect(json).toContain("%42");
     expect(json).toContain("1/3 · İŞTE ÜRÜN");
     expect(json).toContain("2/3 · SON 30 GÜN");
     expect(json).toContain("3/3 · ARAMA VERİSİ");
@@ -320,7 +322,10 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(Number(hookFrames[0]!["blur"])).toBeGreaterThanOrEqual(12);
     // İngilizce video da aynı geliştirmeleri taşır.
     const enJson = JSON.stringify(buildMovieJson(en!));
-    expect(enJson).toContain("PRICE $19–39 · EST. MARGIN 42%");
+    expect(enJson).toContain("PRICE BAND");
+    expect(enJson).toContain("EST. MARGIN");
+    expect(enJson).toContain("$19–39");
+    expect(enJson).toContain("42%");
     expect(enJson).toContain("1/3 · MEET THE PRODUCT");
     expect(enJson).toContain("SAVE &amp; SHARE");
     expect(enJson).toContain("DEMAND UP IN 30 DAYS");
@@ -330,6 +335,63 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     // Eski kuyruk kaydında priceLine null olur.
     const old = parseSocialQueue({ drafts: [{ ...tr!, priceLine: undefined }] }).drafts[0]!;
     expect(old.priceLine).toBeNull();
+  });
+
+  it("v6: Türkçe erkek ses, sayısal veri tablosu, çubuk grafik ve çıkartmalar", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    expect(tr!.tableRows?.map((r) => r.label)).toEqual([
+      "30 GÜNLÜK TALEP",
+      "FİYAT BANDI",
+      "TAHMİNİ MARJ",
+    ]);
+    expect(tr!.tableRows?.map((r) => r.value)).toEqual(["+25%", "$19–39", "%42"]);
+    expect(en!.tableRows?.map((r) => r.label)).toEqual(["30-DAY DEMAND", "PRICE BAND", "EST. MARGIN"]);
+    expect(en!.tableRows?.map((r) => r.value)).toEqual(["+25%", "$19–39", "42%"]);
+    // Veri yoksa tablo yalnız ölçülmüş talep satırını taşır.
+    const noPrice = buildSocialDraft(
+      { ...pickBestMeasuredNiche([row(fan, 25)])!, priceMinUsd: 0, priceMaxUsd: 0 },
+      "tr",
+      DAY,
+      BASE,
+      NOW,
+    );
+    expect(noPrice.tableRows).toHaveLength(1);
+
+    const movie = buildMovieJson(tr!);
+    const json = JSON.stringify(movie);
+    const scenes = movie["scenes"] as AnyRecord[];
+    const htmlOf = (scene: AnyRecord) =>
+      (scene["elements"] as AnyRecord[])
+        .filter((e) => e["type"] === "html")
+        .map((e) => String(e["html"] ?? ""))
+        .join("\n");
+    // Ürün sahnesinde sayısal veri tablosu var.
+    const productHtml = htmlOf(scenes[1]!);
+    expect(productHtml).toContain("SAYILARLA ÜRÜN");
+    expect(productHtml).toContain("30 GÜNLÜK TALEP");
+    expect(productHtml).toContain("+25%");
+    expect(productHtml).toContain("$19–39");
+    expect(productHtml).toContain("%42");
+    expect(productHtml).toContain("Talep ölçüldü · fiyat ve marj tahmini");
+    // Yüzde sahnesinde çubuk grafik var; çubuk yüzdeyle orantılı.
+    const statHtml = htmlOf(scenes[2]!);
+    expect(statHtml).toContain("width:25%");
+    expect(statHtml).toContain("TALEBİN 30 GÜNLÜK DEĞİŞİMİ");
+    // 1. ve son sahnede çıkartma var.
+    expect(htmlOf(scenes[0]!)).toContain("BUGÜN");
+    expect(htmlOf(scenes[4]!)).toContain("HER GÜN");
+    expect(json).toContain("tr-TR-AhmetNeural");
+    // Kötü niyetli metin HTML'e kaçırılır.
+    const unsafe = buildMovieJson({ ...tr!, tableRows: [{ label: "<b>x</b>", value: "<script>" }] });
+    const unsafeHtml = htmlOf((unsafe["scenes"] as AnyRecord[])[1]!);
+    expect(unsafeHtml).not.toContain("<script>");
+    expect(unsafeHtml).toContain("&lt;b&gt;x&lt;/b&gt;");
+    // Eski kuyruk kaydında tablo satırı yok (null) → yalnız talep satırına düşer.
+    const old = parseSocialQueue({ drafts: [{ ...tr!, tableRows: undefined }] }).drafts[0]!;
+    expect(old.tableRows).toBeNull();
+    const fallback = JSON.stringify(buildMovieJson(old));
+    expect(fallback).toContain("30 GÜNLÜK TALEP");
+    expect(fallback).not.toContain("$19–39");
   });
 
   it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
@@ -354,7 +416,8 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       const voice = elements.find((e) => e["type"] === "voice");
       expect(voice).toBeDefined();
       expect(voice!["model"]).toBe("azure");
-      expect(voice!["voice"]).toBe("tr-TR-EmelNeural");
+      // Türkçe ses erkek (Ahmet).
+      expect(voice!["voice"]).toBe("tr-TR-AhmetNeural");
       const voiceText = String(voice!["text"]);
       // Ses daha canlı olsun diye SSML hız + perde ayarı sarılıdır.
       expect(voiceText.startsWith("<prosody ")).toBe(true);
@@ -585,7 +648,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(5);
+      expect(draft.movieVersion).toBe(6);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
