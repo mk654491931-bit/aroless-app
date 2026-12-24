@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 4;
+export const SOCIAL_MOVIE_VERSION = 5;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -66,6 +66,8 @@ export type SocialDraft = {
   evidence: string;
   /** Video son sahne: çağrı + adres (satır sonu ile). */
   ctaBlock: string;
+  /** Ürün sahnesi: fiyat bandı + tahmini marj etiketi (radar tahmini); veri yoksa null. */
+  priceLine?: string | null;
   /** Videoda gösterilen ürün fotoğrafı adresi (tam URL); yoksa null. */
   productImageUrl?: string | null;
   /** Seslendirme metni: sahnelerle aynı sırada 5 satır (kanca, ürün, yüzde, kanıt, çağrı). */
@@ -100,6 +102,10 @@ export type BestMeasuredNiche = {
   sourceLabel: string;
   /** İngilizce kaynak adı (Wikipedia görüntülenme → Wikipedia views). */
   sourceLabelEn: string;
+  /** Radar tahmini: fiyat bandı (USD) ve tahmini marj (%). */
+  priceMinUsd: number;
+  priceMaxUsd: number;
+  marginPct: number;
 };
 
 /**
@@ -181,6 +187,9 @@ export function pickBestMeasuredNiche(rows: NicheRadarRow[]): BestMeasuredNiche 
         sourceLabelEn: snap.sourceLabel.toLowerCase().includes("wikipedia")
           ? "Wikipedia views"
           : "Google Trends",
+        priceMinUsd: snap.priceMinUsd,
+        priceMaxUsd: snap.priceMaxUsd,
+        marginPct: snap.marginPct,
       };
       if (isBetter(candidate, best)) best = candidate;
     }
@@ -245,22 +254,44 @@ export function buildSocialDraft(
     ? `“${best.keyword}”\nAroless AI · son ölçüm ${best.latestDay}`
     : `“${best.keyword}”\nAroless AI · latest ${best.latestDay}`;
 
+  // Fiyat bandı ve marj radarın tahminidir; videoda "tahmini" diye yazılır.
+  const priceMin = Math.round(best.priceMinUsd * 100) / 100;
+  const priceMax = Math.round(best.priceMaxUsd * 100) / 100;
+  const marginPct = Math.round(best.marginPct);
+  const hasPrice = priceMin > 0 && priceMax > 0;
+  const priceLine = hasPrice
+    ? tr
+      ? `FİYAT $${priceMin}–${priceMax} · TAHMİNİ MARJ %${marginPct}`
+      : `PRICE $${priceMin}–${priceMax} · EST. MARGIN ${marginPct}%`
+    : null;
+  const priceSpoken = hasPrice
+    ? tr
+      ? ` Fiyat ${priceMin} ile ${priceMax} dolar arası; tahmini marj yüzde ${marginPct}.`
+      : ` Price ${priceMin} to ${priceMax} dollars; estimated margin ${marginPct} percent.`
+    : "";
+
   const caption = tr
     ? [
-        `🔥 Aroless AI buldu: ${nicheName} talebi 30 günde ${stat} değişti (son ölçüm ${best.latestDay}).`,
+        hook,
         "",
-        "Yükselen her ürün kâr getirmez. Bu nişin fiyat bandı ve tahmini marjı da sayfada; talep verisi Aroless AI tarafından gerçek arama verisinden ölçülür.",
+        `🔥 Aroless AI'ın bugün bulduğu ürün: ${nicheName}. 30 günlük talep değişimi ${stat} (son ölçüm ${best.latestDay}).`,
         "",
+        "Fiyat bandı ve tahmini marj analiz sayfasında; talep verisi Aroless AI tarafından gerçek arama verisinden ölçülür.",
+        "",
+        "💾 Kaydet, sonra bakmak için sakla.",
         `👉 Analizi gör: ${url}`,
         `💡 Kârını ücretsiz hesapla: ${base}/tools/profit-calculator`,
         "",
         hashtags.map((h) => `#${h}`).join(" "),
       ].join("\n")
     : [
-        `🔥 Found by Aroless AI: demand for ${displayName} moved ${stat} in 30 ${dayWord} (latest ${best.latestDay}).`,
+        hook,
         "",
-        "Not every rising product makes money. The price band and estimated margin are on the page too; the demand data is measured by Aroless AI from real search data.",
+        `🔥 Found by Aroless AI: ${displayName}. Demand moved ${stat} in 30 ${dayWord} (latest ${best.latestDay}).`,
         "",
+        "The price band and estimated margin are on the page; the demand data is measured by Aroless AI from real search data.",
+        "",
+        "💾 Save this video for later.",
         `👉 See the analysis: ${url}`,
         `💡 Check your margin for free: ${base}/tools/profit-calculator`,
         "",
@@ -275,16 +306,16 @@ export function buildSocialDraft(
   const narration = tr
     ? [
         `${spokenAi} bugün ne buldu? İşte cevabı!`,
-        `İşte ürün: ${displayName}.`,
+        `İşte ürün: ${displayName}.${priceSpoken}`,
         `30 günde talep ${spoken}.`,
-        `${spokenAi} ile ölçüldü. Fiyat ve tahmini marj analiz sayfasında.`,
+        `${spokenAi} ile ölçüldü. Tüm analiz sayfada.`,
         `Bunun gibi daha fazla ürün için ${spokenSite}.`,
       ]
     : [
         `What did ${spokenAi} find today? Here is the answer!`,
-        `Meet the product: ${displayName}.`,
+        `Meet the product: ${displayName}.${priceSpoken}`,
         `Demand in 30 days: ${spoken}.`,
-        `Measured with ${spokenAi} data. Price and estimated margin are on the analysis page.`,
+        `Measured with ${spokenAi} data. Full analysis is on the page.`,
         `For more products like this, go to ${spokenSite}.`,
       ];
 
@@ -302,6 +333,7 @@ export function buildSocialDraft(
     displayName,
     evidence,
     ctaBlock: `${cta}\n${host}`,
+    priceLine,
     productImageUrl: `${base}${best.niche.photo}`,
     narration,
     movieVersion: SOCIAL_MOVIE_VERSION,
@@ -414,8 +446,15 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
  */
 export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
   const tr = draft.locale === "tr";
+  const up = draft.momentumPct >= 0;
   const kicker = tr ? "AROLESS AI BULDU" : "FOUND BY AROLESS AI";
-  const subLine = tr ? "30 GÜNDE TALEP DEĞİŞİMİ" : "30-DAY DEMAND CHANGE";
+  const subLine = up
+    ? tr
+      ? "30 GÜNDE TALEP ARTTI"
+      : "DEMAND UP IN 30 DAYS"
+    : tr
+      ? "30 GÜNDE TALEP DÜŞTÜ"
+      : "DEMAND DOWN IN 30 DAYS";
   const ctaTop = tr ? "BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN" : "MORE PRODUCTS LIKE THIS AT";
   const line = (i: number, fallback: string) => draft.narration?.[i] || fallback;
   const image = (draft.productImageUrl ?? "").trim();
@@ -463,6 +502,27 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     "background-color": COLOR_BG,
     duration: -1,
     elements: [
+      // Ürünün bulanık ön izlemesi: merak uyandırır, yazının arkasında durur.
+      ...(imageUrl
+        ? [
+            {
+              type: "image",
+              src: imageUrl,
+              position: "custom",
+              x: 190,
+              y: 520,
+              width: 700,
+              height: 700,
+              resize: "contain",
+              duration: -2,
+              keyframes: [
+                { time: 0, opacity: 0, scale: 0.6, rotate: -12, blur: 18 },
+                { time: 0.5, opacity: 0.32, scale: 1, rotate: -4, blur: 16, easing: "ease-out-cubic" },
+                { time: 3.2, opacity: 0.32, scale: 1.08, rotate: 5, blur: 14, easing: "ease-in-out-sine" },
+              ],
+            },
+          ]
+        : []),
       pill({ text: kicker, bg: COLOR_YELLOW, color: COLOR_BG, y: "8%", rotateFrom: -8 }),
       textElement({
         text: draft.hook,
@@ -533,7 +593,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     transition: { style: "circleopen", duration: 0.5 },
     elements: [
       pill({
-        text: tr ? "İŞTE ÜRÜN" : "MEET THE PRODUCT",
+        text: tr ? "1/3 · İŞTE ÜRÜN" : "1/3 · MEET THE PRODUCT",
         bg: COLOR_YELLOW,
         color: COLOR_BG,
         y: "8%",
@@ -581,8 +641,21 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 2.6, scale: 1, easing: "ease-in-out-sine" },
         ],
         wiggle: { angle: 1.2, distance: 3 },
-        position: { position: "custom", x: 0, y: imageUrl ? "71%" : "50%", width: "100%" },
+        position: { position: "custom", x: 0, y: imageUrl ? "62%" : "46%", width: "100%" },
       }),
+      ...(draft.priceLine
+        ? [
+            pill({
+              text: draft.priceLine,
+              bg: COLOR_YELLOW,
+              color: COLOR_BG,
+              y: imageUrl ? "77%" : "60%",
+              fontSize: "2.8vw",
+              rotateFrom: 6,
+              delay: 0.3,
+            }),
+          ]
+        : []),
       voiceElement(
         line(1, tr ? `İşte ürün: ${draft.displayName}.` : `Meet the product: ${draft.displayName}.`),
         draft.locale,
@@ -596,7 +669,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     transition: { style: "slideup", duration: 0.4 },
     elements: [
       pill({
-        text: tr ? "SON 30 GÜN" : "LAST 30 DAYS",
+        text: tr ? "2/3 · SON 30 GÜN" : "2/3 · LAST 30 DAYS",
         bg: COLOR_BG,
         color: COLOR_TEXT,
         y: "12%",
@@ -648,7 +721,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     transition: { style: "slideleft", duration: 0.4 },
     elements: [
       pill({
-        text: tr ? "ARAMA VERİSİ" : "SEARCH DATA",
+        text: tr ? "3/3 · ARAMA VERİSİ" : "3/3 · SEARCH DATA",
         bg: COLOR_YELLOW,
         color: COLOR_BG,
         y: "12%",
@@ -695,7 +768,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         position: { position: "custom", x: 0, y: "64%", width: "100%" },
       }),
       textElement({
-        text: tr ? "Fiyat + tahmini marj sayfada" : "Price + est. margin on the page",
+        text: tr ? "Analizin tamamı sayfada" : "Full analysis on the page",
         style: "001",
         fontFamily: "Roboto",
         fontSize: "3.2vw",
@@ -758,9 +831,18 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         text: tr ? "HEMEN İNCELE" : "CHECK IT OUT",
         bg: COLOR_BG,
         color: COLOR_YELLOW,
-        y: "60%",
+        y: "58%",
         rotateFrom: -6,
         delay: 0.4,
+      }),
+      pill({
+        text: tr ? "KAYDET · PAYLAŞ" : "SAVE & SHARE",
+        bg: COLOR_HOT,
+        color: COLOR_TEXT,
+        y: "80%",
+        fontSize: "2.8vw",
+        rotateFrom: 6,
+        delay: 0.6,
       }),
       textElement({
         text: tr ? "Aroless AI · her gün yeni ürün" : "Aroless AI · new products daily",
@@ -775,7 +857,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.85, opacity: 1, scale: 1.05, easing: "ease-out-back" },
           { time: 1.0, scale: 1, easing: "ease-out-cubic" },
         ],
-        position: { position: "custom", x: 0, y: "72%", width: "100%" },
+        position: { position: "custom", x: 0, y: "70%", width: "100%" },
       }),
       voiceElement(
         line(
@@ -835,6 +917,7 @@ export function parseSocialQueue(value: unknown): SocialQueue {
   return {
     drafts: raw.filter(isDraft).map((d) => ({
       ...d,
+      priceLine: typeof d.priceLine === "string" ? d.priceLine : null,
       productImageUrl: typeof d.productImageUrl === "string" ? d.productImageUrl : null,
       narration: Array.isArray(d.narration)
         ? d.narration.filter((v): v is string => typeof v === "string")

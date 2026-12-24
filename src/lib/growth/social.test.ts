@@ -290,6 +290,48 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(buildSocialDrafts([], DAY, BASE, NOW)).toEqual([]);
   });
 
+  it("v5 geliştirmeleri: fiyat etiketi, ön izleme, adım göstergesi, yön ve kaydet çağrısı", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    expect(tr!.priceLine).toBe("FİYAT $19–39 · TAHMİNİ MARJ %42");
+    expect(en!.priceLine).toBe("PRICE $19–39 · EST. MARGIN 42%");
+    expect(tr!.narration?.[1]).toContain("tahmini marj yüzde 42");
+    expect(en!.narration?.[1]).toContain("estimated margin 42 percent");
+    // Açıklama kanca sorusuyla başlar ve kaydet çağrısı taşır.
+    expect(tr!.caption.startsWith(tr!.hook)).toBe(true);
+    expect(en!.caption.startsWith(en!.hook)).toBe(true);
+    expect(tr!.caption).toContain("Kaydet");
+    expect(en!.caption).toContain("Save this video");
+
+    const movie = buildMovieJson(tr!);
+    const json = JSON.stringify(movie);
+    const scenes = movie["scenes"] as AnyRecord[];
+    expect(json).toContain("FİYAT $19–39 · TAHMİNİ MARJ %42");
+    expect(json).toContain("1/3 · İŞTE ÜRÜN");
+    expect(json).toContain("2/3 · SON 30 GÜN");
+    expect(json).toContain("3/3 · ARAMA VERİSİ");
+    expect(json).toContain("30 GÜNDE TALEP ARTTI");
+    expect(json).toContain("KAYDET · PAYLAŞ");
+    // 1. sahnede ürünün bulanık ön izlemesi var.
+    const hookImage = (scenes[0]!["elements"] as AnyRecord[]).find((e) => e["type"] === "image");
+    expect(hookImage).toBeDefined();
+    expect(hookImage!["src"]).toBe(`${BASE}${fan.photo}`);
+    const hookFrames = hookImage!["keyframes"] as AnyRecord[];
+    expect(Number(hookFrames[1]!["opacity"])).toBeLessThanOrEqual(0.4);
+    expect(Number(hookFrames[0]!["blur"])).toBeGreaterThanOrEqual(12);
+    // İngilizce video da aynı geliştirmeleri taşır.
+    const enJson = JSON.stringify(buildMovieJson(en!));
+    expect(enJson).toContain("PRICE $19–39 · EST. MARGIN 42%");
+    expect(enJson).toContain("1/3 · MEET THE PRODUCT");
+    expect(enJson).toContain("SAVE &amp; SHARE");
+    expect(enJson).toContain("DEMAND UP IN 30 DAYS");
+    // Düşen talepte yön etiketi de "düştü" der.
+    const [downTr] = buildSocialDrafts([row(fan, -12)], DAY, BASE, NOW);
+    expect(JSON.stringify(buildMovieJson(downTr!))).toContain("30 GÜNDE TALEP DÜŞTÜ");
+    // Eski kuyruk kaydında priceLine null olur.
+    const old = parseSocialQueue({ drafts: [{ ...tr!, priceLine: undefined }] }).drafts[0]!;
+    expect(old.priceLine).toBeNull();
+  });
+
   it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
     const draft = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "tr", DAY, BASE, NOW);
     const unsafe: SocialDraft = { ...draft, hook: "<b>TEST & DENEME</b>" };
@@ -543,7 +585,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(4);
+      expect(draft.movieVersion).toBe(5);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
