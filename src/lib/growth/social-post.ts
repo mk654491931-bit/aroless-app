@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 3;
+export const SOCIAL_MOVIE_VERSION = 4;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -220,13 +220,21 @@ export function buildSocialDraft(
   const source = tr ? best.sourceLabel : best.sourceLabelEn;
   const dayWord = tr ? "gün" : "days";
 
-  const hook = tr
-    ? up
-      ? `BU ÜRÜNE TALEP ${stat} PATLADI!`
-      : `BU ÜRÜNÜN TALEBİ ${stat} DÜŞTÜ!`
-    : up
-      ? `DEMAND FOR THIS PRODUCT JUMPED ${stat}!`
-      : `DEMAND FOR THIS PRODUCT DROPPED ${stat}!`;
+  // Kanca: merak uyandıran soru. Gün numarasına göre üç soru biçimi dönüşümlü
+  // kullanılır; hepsi izleyiciyi cevabı görmeye çeker.
+  const hookIndex = Number(day.slice(8, 10)) % 3;
+  const hookVariants = tr
+    ? [
+        "AROLESS YAPAY ZEKASI BUGÜN NE BULDU?",
+        "BUGÜN AROLESS'TE NE VAR?",
+        up ? `TALEBİ ${stat} FIRLAYAN ÜRÜN HANGİSİ?` : `TALEBİ ${stat} DÜŞEN ÜRÜN HANGİSİ?`,
+      ]
+    : [
+        "WHAT DID AROLESS AI FIND TODAY?",
+        "WHAT'S NEW ON AROLESS TODAY?",
+        up ? `WHICH PRODUCT JUMPED ${stat}?` : `WHICH PRODUCT DROPPED ${stat}?`,
+      ];
+  const hook = hookVariants[hookIndex] ?? hookVariants[0]!;
 
   const cta = tr
     ? "BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN"
@@ -261,19 +269,19 @@ export function buildSocialDraft(
 
   // Seslendirme yazımı: "AI" harf harf okununca ("A-İ-İ") bozuk duyulduğu için
   // marka, okunuşuyla yazılır. Ekranda yine "Aroless AI" görünür.
-  const spokenAi = tr ? "Aroless ey ay" : "Aroless ay eye";
+  const spokenAi = tr ? "Aroless yapay zekası" : "Aroless ay eye";
   const spokenSite = tr ? "Aroless nokta tek" : "Aroless dot tech";
   const spoken = spokenDelta(best.momentumPct, locale);
   const narration = tr
     ? [
-        `${spokenAi} bu ürünü buldu! Talep 30 günde ${spoken}.`,
+        `${spokenAi} bugün ne buldu? İşte cevabı!`,
         `İşte ürün: ${displayName}.`,
         `30 günde talep ${spoken}.`,
         `${spokenAi} ile ölçüldü. Fiyat ve tahmini marj analiz sayfasında.`,
         `Bunun gibi daha fazla ürün için ${spokenSite}.`,
       ]
     : [
-        `${spokenAi} found this product! Demand moved ${spoken} in 30 days.`,
+        `What did ${spokenAi} find today? Here is the answer!`,
         `Meet the product: ${displayName}.`,
         `Demand in 30 days: ${spoken}.`,
         `Measured with ${spokenAi} data. Price and estimated margin are on the analysis page.`,
@@ -460,7 +468,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         text: draft.hook,
         style: "005",
         fontFamily: "Anton",
-        fontSize: "13vw",
+        fontSize: tr ? "12vw" : "13vw",
         color: COLOR_YELLOW,
         shadow: "0 12px 38px rgba(0,0,0,0.6)",
         keyframes: [
@@ -476,15 +484,44 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         wiggle: { angle: 1.8, distance: 4 },
       }),
       pill({
-        text: tr ? "30 GÜNLÜK TALEP RAPORU" : "30-DAY DEMAND REPORT",
+        text: tr ? `BUGÜNÜN ÜRÜNÜ · TALEP ${draft.stat}` : `TODAY'S PICK · DEMAND ${draft.stat}`,
         bg: COLOR_HOT,
         color: COLOR_TEXT,
-        y: "76%",
+        y: "74%",
+        fontSize: "3.1vw",
         rotateFrom: 8,
         delay: 0.18,
       }),
+      // Alt şerit: sürekli kayan yazı.
+      textElement({
+        text: tr
+          ? "AROLESS · HER GÜN YENİ ÜRÜN · AROLESS · HER GÜN YENİ ÜRÜN ·"
+          : "AROLESS · NEW PRODUCTS DAILY · AROLESS · NEW PRODUCTS DAILY ·",
+        style: "001",
+        fontFamily: "Roboto",
+        fontSize: "3vw",
+        fontWeight: "900",
+        color: COLOR_BG,
+        extraSettings: {
+          "background-color": COLOR_YELLOW,
+          "letter-spacing": "0.12em",
+          padding: "12px 0",
+          "white-space": "nowrap",
+        },
+        keyframes: [
+          { time: 0.15, opacity: 0, x: "6%" },
+          { time: 0.45, opacity: 1, x: "2%", easing: "ease-out-cubic" },
+          { time: 5.5, opacity: 1, x: "-26%", easing: "linear" },
+        ],
+        position: { position: "custom", x: "6%", y: "88%", width: "100%" },
+      }),
       voiceElement(
-        line(0, tr ? `Aroless ey ay bu ürünü buldu!` : `Aroless ay eye found this product!`),
+        line(
+          0,
+          tr
+            ? "Aroless yapay zekası bugün ne buldu? İşte cevabı!"
+            : "What did Aroless ay eye find today? Here is the answer!",
+        ),
         draft.locale,
       ),
     ],
@@ -672,7 +709,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         position: { position: "custom", x: 0, y: "74%", width: "100%" },
       }),
       voiceElement(
-        line(3, tr ? `Aroless ey ay ile ölçüldü.` : `Measured with Aroless ay eye data.`),
+        line(3, tr ? `Aroless yapay zekası ile ölçüldü.` : `Measured with Aroless ay eye data.`),
         draft.locale,
       ),
     ],

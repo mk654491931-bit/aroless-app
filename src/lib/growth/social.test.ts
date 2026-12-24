@@ -240,8 +240,9 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(tr!.slug).toBe(fan.slug);
     expect(en!.slug).toBe(fan.slug);
     expect(tr!.stat).toBe("+25%");
-    expect(tr!.hook).toContain("+25%");
-    expect(en!.hook).toContain("+25%");
+    // Kanca merak uyandıran bir sorudur.
+    expect(tr!.hook.endsWith("?")).toBe(true);
+    expect(en!.hook.endsWith("?")).toBe(true);
     expect(tr!.caption).toContain("+25%");
     expect(tr!.caption).toContain(fan.name);
     expect(en!.caption).toContain(fan.productTitle);
@@ -261,12 +262,28 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
   });
 
   it("düşen talepte kanca ve işaret doğru yazılır", () => {
-    const [tr, en] = buildSocialDrafts([row(fan, -8.5)], DAY, BASE, NOW);
+    const [tr, en] = buildSocialDrafts([row(fan, -8.5)], "2026-12-23", BASE, NOW);
     expect(tr!.stat).toBe("-8.5%");
-    expect(tr!.hook).toContain("DÜŞTÜ");
-    expect(en!.hook).toContain("DROPPED");
+    expect(tr!.hook).toBe("TALEBİ -8.5% DÜŞEN ÜRÜN HANGİSİ?");
+    expect(en!.hook).toBe("WHICH PRODUCT DROPPED -8.5%?");
     expect(formatDelta(0)).toBe("0%");
     expect(formatDelta(25)).toBe("+25%");
+  });
+
+  it("kanca soru biçimleri güne göre değişir; hepsi soru sorar", () => {
+    const days = ["2026-12-21", "2026-12-22", "2026-12-23"];
+    const hooks = days.map((d) => {
+      const [tr, en] = buildSocialDrafts([row(fan, 25)], d, BASE, NOW);
+      expect(tr!.hook.endsWith("?")).toBe(true);
+      expect(en!.hook.endsWith("?")).toBe(true);
+      return tr!.hook;
+    });
+    expect(hooks[0]).toContain("AROLESS YAPAY ZEKASI BUGÜN NE BULDU?");
+    expect(hooks[1]).toContain("BUGÜN AROLESS'TE NE VAR?");
+    expect(hooks[2]).toContain("+25%");
+    expect(new Set(hooks).size).toBe(3);
+    const en = buildSocialDrafts([row(fan, 25)], "2026-12-21", BASE, NOW)[1]!;
+    expect(en.hook).toBe("WHAT DID AROLESS AI FIND TODAY?");
   });
 
   it("ölçülmüş veri yoksa taslak üretilmez", () => {
@@ -306,8 +323,8 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       expect(voiceText).not.toContain("Aroless AI");
       expect(scene["duration"]).toBe(-1);
     }
-    expect(draft.narration?.some((n) => n.includes("Aroless ey ay"))).toBe(true);
-    expect(draft.narration?.[0]).toContain("Aroless ey ay");
+    expect(draft.narration?.some((n) => n.includes("Aroless yapay zekası"))).toBe(true);
+    expect(draft.narration?.[0]).toContain("Aroless yapay zekası bugün ne buldu?");
     expect(draft.narration?.[4]).toContain("Aroless nokta tek");
     // Arka plan müziği film düzeyinde, sesin altında kısık çalar.
     const movieElements = movie["elements"] as AnyRecord[];
@@ -526,7 +543,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(3);
+      expect(draft.movieVersion).toBe(4);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
