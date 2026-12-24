@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 10;
+export const SOCIAL_MOVIE_VERSION = 11;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -72,7 +72,7 @@ export type SocialDraft = {
   tableRows?: { label: string; value: string }[] | null;
   /** Videoda gösterilen ürün fotoğrafı adresi (tam URL); yoksa null. */
   productImageUrl?: string | null;
-  /** Seslendirme metni: sahnelerle aynı sırada 5 satır (kanca, ürün, yüzde, kanıt, çağrı). */
+  /** Seslendirme metni: sahnelerle aynı sırada 4 satır (kanca, ürün + metrikler, kanıt, kapanış). */
   narration?: string[];
   /** Taslağın üretildiği video şablonu sürümü. */
   movieVersion?: number;
@@ -376,6 +376,7 @@ export function buildSocialDraft(
     ? estimatePlatformProfits({ priceMinUsd: priceMin, priceMaxUsd: priceMax, marginPct, locale })
     : null;
   let profitSpoken = "";
+  let profitSpokenEn = "";
   if (platforms && platforms.length > 0) {
     const values = platforms.map((p) => p.profitUsd);
     const minProfit = Math.min(...values);
@@ -387,35 +388,34 @@ export function buildSocialDraft(
       : minProfit === maxProfit
         ? `an estimated ${minProfit} dollars`
         : `an estimated ${minProfit} to ${maxProfit} dollars`;
+    profitSpokenEn =
+      minProfit === maxProfit
+        ? `${minProfit} dollars`
+        : `${minProfit} to ${maxProfit} dollars`;
   }
-  const platformSpoken = tr
-    ? "Trendyol, Hepsiburada, Amazon ya da Etsy'de satsan, satış başına"
-    : "Sell it on eBay, Etsy or Shopify and you keep";
-  const platformSentence = platforms && platforms.length > 0
-    ? tr
-      ? ` ${platformSpoken} ${profitSpoken} kalır.`
-      : ` ${platformSpoken} ${profitSpoken} per sale.`
-    : "";
 
   // Seslendirme yazımı: "AI" harf harf okununca ("A-İ-İ") bozuk duyulduğu için
   // marka, okunuşuyla yazılır. Ekranda yine "Aroless AI" görünür.
   const spokenAi = tr ? "Aroless yapay zekası" : "Aroless ay eye";
   const spokenSite = tr ? "Aroless nokta tek" : "Aroless dot tech";
   const spoken = spokenDelta(best.momentumPct, locale);
+  const hasPlatforms = !!platforms && platforms.length > 0;
   const narration = tr
     ? [
-        `${spokenAi} bugün ne buldu? İşte cevabı! Bunu bulmak 6 saat sürerdi, Aroless'te 5 dakika!`,
-        `İşte ürün: ${displayName}!${priceSpoken}`,
-        `30 günde talep ${spoken}.${platformSentence}`,
-        `Bunu elle bulmak 6 saat sürerdi. Aroless ile 5 dakikada. Tüm analiz sayfada.`,
-        `Bunun gibi daha fazla ürün için ${spokenSite}.`,
+        `${spokenAi} bugün ne buldu? İşte cevabı!`,
+        `${displayName}. 30 günde talep ${spoken}.${priceSpoken}`,
+        hasPlatforms
+          ? `Arama verisi son 30 gün. Platform başına ${profitSpoken} kalır.`
+          : "Arama verisi son 30 gün.",
+        `E-ticaret otomasyonu için tam analiz: ${spokenSite}.`,
       ]
     : [
-        `What did ${spokenAi} find today? Here is the answer! Finding this takes 6 hours by hand. On Aroless: 5 minutes!`,
-        `Meet the product: ${displayName}!${priceSpoken}`,
-        `Demand in 30 days: ${spoken}.${platformSentence}`,
-        `Finding this by hand takes about 6 hours. With ${spokenAi}: 5 minutes. Full analysis is on the page.`,
-        `For more products like this, go to ${spokenSite}.`,
+        `What did ${spokenAi} find today? Here is the answer!`,
+        `${displayName}. Demand in 30 days: ${spoken}.${priceSpoken}`,
+        hasPlatforms
+          ? `Search data for the last 30 days. Estimated profit per sale by platform: ${profitSpokenEn}.`
+          : "Search data for the last 30 days.",
+        `Full analysis for e-commerce automation: ${spokenSite}.`,
       ];
 
   return {
@@ -467,20 +467,22 @@ export function buildSocialDrafts(
 
 /* ------------------------------------------------------- Video JSON (JSON2Video) */
 
-const COLOR_BG = "#0B0F1A";
-const COLOR_CARD = "#111827";
-const COLOR_ACCENT = "#7AA2FF";
-const COLOR_YELLOW = "#FFE14D";
-const COLOR_TEXT = "#F8FAFC";
-const COLOR_HOT = "#FF3B5C";
-/** Enerjik arka plan müziği (JSON2Video arşivi); seslendirmenin altında kısık çalar. */
+// Karanlık monokrom tasarım sistemi: tek zemin, ince hairline çizgi, tek aksan (beyaz).
+const COLOR_BG = "#09090B";
+const COLOR_CARD = "#111114";
+const COLOR_LINE = "#27272A";
+const COLOR_TEXT = "#FAFAFA";
+const COLOR_MUTED = "#A1A1AA";
+const COLOR_DIM = "#71717A";
+const FONT = "Inter";
+/** Düşük seviyeli arka plan müziği (JSON2Video arşivi); seslendirmenin altında kısık çalar. */
 export const SOCIAL_MUSIC_URL =
   "https://cdn.json2video.com/assets/audios/uplifting-cinematic.mp3";
 /** İngilizce Azure sesini daha canlı yapmak için SSML hız ve perde ayarı. */
 const VOICE_PROSODY = 'rate="+12%" pitch="+8%"';
 /**
- * Türkçe ses: ElevenLabs "Jason" (energetik, neşeli erkek, İstanbul Türkçesi).
- * Azure Ahmet robotik kalıyordu; ElevenLabs doğal ve heyecanlı konuşur.
+ * Türkçe ses: ElevenLabs "Jason" (sakin, doğal erkek, İstanbul Türkçesi).
+ * Hız normal (1), stabilite yüksek, stil düşük; konuşmacı yükseltmesi kapalı.
  */
 export const SOCIAL_VOICE_TR = "xtPlXcRNvdlUVw2QsITM";
 /** İngilizce ses: Azure Emma (çok dilli). */
@@ -494,7 +496,7 @@ export function escapeMovieText(value: string): string {
 function textElement(opts: {
   text: string;
   style: string;
-  fontFamily: "Anton" | "Roboto";
+  fontFamily: string;
   fontSize: string;
   fontWeight?: string;
   color: string;
@@ -548,7 +550,7 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
           use_speaker_boost: false,
         },
       },
-      "extra-time": 0.4,
+      "extra-time": 0.2,
     };
   }
   const spoken = text
@@ -561,11 +563,11 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
     text: `<prosody ${VOICE_PROSODY}>${spoken}</prosody>`,
     model: "azure",
     voice: SOCIAL_VOICE_EN,
-    "extra-time": 0.4,
+    "extra-time": 0.2,
   };
 }
 
-/** HTML/CSS ile çizilen grafik öğesi (veri tablosu, çubuk grafik, çıkartma). */
+/** HTML/CSS ile çizilen kutu (metrik kartı, grafik, sorgu kutusu). */
 function htmlElement(opts: {
   html: string;
   x: number | string;
@@ -631,715 +633,511 @@ export function movieDateLabel(day: string, locale: SocialLocale): string {
     : `${MONTHS_EN[month - 1]} ${date}, ${year}`;
 }
 
-/** Kutu içinde ortalanmış HTML parçası (çip, çubuk vb.). */
-function boxHtml(inner: string, align = "center"): string {
-  return `<div style="width:100%;height:100vh;display:flex;align-items:center;justify-content:${align};">${inner}</div>`;
-}
-
-/** Küçük, renkli bilgi çipi (yüzen etiket). */
-function chipHtml(text: string, bg: string, color: string): string {
-  return boxHtml(
-    `<div style="padding:14px 30px;border-radius:999px;background:${bg};color:${color};font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:900;letter-spacing:1px;border:4px solid ${COLOR_TEXT};box-shadow:0 10px 28px rgba(0,0,0,0.4);white-space:nowrap;">${escapeMovieText(text)}</div>`,
-  );
-}
-
-/** Yuvarlak, hafif eğik çıkartma (merak/enerji için). */
-function stickerHtml(text: string, bg: string, color: string): string {
-  return `<div style="width:200px;height:200px;box-sizing:border-box;border-radius:50%;background:${bg};border:6px solid ${COLOR_TEXT};display:flex;align-items:center;justify-content:center;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:900;line-height:1.05;color:${color};box-shadow:0 12px 34px rgba(0,0,0,0.45);">${escapeMovieText(text)}</div>`;
-}
-
 /**
- * Taslağın dikey Reels videosunu (1080×1920) tarif eden JSON.
- * Sahneler: kanca → ürün fotoğrafı + ad → ölçülmüş yüzde → Aroless AI kanıtı → çağrı.
- * Her sahnede metin animasyonu (stil + keyframe), geçiş efekti, ürün fotoğrafı
- * ve seslendirme vardır. Sahne süresi seslendirmeye göre kendiliğinden ayarlanır.
+ * Taslağın dikey Reels videosunu (1080×1920, 4 sabit yuva) tarif eden JSON.
+ * Zaman çizelgesi: kanca (0.0–2.8s) → ürün + metrik kartı (2.8–8.6s) →
+ * kanıt/grafik (8.6–13.0s) → kapanış (13.0–16.0s).
+ * Tek yazı tipi (Inter), karanlık monokrom zemin, ince hairline çizgiler ve az hareket.
  */
 export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
   const tr = draft.locale === "tr";
   const up = draft.momentumPct >= 0;
-  const kicker = tr ? "AROLESS AI BULDU" : "FOUND BY AROLESS AI";
-  const subLine = up
-    ? tr
-      ? "30 GÜNDE TALEP ARTTI"
-      : "DEMAND UP IN 30 DAYS"
-    : tr
-      ? "30 GÜNDE TALEP DÜŞTÜ"
-      : "DEMAND DOWN IN 30 DAYS";
-  const ctaTop = tr ? "BUNUN GİBİ DAHA FAZLA ÜRÜN İÇİN" : "MORE PRODUCTS LIKE THIS AT";
   const line = (i: number, fallback: string) => draft.narration?.[i] || fallback;
   const image = (draft.productImageUrl ?? "").trim();
   const imageUrl = /^https?:\/\//i.test(image) ? image : "";
+  const dateLabel = movieDateLabel(draft.day, draft.locale);
+  const displayName = draft.displayName;
+  // Kapanıştaki marka kilidi çağıranın tabanından gelir (sabit domain yazılmaz).
+  const brandHost =
+    (draft.ctaBlock ?? "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .pop() || "aroless.tech";
 
-  const pill = (opts: {
-    text: string;
-    bg: string;
-    color: string;
-    y: string;
-    fontSize?: string;
-    rotateFrom?: number;
-    delay?: number;
-  }): Record<string, unknown> =>
-    textElement({
-      text: opts.text,
-      style: "001",
-      fontFamily: "Roboto",
-      fontSize: opts.fontSize ?? "3.4vw",
-      fontWeight: "900",
-      color: opts.color,
-      extraSettings: {
-        "background-color": opts.bg,
-        "letter-spacing": "0.14em",
-        padding: "12px 28px",
-        "border-radius": "999px",
-      },
+  // Metrikler: talep ölçülmüş, fiyat ve marj tahminidir (tahmini etiketi korunur).
+  const priceBand = draft.tableRows?.[1]?.value ?? null; // "$19–39"
+  const marginValue = draft.tableRows?.[2]?.value ?? null; // "%42"
+  const marginLabel = marginValue ? `~${marginValue}` : tr ? "Tahmini" : "Est.";
+  const demandValue = draft.stat;
+  const kpiStrip = [
+    tr ? `TALEP ${demandValue}` : `DEMAND ${demandValue}`,
+    priceBand ? `${tr ? "FİYAT" : "PRICE"} ${priceBand}` : null,
+    marginValue ? `${tr ? "MARJ" : "MARGIN"} ${marginLabel}` : null,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
+
+  // Ürün adı uzunsa başlık küçülür; kelime bölünmesi olmaz.
+  const nameFontVw =
+    displayName.length > 26 ? "5.8vw" : displayName.length > 18 ? "6.8vw" : "8vw";
+
+  const topBar = (left: string, y = 84): Record<string, unknown> =>
+    htmlElement({
+      html: `<div style="width:984px;height:36px;box-sizing:border-box;font-family:${FONT},Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:26px;font-weight:600;letter-spacing:2px;color:${COLOR_TEXT};">${escapeMovieText(left)}</span>
+        <span style="font-size:22px;font-weight:600;letter-spacing:3px;color:${COLOR_DIM};">AROLESS AI</span>
+      </div>`,
+      x: 48,
+      y,
+      width: 984,
+      height: 36,
       keyframes: [
-        { time: opts.delay ?? 0, scale: 0.4, opacity: 0, rotate: opts.rotateFrom ?? -8 },
-        {
-          time: (opts.delay ?? 0) + 0.26,
-          scale: 1.1,
-          opacity: 1,
-          rotate: 2,
-          easing: "ease-out-back",
-        },
-        { time: (opts.delay ?? 0) + 0.4, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-        { time: (opts.delay ?? 0) + 1.3, scale: 1.06, easing: "ease-in-out-sine" },
-        { time: (opts.delay ?? 0) + 1.9, scale: 1, easing: "ease-in-out-sine" },
+        { time: 0, opacity: 0 },
+        { time: 0.3, opacity: 1, easing: "ease-out-cubic" },
       ],
-      position: { position: "custom", x: 0, y: opts.y, width: "100%" },
     });
 
-  // Videonun başında gösterilen tarih (dil başına yazıyla).
-  const dateLabel = movieDateLabel(draft.day, draft.locale);
-  const statChipText = draft.tableRows?.[1]?.value ?? (tr ? "HER GÜN YENİ" : "NEW DAILY");
-  // Kanca karşılaştırması: elle araştırma ~6 saat, Aroless ile ~5 dakika.
-  const compareLine = tr ? "ELLE 6 SAAT · AROLESS'TE 5 DAKİKA" : "6 HOURS MANUAL · 5 MIN ON AROLESS";
+  /* ---------- 1) KANCA (0.0–2.8s) ---------- */
+  const kpiHtml = `<div style="width:984px;height:78px;box-sizing:border-box;border:1px solid ${COLOR_LINE};border-radius:14px;background:${COLOR_CARD};display:flex;align-items:center;justify-content:center;font-family:${FONT},Arial,sans-serif;font-size:27px;font-weight:700;letter-spacing:0.4px;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;">${escapeMovieText(kpiStrip)}</div>`;
 
   const hookScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
-    duration: -1,
+    duration: 2.8,
     elements: [
-      // Tarih etiketi: videonun başında en üstte durur.
-      pill({
-        text: dateLabel,
-        bg: COLOR_TEXT,
-        color: COLOR_BG,
-        y: "3.5%",
-        fontSize: "3vw",
-        rotateFrom: 0,
-      }),
-      // Ürünün bulanık ön izlemesi: merak uyandırır, yazının arkasında durur.
+      // Katman 1: hafif blur + koyu scrim uygulanmış ürün arka planı (yavaş %103 zoom).
       ...(imageUrl
         ? [
             {
               type: "image",
               src: imageUrl,
               position: "custom",
-              x: 190,
-              y: 520,
-              width: 700,
-              height: 700,
-              resize: "contain",
+              x: 0,
+              y: 0,
+              width: 1080,
+              height: 1920,
+              resize: "cover",
               duration: -2,
               keyframes: [
-                { time: 0, opacity: 0, scale: 0.6, rotate: -12, blur: 18 },
-                { time: 0.5, opacity: 0.32, scale: 1, rotate: -4, blur: 16, easing: "ease-out-cubic" },
-                { time: 3.2, opacity: 0.32, scale: 1.08, rotate: 5, blur: 14, easing: "ease-in-out-sine" },
+                { time: 0, opacity: 0.34, scale: 1, blur: 26 },
+                { time: 2.8, opacity: 0.34, scale: 1.03, blur: 26, easing: "linear" },
               ],
             },
           ]
         : []),
-      pill({ text: kicker, bg: COLOR_YELLOW, color: COLOR_BG, y: "8%", rotateFrom: -8 }),
-      // Köşede dönen çıkartma.
       htmlElement({
-        html: stickerHtml(tr ? "BUGÜN\nYENİ" : "NEW\nTODAY", COLOR_HOT, COLOR_TEXT),
-        x: 800,
-        y: 250,
-        width: 200,
-        height: 200,
+        html: `<div style="width:1080px;height:1920px;background:linear-gradient(180deg, rgba(9,9,11,0.78) 0%, rgba(9,9,11,0.58) 38%, rgba(9,9,11,0.95) 100%);"></div>`,
+        x: 0,
+        y: 0,
+        width: 1080,
+        height: 1920,
+      }),
+      // Tarih en üstte, solda.
+      topBar(dateLabel),
+      // Katman 2: tek satır KPI şeridi.
+      htmlElement({
+        html: kpiHtml,
+        x: 48,
+        y: 150,
+        width: 984,
+        height: 78,
         keyframes: [
-          { time: 0.1, scale: 0.2, opacity: 0, rotate: -30 },
-          { time: 0.4, scale: 1.12, opacity: 1, rotate: 4, easing: "ease-out-back" },
-          { time: 0.58, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 0.1, opacity: 0, scale: 0.98 },
+          { time: 0.4, opacity: 1, scale: 1, easing: "ease-out-cubic" },
         ],
+      }),
+      // Katman 3: ana başlık (soru + ürün adı).
+      textElement({
+        text: tr ? "Aroless AI bugün ne buldu?" : "What did Aroless AI find today?",
+        style: "001",
+        fontFamily: FONT,
+        fontSize: "4.2vw",
+        fontWeight: "600",
+        color: COLOR_MUTED,
+        extraSettings: { "letter-spacing": "0.01em" },
+        keyframes: [
+          { time: 0.15, opacity: 0, y: "39.5%" },
+          { time: 0.5, opacity: 1, y: "38.5%", easing: "ease-out-cubic" },
+        ],
+        position: { position: "custom", x: 0, y: "39.5%", width: "100%" },
       }),
       textElement({
-        text: draft.hook,
-        style: "005",
-        fontFamily: "Anton",
-        fontSize: tr ? "12vw" : "13vw",
-        color: COLOR_YELLOW,
-        shadow: "0 12px 38px rgba(0,0,0,0.6)",
-        position: { position: "custom", x: 0, y: "27%", width: "100%" },
-        keyframes: [
-          { time: 0, scale: 0.45, rotate: -9, opacity: 0, blur: 10 },
-          { time: 0.22, scale: 1.14, rotate: 4, opacity: 1, blur: 0, easing: "ease-out-back" },
-          { time: 0.4, scale: 0.96, rotate: -3, easing: "ease-out-cubic" },
-          { time: 0.58, scale: 1.06, rotate: 2, easing: "ease-in-out-sine" },
-          { time: 0.8, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.6, scale: 1.05, rotate: 1, easing: "ease-in-out-sine" },
-          { time: 2.4, scale: 1, rotate: -1, easing: "ease-in-out-sine" },
-          { time: 3.1, scale: 1.04, rotate: 0, easing: "ease-in-out-sine" },
-          { time: 4.0, scale: 1.05, rotate: -1, easing: "ease-in-out-sine" },
-          { time: 5.0, scale: 1, rotate: 1, easing: "ease-in-out-sine" },
-        ],
-      }),
-      pill({
-        text: tr ? `BUGÜNÜN ÜRÜNÜ · TALEP ${draft.stat}` : `TODAY'S PICK · DEMAND ${draft.stat}`,
-        bg: COLOR_HOT,
+        text: displayName,
+        style: "001",
+        fontFamily: FONT,
+        fontSize: nameFontVw,
+        fontWeight: "800",
         color: COLOR_TEXT,
-        y: "74%",
-        fontSize: "3.1vw",
-        rotateFrom: 8,
-        delay: 0.18,
-      }),
-      // Kanca karşılaştırması: elle saatler süren araştırma, Aroless'te dakikalar.
-      pill({
-        text: compareLine,
-        bg: COLOR_ACCENT,
-        color: COLOR_BG,
-        y: "64%",
-        fontSize: "2.7vw",
-        rotateFrom: -6,
-        delay: 0.34,
-      }),
-      // Yüzen bilgi çipleri: talep ve fiyat bilgisi hareketle görünür.
-      htmlElement({
-        html: chipHtml(draft.stat, COLOR_YELLOW, COLOR_BG),
-        x: 90,
-        y: 1000,
-        width: 380,
-        height: 80,
+        extraSettings: {
+          "letter-spacing": "-0.02em",
+          "line-height": "1.08",
+          "word-break": "keep-all",
+          "overflow-wrap": "normal",
+          "hyphens": "none",
+        },
         keyframes: [
-          { time: 0.35, opacity: 0, scale: 0.4, rotate: -12 },
-          { time: 0.7, opacity: 1, scale: 1.08, rotate: 4, easing: "ease-out-back" },
-          { time: 0.86, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 0.2, opacity: 0, scale: 0.96 },
+          { time: 0.55, opacity: 1, scale: 1, easing: "ease-out-cubic" },
         ],
+        position: { position: "custom", x: 0, y: "46.5%", width: "100%" },
       }),
-      htmlElement({
-        html: chipHtml(statChipText, COLOR_HOT, COLOR_TEXT),
-        x: 620,
-        y: 1030,
-        width: 380,
-        height: 80,
+      textElement({
+        text: tr
+          ? "30 günlük ölçülmüş talep · fiyat ve marj tahmini"
+          : "30-day measured demand · price and margin estimated",
+        style: "001",
+        fontFamily: FONT,
+        fontSize: "2.4vw",
+        fontWeight: "500",
+        color: COLOR_DIM,
         keyframes: [
-          { time: 0.5, opacity: 0, scale: 0.4, rotate: 12 },
-          { time: 0.85, opacity: 1, scale: 1.08, rotate: -4, easing: "ease-out-back" },
-          { time: 1.0, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 0.45, opacity: 0 },
+          { time: 0.8, opacity: 1, easing: "ease-out-cubic" },
+        ],
+        position: { position: "custom", x: 0, y: "76%", width: "100%" },
+      }),
+      voiceElement(
+        line(0, tr ? "Aroless yapay zekası bugün ne buldu? İşte cevabı!" : "What did Aroless ay eye find today? Here is the answer!"),
+        draft.locale,
+      ),
+    ],
+  };
+
+  /* ---------- 2) ÜRÜN + METRİK KARTI (2.8–8.6s) ---------- */
+  const cardRows = [
+    { label: tr ? "30 GÜNLÜK TALEP" : "30-DAY DEMAND", value: demandValue },
+    ...(priceBand
+      ? [{ label: tr ? "FİYAT BANDI" : "PRICE BAND", value: priceBand }]
+      : []),
+    ...(marginValue
+      ? [
+          {
+            label: tr ? "TAHMİNİ MARJ ARALIĞI" : "EST. MARGIN RANGE",
+            value: marginLabel,
+          },
+        ]
+      : []),
+  ];
+  const cardH = 52 + cardRows.length * 72 + 44;
+  const cardHtml = `<div style="width:984px;height:${cardH}px;box-sizing:border-box;padding:26px 34px;border:1px solid ${COLOR_LINE};border-radius:16px;background:${COLOR_CARD};font-family:${FONT},Arial,sans-serif;">
+    ${cardRows
+      .map(
+        (r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;height:72px;box-sizing:border-box;${i < cardRows.length - 1 ? `border-bottom:1px solid ${COLOR_LINE};` : ""}">
+      <span style="font-size:24px;font-weight:500;letter-spacing:1px;color:${COLOR_MUTED};">${escapeMovieText(r.label)}</span>
+      <span style="font-size:36px;font-weight:700;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;">${escapeMovieText(r.value)}</span>
+    </div>`,
+      )
+      .join("")}
+    <div style="font-size:20px;font-weight:500;letter-spacing:0.4px;color:${COLOR_DIM};margin-top:12px;">${escapeMovieText(tr ? "Talep ölçüldü · fiyat ve marj tahmini" : "Demand measured · price and margin estimated")}</div>
+  </div>`;
+  const cardY = 1180;
+
+  const productScene: Record<string, unknown> = {
+    "background-color": COLOR_BG,
+    duration: 5.8,
+    transition: { style: "fade", duration: 0.25 },
+    elements: [
+      topBar(tr ? "02 · ÜRÜN" : "02 · PRODUCT"),
+      // Katman 1: temiz ürün görseli; 5.4s civarında hafif pan.
+      ...(imageUrl
+        ? [
+            {
+              type: "image",
+              src: imageUrl,
+              position: "custom",
+              x: 48,
+              y: 150,
+              width: 984,
+              height: 820,
+              resize: "contain",
+              duration: -2,
+              keyframes: [
+                { time: 0, opacity: 0, scale: 0.97, y: 150 },
+                { time: 0.35, opacity: 1, scale: 1, y: 150, easing: "ease-out-cubic" },
+                { time: 2.7, y: 136, easing: "ease-in-out-sine" },
+              ],
+            },
+          ]
+        : []),
+      textElement({
+        text: displayName,
+        style: "001",
+        fontFamily: FONT,
+        fontSize: nameFontVw,
+        fontWeight: "800",
+        color: COLOR_TEXT,
+        extraSettings: {
+          "letter-spacing": "-0.02em",
+          "line-height": "1.08",
+          "word-break": "keep-all",
+          "overflow-wrap": "normal",
+          "hyphens": "none",
+        },
+        keyframes: [
+          { time: 0.1, opacity: 0, scale: 0.97 },
+          { time: 0.4, opacity: 1, scale: 1, easing: "ease-out-cubic" },
+        ],
+        position: { position: "custom", x: 0, y: "50.5%", width: "100%" },
+      }),
+      // Katman 2: tek birleşik veri kartı (3 satır + olasılık notu).
+      htmlElement({
+        html: cardHtml,
+        x: 48,
+        y: cardY,
+        width: 984,
+        height: cardH,
+        keyframes: [
+          { time: 0.2, opacity: 0, y: cardY + 20 },
+          { time: 0.55, opacity: 1, y: cardY, easing: "ease-out-cubic" },
         ],
       }),
       voiceElement(
         line(
-          0,
+          1,
           tr
-            ? "Aroless yapay zekası bugün ne buldu? İşte cevabı! Bunu bulmak 6 saat sürerdi, Aroless'te 5 dakika!"
-            : "What did Aroless ay eye find today? Here is the answer! Finding this takes 6 hours by hand. On Aroless: 5 minutes!",
+            ? `${displayName}. 30 günde talep ${draft.stat} değişti.`
+            : `${displayName}. Demand changed in 30 days: ${draft.stat}.`,
         ),
         draft.locale,
       ),
     ],
   };
 
-  const rows = draft.tableRows?.length
-    ? draft.tableRows
-    : [{ label: tr ? "30 GÜNLÜK TALEP" : "30-DAY DEMAND", value: draft.stat }];
-  const rowsHtml = rows
-    .map(
-      (r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:${i === 0 ? "4px" : "14px"} 6px;border-bottom:1px solid rgba(255,255,255,0.12);">
-      <span style="font-size:25px;font-weight:800;letter-spacing:1px;color:#C7D2E3;">${escapeMovieText(r.label)}</span>
-      <span style="font-size:36px;font-weight:900;color:${i === 0 ? (up ? COLOR_YELLOW : COLOR_HOT) : COLOR_TEXT};">${escapeMovieText(r.value)}</span>
-    </div>`,
-    )
-    .join("");
-  const tableHtml = `<div style="width:900px;height:330px;box-sizing:border-box;padding:18px 30px;border-radius:30px;background:#0B0F1A;border:4px solid #FFE14D;font-family:Arial,Helvetica,sans-serif;">
-    <div style="font-size:19px;font-weight:800;letter-spacing:3px;color:#FFE14D;margin-bottom:4px;">${escapeMovieText(tr ? "SAYILARLA ÜRÜN" : "THE NUMBERS")}</div>
-    ${rowsHtml}
-    <div style="margin-top:10px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Talep ölçüldü · fiyat ve marj tahmini" : "Demand measured · price & margin estimated")}</div>
-  </div>`;
-
-  const productScene: Record<string, unknown> = {
-    "background-color": COLOR_CARD,
-    duration: -1,
-    transition: { style: "circleopen", duration: 0.5 },
-    elements: [
-      pill({
-        text: tr ? "1/3 · İŞTE ÜRÜN" : "1/3 · MEET THE PRODUCT",
-        bg: COLOR_YELLOW,
-        color: COLOR_BG,
-        y: "8%",
-        rotateFrom: 8,
-      }),
-      // Köşede dönen talep çıkartması.
-      htmlElement({
-        html: stickerHtml(`${draft.stat}\n${tr ? "TALEP" : "DEMAND"}`, COLOR_HOT, COLOR_TEXT),
-        x: 830,
-        y: 200,
-        width: 200,
-        height: 200,
-        keyframes: [
-          { time: 0.2, scale: 0.2, opacity: 0, rotate: -28 },
-          { time: 0.5, scale: 1.12, opacity: 1, rotate: 4, easing: "ease-out-back" },
-          { time: 0.68, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-        ],
-      }),
-      ...(imageUrl
-        ? [
-            {
-              type: "image",
-              src: imageUrl,
-              position: "custom",
-              x: 90,
-              y: 225,
-              width: 900,
-              height: 640,
-              resize: "contain",
-              anchor: "bottom-center",
-              duration: -2,
-              keyframes: [
-                { time: 0, scale: 0.3, rotate: -14, opacity: 0, blur: 12, y: 265 },
-                { time: 0.45, scale: 1.08, rotate: 4, opacity: 1, blur: 0, y: 225, easing: "ease-out-back" },
-                { time: 0.62, scale: 0.97, rotate: -2, easing: "ease-in-out-sine" },
-                { time: 0.8, scale: 1.04, rotate: 2, easing: "ease-in-out-sine" },
-                { time: 1.5, scale: 1, rotate: 0, y: 210, easing: "ease-in-out-sine" },
-                { time: 2.3, scale: 1.07, rotate: -3, y: 232, easing: "ease-in-out-sine" },
-                { time: 3.1, scale: 1.02, rotate: 2, y: 215, easing: "ease-in-out-sine" },
-                { time: 4.2, scale: 1, rotate: -1, y: 225, easing: "ease-in-out-sine" },
-              ],
-            },
-          ]
-        : []),
-      textElement({
-        text: draft.displayName,
-        style: "005",
-        fontFamily: "Anton",
-        fontSize: "9vw",
-        color: COLOR_TEXT,
-        shadow: "0 10px 30px rgba(0,0,0,0.6)",
-        keyframes: [
-          { time: 0.05, scale: 0.55, rotate: -5, opacity: 0 },
-          { time: 0.35, scale: 1.1, rotate: 2, opacity: 1, easing: "ease-out-back" },
-          { time: 0.5, scale: 0.98, rotate: -1, easing: "ease-out-cubic" },
-          { time: 0.68, scale: 1.04, rotate: 1, easing: "ease-in-out-sine" },
-          { time: 0.9, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.8, scale: 1.04, easing: "ease-in-out-sine" },
-          { time: 2.6, scale: 1, easing: "ease-in-out-sine" },
-        ],
-        position: { position: "custom", x: 0, y: imageUrl ? "45%" : "38%", width: "100%" },
-      }),
-      // Sayısal veri tablosu: talep (ölçülmüş) + fiyat bandı ve marj (tahmini).
-      htmlElement({
-        html: tableHtml,
-        x: 90,
-        y: 1110,
-        width: 900,
-        height: 330,
-        keyframes: [
-          { time: 0.2, opacity: 0, scale: 0.72, rotate: -5, y: 1210 },
-          { time: 0.52, opacity: 1, scale: 1.04, rotate: 1, y: 1110, easing: "ease-out-back" },
-          { time: 0.68, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-        ],
-      }),
-      voiceElement(
-        line(1, tr ? `İşte ürün: ${draft.displayName}.` : `Meet the product: ${draft.displayName}.`),
-        draft.locale,
-      ),
-    ],
-  };
-
-  const fillPct = Math.max(6, Math.min(100, Math.round(Math.abs(draft.momentumPct))));
-  // Platform başına tahmini kâr (veri yoksa panel çizilmez; eski taslaklarda null olabilir).
+  /* ---------- 3) KANIT / SİNYAL (8.6–13.0s) ---------- */
   const platforms = (draft.platforms ?? []).filter(
     (p) => p && typeof p.name === "string" && Number.isFinite(p.profitUsd) && p.profitUsd > 0,
   );
   const hasPlatforms = platforms.length > 0;
   const maxProfit = hasPlatforms ? Math.max(...platforms.map((p) => p.profitUsd)) : 0;
-  const meterY = hasPlatforms ? 580 : 1370;
-  const meterH = hasPlatforms ? 170 : 210;
-  const barY = meterY + 60;
-  const subY = hasPlatforms ? "25%" : "62%";
-  const meterHtml = `<div style="width:780px;height:${meterH}px;box-sizing:border-box;padding:20px 26px;border-radius:26px;background:#0B0F1A;font-family:Arial,Helvetica,sans-serif;">
-    <div style="display:flex;justify-content:space-between;font-size:22px;font-weight:800;letter-spacing:1px;color:#C7D2E3;margin-bottom:14px;">
-      <span>${escapeMovieText(tr ? "TALEBİN 30 GÜNLÜK DEĞİŞİMİ" : "30-DAY DEMAND CHANGE")}</span>
-      <span style="color:${COLOR_YELLOW};">${escapeMovieText(draft.stat)}</span>
-    </div>
-    <div style="height:26px;border-radius:999px;background:rgba(11,15,26,0.22);overflow:hidden;">
-      <div style="height:26px;width:${fillPct}%;border-radius:999px;background:${COLOR_YELLOW};opacity:0;"></div>
-    </div>
-    <div style="margin-top:12px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Çubuk uzunluğu değişimin büyüklüğünü gösterir" : "Bar length shows the size of the change")}</div>
+  const fillPct = Math.max(6, Math.min(100, Math.round(Math.abs(draft.momentumPct))));
+
+  const panelX = 48;
+  const panelY = 430;
+  const rowH = 124;
+  const panelH = 94 + platforms.length * rowH;
+  const trackX = 80;
+  const trackW = 920;
+
+  const statHtml = `<div style="width:984px;box-sizing:border-box;font-family:${FONT},Arial,sans-serif;">
+    <div style="font-size:25px;font-weight:600;letter-spacing:2px;color:${COLOR_MUTED};">${escapeMovieText(
+      tr
+        ? up
+          ? "30 GÜNDE TALEP · ARTIŞ"
+          : "30 GÜNDE TALEP · DÜŞÜŞ"
+        : up
+          ? "30-DAY DEMAND · UP"
+          : "30-DAY DEMAND · DOWN",
+    )}</div>
+    <div style="font-size:158px;font-weight:800;line-height:1;letter-spacing:-4px;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;margin-top:10px;">${escapeMovieText(demandValue)}</div>
   </div>`;
 
-  // Platform kâr paneli: "bu platformda satsan ne kalır?" — yatay çubuklarla.
-  const panelY = 790;
-  const rowH = 90;
-  const rowGap = 12;
-  const rowStartY = panelY + 70;
-  const panelH = hasPlatforms
-    ? 24 + 28 + 18 + platforms.length * rowH + (platforms.length - 1) * rowGap + 24
-    : 0;
-  const panelHtml = hasPlatforms
-    ? `<div style="width:940px;height:${panelH}px;box-sizing:border-box;padding:24px 30px;border-radius:30px;background:#0B0F1A;border:4px solid ${COLOR_YELLOW};font-family:Arial,Helvetica,sans-serif;box-shadow:0 18px 44px rgba(0,0,0,0.35);">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-size:21px;font-weight:900;letter-spacing:2px;color:${COLOR_YELLOW};">${escapeMovieText(tr ? "BU PLATFORMDA SATSAN NE KALIR?" : "WHAT DO YOU KEEP PER SALE?")}</span>
-      <span style="font-size:16px;font-weight:700;color:#9CA3AF;">${escapeMovieText(tr ? "tahmini · komisyon düşülmüş" : "estimated · after typical fees")}</span>
+  const platformPanelHtml = hasPlatforms
+    ? `<div style="width:984px;height:${panelH}px;box-sizing:border-box;padding:28px 32px;border:1px solid ${COLOR_LINE};border-radius:16px;background:${COLOR_CARD};font-family:${FONT},Arial,sans-serif;">
+    <div style="display:flex;justify-content:space-between;align-items:center;height:30px;margin-bottom:20px;">
+      <span style="font-size:24px;font-weight:600;letter-spacing:2px;color:${COLOR_MUTED};">${escapeMovieText(tr ? "PLATFORM BAŞINA TAHMİNİ KÂR" : "EST. PROFIT PER PLATFORM")}</span>
+      <span style="font-size:20px;font-weight:500;color:${COLOR_DIM};">${escapeMovieText(tr ? "tahmini · komisyon düşülmüş" : "est. · after fees")}</span>
     </div>
+    ${platforms
+      .map(
+        (p, i) => `<div style="height:${rowH - 12}px;box-sizing:border-box;padding-top:14px;${i < platforms.length - 1 ? `border-bottom:1px solid ${COLOR_LINE};` : ""}">
+      <div style="display:flex;justify-content:space-between;align-items:center;height:36px;">
+        <span style="font-size:27px;font-weight:600;letter-spacing:0.5px;color:${COLOR_TEXT};">${escapeMovieText(p.name.toLocaleUpperCase(tr ? "tr-TR" : "en-US"))}</span>
+        <span style="font-size:30px;font-weight:700;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;">~$${p.profitUsd}<span style="font-size:20px;font-weight:500;color:${COLOR_MUTED};"> ${escapeMovieText(tr ? "/ satış" : "/ sale")}</span></span>
+      </div>
+      <div style="height:14px;margin-top:14px;border-radius:7px;background:${COLOR_LINE};overflow:hidden;"></div>
+    </div>`,
+      )
+      .join("")}
   </div>`
     : "";
-  const platformElements: Record<string, unknown>[] = hasPlatforms
+
+  const barElements: Record<string, unknown>[] = hasPlatforms
     ? [
         htmlElement({
-          html: panelHtml,
-          x: 70,
+          html: platformPanelHtml,
+          x: panelX,
           y: panelY,
-          width: 940,
+          width: 984,
           height: panelH,
           keyframes: [
-            { time: 0.1, opacity: 0, scale: 0.82, y: panelY + 50 },
-            { time: 0.42, opacity: 1, scale: 1.03, y: panelY, easing: "ease-out-back" },
-            { time: 0.58, scale: 1, easing: "ease-out-cubic" },
+            { time: 0.15, opacity: 0, y: panelY + 20 },
+            { time: 0.5, opacity: 1, y: panelY, easing: "ease-out-cubic" },
           ],
         }),
         ...platforms.map((p, i) => {
-          const top = p.profitUsd === maxProfit;
-          const barPct = Math.max(30, Math.round((p.profitUsd / maxProfit) * 100));
-          const y = rowStartY + i * (rowH + rowGap);
-          const delay = 0.5 + i * 0.16;
-          const rowHtml = `<div style="width:880px;height:${rowH}px;box-sizing:border-box;padding:12px 20px;border-radius:18px;background:${top ? "rgba(255,225,77,0.14)" : "#141C2E"};border:2px solid ${top ? COLOR_YELLOW : "rgba(255,255,255,0.08)"};font-family:Arial,Helvetica,sans-serif;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:25px;font-weight:900;letter-spacing:1px;color:#F8FAFC;">${escapeMovieText(p.name.toLocaleUpperCase(tr ? "tr-TR" : "en-US"))}</span>
-        <span style="font-size:28px;font-weight:900;color:${COLOR_YELLOW};">~$${p.profitUsd}<span style="font-size:17px;font-weight:700;color:#C7D2E3;"> ${escapeMovieText(tr ? "/ satış" : "/ sale")}</span></span>
-      </div>
-      <div style="height:16px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;">
-        <div style="height:16px;width:${barPct}%;border-radius:999px;background:linear-gradient(90deg, ${COLOR_ACCENT} 0%, ${COLOR_YELLOW} 100%);"></div>
-      </div>
-    </div>`;
+          const trackCenter = panelY + 149 + i * rowH;
+          const barPct = Math.max(18, Math.round((p.profitUsd / maxProfit) * 100));
+          const barW = Math.round((trackW * barPct) / 100);
+          const delay = 0.45 + i * 0.14;
           return htmlElement({
-            html: rowHtml,
-            x: 100,
-            y,
-            width: 880,
-            height: rowH,
+            html: `<div style="width:100%;height:14px;border-radius:7px;background:${COLOR_TEXT};"></div>`,
+            x: trackX,
+            y: trackCenter,
+            width: barW,
+            height: 14,
+            anchor: { x: "left", y: "center" },
             keyframes: [
-              { time: delay, opacity: 0, scale: 0.7, y: y + 24 },
-              { time: delay + 0.28, opacity: 1, scale: 1.05, y, easing: "ease-out-back" },
-              { time: delay + 0.42, scale: 1, easing: "ease-out-cubic" },
+              { time: delay, scale: 0.02 },
+              { time: delay + 0.6, scale: 1, easing: "ease-out-cubic" },
             ],
           });
         }),
       ]
-    : [];
+    : [
+        htmlElement({
+          html: `<div style="width:100%;height:20px;border-radius:10px;background:${COLOR_LINE};"></div>`,
+          x: 48,
+          y: 470,
+          width: 984,
+          height: 20,
+        }),
+        htmlElement({
+          html: `<div style="width:100%;height:20px;border-radius:10px;background:${COLOR_TEXT};"></div>`,
+          x: 48,
+          y: 480,
+          width: Math.round((984 * fillPct) / 100),
+          height: 20,
+          anchor: { x: "left", y: "center" },
+          keyframes: [
+            { time: 0.4, scale: 0.02 },
+            { time: 1.0, scale: 1, easing: "ease-out-cubic" },
+          ],
+        }),
+        htmlElement({
+          html: `<div style="width:984px;box-sizing:border-box;font-family:${FONT},Arial,sans-serif;font-size:22px;font-weight:500;color:${COLOR_DIM};">${escapeMovieText(tr ? "Çubuk uzunluğu değişimin büyüklüğünü gösterir" : "Bar length shows the size of the change")}</div>`,
+          x: 48,
+          y: 512,
+          width: 984,
+          height: 30,
+        }),
+      ];
 
-  const statScene: Record<string, unknown> = {
-    "background-color": COLOR_ACCENT,
-    duration: -1,
-    transition: { style: "slideup", duration: 0.4 },
+  const queryY = hasPlatforms ? panelY + panelH + 28 : 580;
+  const queryH = 220;
+  const queryHtml = `<div style="width:984px;height:${queryH}px;box-sizing:border-box;padding:26px 34px;border:1px solid ${COLOR_LINE};border-radius:16px;background:${COLOR_CARD};font-family:${FONT},Arial,sans-serif;">
+    <div style="font-size:22px;font-weight:600;letter-spacing:2px;color:${COLOR_DIM};">${escapeMovieText(tr ? "ARAMA SORGUSU" : "SEARCH QUERY")}</div>
+    <div style="font-size:42px;font-weight:700;letter-spacing:-0.01em;color:${COLOR_TEXT};margin-top:10px;">${escapeMovieText(`“${draft.keyword}”`)}</div>
+    <div style="font-size:22px;font-weight:500;color:${COLOR_MUTED};margin-top:14px;">${escapeMovieText(tr ? "Son 30 gün · arama verisi sinyali" : "Last 30 days · search data signal")}</div>
+  </div>`;
+
+  const footerY = 1360;
+  const footerH = 180;
+  const footerHtml = `<div style="width:984px;height:${footerH}px;box-sizing:border-box;padding:26px 34px;border:1px solid ${COLOR_LINE};border-radius:16px;background:${COLOR_BG};font-family:${FONT},Arial,sans-serif;">
+    <div style="font-size:23px;font-weight:600;letter-spacing:2px;color:${COLOR_MUTED};">${escapeMovieText(tr ? "TAHMİNİ DEĞERLER · KOMİSYON DÜŞÜLMÜŞ" : "ESTIMATED VALUES · AFTER TYPICAL FEES")}</div>
+    <div style="font-size:24px;font-weight:500;line-height:1.35;color:${COLOR_DIM};margin-top:14px;">${escapeMovieText(tr ? "Ölçüm değildir; fiyat ve marj radar tahminidir." : "Not measured; price and margin are radar estimates.")}</div>
+  </div>`;
+
+  const proofScene: Record<string, unknown> = {
+    "background-color": COLOR_BG,
+    duration: 4.4,
+    transition: { style: "fade", duration: 0.25 },
     elements: [
-      pill({
-        text: tr ? "2/3 · SON 30 GÜN" : "2/3 · LAST 30 DAYS",
-        bg: COLOR_BG,
-        color: COLOR_TEXT,
-        y: hasPlatforms ? "4%" : "12%",
-        rotateFrom: -6,
-      }),
-      textElement({
-        text: draft.stat,
-        style: "012",
-        fontFamily: "Anton",
-        fontSize: hasPlatforms ? "26vw" : "30vw",
-        color: COLOR_BG,
-        ...(hasPlatforms
-          ? { position: { position: "custom", x: 0, y: "7%", width: "100%" } }
-          : {}),
-        keyframes: [
-          { time: 0, scale: 0.2, rotate: -16, opacity: 0, blur: 14 },
-          { time: 0.28, scale: 1.22, rotate: 5, opacity: 1, blur: 0, easing: "ease-out-back" },
-          { time: 0.44, scale: 0.95, rotate: -4, easing: "ease-out-cubic" },
-          { time: 0.62, scale: 1.08, rotate: 3, easing: "ease-out-cubic" },
-          { time: 0.8, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.35, scale: 1.06, rotate: 2, easing: "ease-in-out-sine" },
-          { time: 1.9, scale: 1, rotate: -2, easing: "ease-in-out-sine" },
-          { time: 2.5, scale: 1.04, rotate: 2, easing: "ease-in-out-sine" },
-          { time: 3.1, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
-          { time: 4.2, scale: 1.05, rotate: -2, easing: "ease-in-out-sine" },
-          { time: 5.2, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
-        ],
-      }),
-      textElement({
-        text: subLine,
-        style: "001",
-        fontFamily: "Roboto",
-        fontSize: "4.4vw",
-        fontWeight: "900",
-        color: COLOR_BG,
-        extraSettings: { "letter-spacing": "0.14em" },
-        keyframes: [
-          { time: 0.2, opacity: 0, scale: 0.7 },
-          { time: 0.5, opacity: 1, scale: 1.06, easing: "ease-out-back" },
-          { time: 0.68, scale: 1, easing: "ease-out-cubic" },
-          { time: 1.6, scale: 1.04, easing: "ease-in-out-sine" },
-          { time: 2.3, scale: 1, easing: "ease-in-out-sine" },
-          { time: 4.0, scale: 1.04, easing: "ease-in-out-sine" },
-          { time: 4.8, scale: 1, easing: "ease-in-out-sine" },
-        ],
-        position: { position: "custom", x: 0, y: subY, width: "100%" },
-      }),
-      // Değişimin büyüklüğünü gösteren panel (ölçülmüş yüzde).
+      topBar(tr ? "03 · KANIT" : "03 · PROOF"),
       htmlElement({
-        html: meterHtml,
-        x: 150,
-        y: meterY,
-        width: 780,
-        height: meterH,
+        html: statHtml,
+        x: 48,
+        y: 140,
+        width: 984,
+        height: 250,
         keyframes: [
-          { time: 0.15, opacity: 0, scale: 0.8, y: meterY + 60 },
-          { time: 0.5, opacity: 1, scale: 1.05, y: meterY, easing: "ease-out-back" },
-          { time: 0.66, scale: 1, easing: "ease-out-cubic" },
+          { time: 0, opacity: 0, y: 164 },
+          { time: 0.4, opacity: 1, y: 140, easing: "ease-out-cubic" },
         ],
       }),
-      // Çubuk soldan sağa doğru akıcı biçimde uzar (ölçülen yüzdeyle orantılı).
+      // Katman 1: tek yatay bar grafiği (platform kârı; veri yoksa talep çubuğu).
+      ...barElements,
+      // Katman 2: arama sorgusu + veri penceresi notu.
       htmlElement({
-        html: boxHtml(
-          `<div style="width:100%;height:26px;border-radius:999px;background:${COLOR_YELLOW};box-shadow:0 0 26px rgba(255,225,77,0.7);"></div>`,
-        ),
-        x: 176,
-        y: barY,
-        width: 728,
-        height: 26,
-        anchor: { x: "left", y: "center" },
+        html: queryHtml,
+        x: 48,
+        y: queryY,
+        width: 984,
+        height: queryH,
         keyframes: [
-          { time: 0.55, scale: 0.02 },
-          { time: 0.7, scale: 0.02 },
-          { time: 1.5, scale: 1, easing: "ease-out-back" },
+          { time: 0.35, opacity: 0, y: queryY + 16 },
+          { time: 0.65, opacity: 1, y: queryY, easing: "ease-out-cubic" },
         ],
       }),
-      // "Bu platformda satsan ne kalır?" paneli: platformlar sırayla belirir.
-      ...platformElements,
+      htmlElement({
+        html: footerHtml,
+        x: 48,
+        y: footerY,
+        width: 984,
+        height: footerH,
+        keyframes: [
+          { time: 0.55, opacity: 0 },
+          { time: 0.9, opacity: 1, easing: "ease-out-cubic" },
+        ],
+      }),
       voiceElement(
-        line(2, tr ? `30 günde talep ${draft.stat} değişti.` : `Demand changed in 30 days: ${draft.stat}.`),
+        line(
+          2,
+          tr
+            ? `Arama verisi son 30 gün. Talep ${draft.stat} değişti.`
+            : `Search data for the last 30 days. Demand changed ${draft.stat}.`,
+        ),
         draft.locale,
       ),
     ],
   };
 
-  // Karşılaştırma kartı: elle araştırma (üstü çizili, kırmızı) vs Aroless AI (sarı, öne çıkan).
-  const compareHtml = `<div style="width:760px;height:300px;box-sizing:border-box;padding:20px 26px;border-radius:30px;background:#0B0F1A;border:4px solid ${COLOR_ACCENT};font-family:Arial,Helvetica,sans-serif;box-shadow:0 18px 44px rgba(0,0,0,0.45);">
-    <div style="font-size:21px;font-weight:900;letter-spacing:3px;color:${COLOR_ACCENT};margin-bottom:12px;">${escapeMovieText(tr ? "NE KADAR SÜRER?" : "HOW LONG DOES IT TAKE?")}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-radius:18px;background:rgba(255,59,92,0.16);margin-bottom:12px;">
-      <span style="font-size:24px;font-weight:800;letter-spacing:1px;color:#FFB3C0;">${escapeMovieText(tr ? "ELLE ARAŞTIRMA" : "MANUAL RESEARCH")}</span>
-      <span style="font-size:36px;font-weight:900;color:#FF6B84;text-decoration:line-through;">${escapeMovieText(tr ? "~6 SAAT" : "~6 HOURS")}</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-radius:18px;background:${COLOR_YELLOW};box-shadow:0 0 32px rgba(255,225,77,0.55);">
-      <span style="font-size:26px;font-weight:900;letter-spacing:1px;color:${COLOR_BG};">AROLESS AI</span>
-      <span style="font-size:42px;font-weight:900;color:${COLOR_BG};">${escapeMovieText(tr ? "5 DAKİKA" : "5 MINUTES")}</span>
-    </div>
-  </div>`;
-
-  const evidenceScene: Record<string, unknown> = {
-    "background-color": COLOR_BG,
-    duration: -1,
-    transition: { style: "slideleft", duration: 0.4 },
+  /* ---------- 4) KAPANIŞ / CTA (13.0–16.0s) ---------- */
+  const compareLine = tr
+    ? "Elle ~6 saat · Aroless ile ~5 dakika"
+    : "~6 hours by hand · ~5 minutes with Aroless";
+  const closingScene: Record<string, unknown> = {
+    "background-color": "#000000",
+    duration: 3,
+    transition: { style: "fade", duration: 0.3 },
     elements: [
-      pill({
-        text: tr ? "3/3 · ARAMA VERİSİ" : "3/3 · SEARCH DATA",
-        bg: COLOR_YELLOW,
-        color: COLOR_BG,
-        y: "6%",
-        rotateFrom: 6,
-      }),
       textElement({
-        text: draft.evidence,
-        style: "003",
-        fontFamily: "Roboto",
-        fontSize: "5.6vw",
+        text: brandHost,
+        style: "001",
+        fontFamily: FONT,
+        fontSize: brandHost.length > 16 ? "10.5vw" : "13.5vw",
         fontWeight: "800",
         color: COLOR_TEXT,
+        extraSettings: { "letter-spacing": "-0.03em" },
         keyframes: [
-          { time: 0.1, opacity: 0, scale: 0.78, rotate: -5, blur: 10 },
-          { time: 0.45, opacity: 1, scale: 1.04, rotate: 1, blur: 0, easing: "ease-out-back" },
-          { time: 0.6, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.5, scale: 1.04, easing: "ease-in-out-sine" },
-          { time: 2.3, scale: 1, easing: "ease-in-out-sine" },
+          { time: 0, opacity: 0, scale: 0.94 },
+          { time: 0.4, opacity: 1, scale: 1, easing: "ease-out-cubic" },
         ],
-        position: { position: "custom", x: 0, y: "20%", width: "100%" },
+        position: { position: "custom", x: 0, y: "32%", width: "100%" },
       }),
       textElement({
-        text: tr ? "Aroless AI ile bulundu" : "Found with Aroless AI",
+        text: tr ? "E-ticaret otomasyonu için tam analiz" : "Full analysis for e-commerce automation",
         style: "001",
-        fontFamily: "Roboto",
-        fontSize: "3.8vw",
-        fontWeight: "900",
-        color: COLOR_TEXT,
-        extraSettings: {
-          "background-color": COLOR_HOT,
-          color: COLOR_TEXT,
-          "letter-spacing": "0.1em",
-          padding: "12px 26px",
-          "border-radius": "999px",
-        },
+        fontFamily: FONT,
+        fontSize: "3.9vw",
+        fontWeight: "500",
+        color: COLOR_MUTED,
         keyframes: [
-          { time: 0.25, scale: 0.4, opacity: 0, rotate: 8 },
-          { time: 0.55, scale: 1.12, opacity: 1, rotate: -3, easing: "ease-out-back" },
-          { time: 0.72, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.5, scale: 1.06, rotate: 1, easing: "ease-in-out-sine" },
-          { time: 2.2, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
+          { time: 0.25, opacity: 0, scale: 0.98 },
+          { time: 0.6, opacity: 1, scale: 1, easing: "ease-out-cubic" },
         ],
-        position: { position: "custom", x: 0, y: "40%", width: "100%" },
+        position: { position: "custom", x: 0, y: "44%", width: "100%" },
       }),
-      // Karşılaştırma kartı: boşluğu doldurur, süre farkını grafikle anlatır.
       htmlElement({
-        html: compareHtml,
-        x: 70,
-        y: 940,
-        width: 760,
-        height: 300,
+        html: `<div style="width:984px;height:96px;box-sizing:border-box;border:1px solid ${COLOR_LINE};border-radius:14px;background:${COLOR_CARD};display:flex;align-items:center;justify-content:center;font-family:${FONT},Arial,sans-serif;font-size:28px;font-weight:600;letter-spacing:0.3px;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;white-space:nowrap;">${escapeMovieText(compareLine)}</div>`,
+        x: 48,
+        y: 1020,
+        width: 984,
+        height: 96,
         keyframes: [
-          { time: 0.3, opacity: 0, scale: 0.72, rotate: -4, y: 1010 },
-          { time: 0.62, opacity: 1, scale: 1.04, rotate: 1, y: 940, easing: "ease-out-back" },
-          { time: 0.78, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 0.45, opacity: 0, scale: 0.97 },
+          { time: 0.8, opacity: 1, scale: 1, easing: "ease-out-cubic" },
         ],
       }),
-      // Kartın yanında dönen "5 DK" çıkartması: ikinci bir hareket, gözü süreye çeker.
       htmlElement({
-        html: stickerHtml(tr ? "5\nDK" : "5\nMIN", COLOR_HOT, COLOR_TEXT),
-        x: 852,
-        y: 1010,
-        width: 200,
-        height: 200,
+        html: `<div style="width:984px;height:60px;box-sizing:border-box;font-family:${FONT},Arial,sans-serif;font-size:24px;font-weight:500;letter-spacing:1px;color:${COLOR_DIM};display:flex;justify-content:space-between;align-items:center;">
+          <span>${escapeMovieText(tr ? "Aroless AI · ürün zekâsı" : "Aroless AI · product intelligence")}</span>
+          <span>${escapeMovieText(dateLabel)}</span>
+        </div>`,
+        x: 48,
+        y: 1480,
+        width: 984,
+        height: 60,
         keyframes: [
-          { time: 0.9, scale: 0.2, opacity: 0, rotate: -30 },
-          { time: 1.2, scale: 1.12, opacity: 1, rotate: 4, easing: "ease-out-back" },
-          { time: 1.38, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 0.6, opacity: 0 },
+          { time: 0.95, opacity: 1, easing: "ease-out-cubic" },
         ],
-      }),
-      textElement({
-        text: tr ? "Analizin tamamı sayfada" : "Full analysis on the page",
-        style: "001",
-        fontFamily: "Roboto",
-        fontSize: "3.2vw",
-        fontWeight: "700",
-        color: COLOR_ACCENT,
-        keyframes: [
-          { time: 0.5, opacity: 0, scale: 0.85 },
-          { time: 0.8, opacity: 1, scale: 1.04, easing: "ease-out-back" },
-          { time: 0.95, scale: 1, easing: "ease-out-cubic" },
-          { time: 1.8, y: "70%", easing: "ease-in-out-sine" },
-          { time: 2.8, y: "68%", easing: "ease-in-out-sine" },
-        ],
-        position: { position: "custom", x: 0, y: "68%", width: "100%" },
       }),
       voiceElement(
         line(
           3,
           tr
-            ? "Bunu elle bulmak 6 saat sürerdi. Aroless ile 5 dakikada. Tüm analiz sayfada."
-            : "Finding this by hand takes about 6 hours. With Aroless ay eye: 5 minutes. Full analysis is on the page.",
-        ),
-        draft.locale,
-      ),
-    ],
-  };
-
-  const ctaScene: Record<string, unknown> = {
-    "background-color": COLOR_YELLOW,
-    duration: -1,
-    transition: { style: "smoothup", duration: 0.45 },
-    elements: [
-      // Aşağı oku: izleyiciyi bağlantıya yönlendirir.
-      htmlElement({
-        html: boxHtml(
-          `<div style="width:120px;height:120px;border-radius:50%;background:${COLOR_BG};color:${COLOR_YELLOW};display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-size:70px;font-weight:900;box-shadow:0 14px 34px rgba(0,0,0,0.35);">↓</div>`,
-        ),
-        x: 860,
-        y: 1500,
-        width: 120,
-        height: 120,
-        keyframes: [
-          { time: 0.7, opacity: 0, scale: 0.4 },
-          { time: 1.0, opacity: 1, scale: 1.08, easing: "ease-out-back" },
-          { time: 1.2, scale: 1, easing: "ease-out-cubic" },
-        ],
-      }),
-      textElement({
-        text: ctaTop,
-        style: "001",
-        fontFamily: "Roboto",
-        fontSize: "5vw",
-        fontWeight: "900",
-        color: COLOR_BG,
-        extraSettings: { "letter-spacing": "0.04em" },
-        keyframes: [
-          { time: 0, opacity: 0, scale: 0.7, rotate: -4 },
-          { time: 0.3, opacity: 1, scale: 1.08, rotate: 1, easing: "ease-out-back" },
-          { time: 0.46, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-        ],
-        position: { position: "custom", x: 0, y: "22%", width: "100%" },
-      }),
-      htmlElement({
-        html: stickerHtml(tr ? "HER GÜN\nYENİ" : "NEW\nDAILY", COLOR_HOT, COLOR_TEXT),
-        x: 810,
-        y: 170,
-        width: 200,
-        height: 200,
-        keyframes: [
-          { time: 0.15, scale: 0.2, opacity: 0, rotate: -28 },
-          { time: 0.45, scale: 1.12, opacity: 1, rotate: 4, easing: "ease-out-back" },
-          { time: 0.62, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-        ],
-      }),
-      textElement({
-        text: "aroless.tech",
-        style: "005",
-        fontFamily: "Anton",
-        fontSize: "15vw",
-        color: COLOR_BG,
-        keyframes: [
-          { time: 0.1, scale: 0.3, opacity: 0, rotate: -12, blur: 12 },
-          { time: 0.42, scale: 1.16, opacity: 1, rotate: 4, blur: 0, easing: "ease-out-back" },
-          { time: 0.58, scale: 0.96, rotate: -3, easing: "ease-out-cubic" },
-          { time: 0.76, scale: 1.07, rotate: 2, easing: "ease-out-cubic" },
-          { time: 0.95, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.6, scale: 1.05, rotate: -2, easing: "ease-in-out-sine" },
-          { time: 2.2, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
-          { time: 2.8, scale: 1.04, rotate: 2, easing: "ease-in-out-sine" },
-          { time: 3.4, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
-        ],
-      }),
-      pill({
-        text: tr ? "HEMEN İNCELE" : "CHECK IT OUT",
-        bg: COLOR_BG,
-        color: COLOR_YELLOW,
-        y: "58%",
-        rotateFrom: -6,
-        delay: 0.4,
-      }),
-      pill({
-        text: tr ? "KAYDET · PAYLAŞ" : "SAVE & SHARE",
-        bg: COLOR_HOT,
-        color: COLOR_TEXT,
-        y: "80%",
-        fontSize: "2.8vw",
-        rotateFrom: 6,
-        delay: 0.6,
-      }),
-      textElement({
-        text: tr ? "Aroless AI · her gün yeni ürün" : "Aroless AI · new products daily",
-        style: "001",
-        fontFamily: "Roboto",
-        fontSize: "3.8vw",
-        fontWeight: "800",
-        color: COLOR_BG,
-        extraSettings: { "letter-spacing": "0.06em" },
-        keyframes: [
-          { time: 0.55, opacity: 0, scale: 0.8 },
-          { time: 0.85, opacity: 1, scale: 1.05, easing: "ease-out-back" },
-          { time: 1.0, scale: 1, easing: "ease-out-cubic" },
-        ],
-        position: { position: "custom", x: 0, y: "70%", width: "100%" },
-      }),
-      voiceElement(
-        line(
-          4,
-          tr
-            ? "Bunun gibi daha fazla ürün için Aroless nokta tek."
-            : "For more products like this, go to Aroless dot tech.",
+            ? "E-ticaret otomasyonu için tam analiz: Aroless nokta tek."
+            : "Full analysis for e-commerce automation: Aroless dot tech.",
         ),
         draft.locale,
       ),
@@ -1351,19 +1149,19 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     quality: "high",
     cache: false,
     "client-data": { draft: draft.id, locale: draft.locale },
-    // Film düzeyinde arka plan müziği: tüm video boyunca kısık çalar, sonda söner.
+    // Düşük seviyeli arka plan müziği (~-26 dB): tüm video boyunca kısık çalar, sonda söner.
     elements: [
       {
         type: "audio",
         src: SOCIAL_MUSIC_URL,
         duration: -2,
         loop: -1,
-        volume: 0.16,
+        volume: 0.05,
         "fade-in": 0.5,
-        "fade-out": 1.5,
+        "fade-out": 1.0,
       },
     ],
-    scenes: [hookScene, productScene, statScene, evidenceScene, ctaScene],
+    scenes: [hookScene, productScene, proofScene, closingScene],
   };
 }
 
