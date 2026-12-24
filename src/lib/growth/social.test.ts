@@ -412,12 +412,17 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     // Ses: normal hız, yüksek stabilite, düşük stil; Türkçe ses doğal erkek ElevenLabs.
     const voice = (trScenes[0]!["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!;
     expect(voice["model"]).toBe("elevenlabs");
-    expect(Number(voice["speed"])).toBe(1);
+    // Hız normalin biraz altında: cümleler acele etmeden okunur.
+    expect(Number(voice["speed"])).toBeGreaterThanOrEqual(0.9);
+    expect(Number(voice["speed"])).toBeLessThanOrEqual(1);
     const vs = (voice["model-settings"] as AnyRecord)["voice_settings"] as AnyRecord;
     expect(Number(vs["stability"])).toBeGreaterThanOrEqual(0.5);
     expect(Number(vs["style"])).toBeLessThanOrEqual(0.2);
     expect(vs["use_speaker_boost"]).toBe(false);
-    expect(Number(voice["extra-time"])).toBeLessThanOrEqual(0.25);
+    // Sesin başında ve sonunda nefes payı var.
+    expect(Number(voice["start"])).toBeGreaterThanOrEqual(0.2);
+    expect(Number(voice["extra-time"])).toBeGreaterThanOrEqual(0.3);
+    expect(Number(voice["extra-time"])).toBeLessThanOrEqual(0.6);
   });
 
   it("v8/v11: süre karşılaştırması kapanışta ve seslendirmede; kanca arka planı yumuşak", () => {
@@ -570,12 +575,15 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(scenes[1]!["background-color"]).toBe("#09090B");
     expect(scenes[2]!["background-color"]).toBe("#09090B");
     expect(scenes[3]!["background-color"]).toBe("#000000");
-    // Sabit yuva süreleri: 2.8 + 5.8 + 4.4 + 3.0 = 16.0s (15–18 aralığında).
+    // Yuva süreleri otomatik (-1): sahne seslendirmenin tamamını kapsar, söz kesilmez.
     const durations = scenes.map((s) => Number(s["duration"]));
-    expect(durations).toEqual([2.8, 5.8, 4.4, 3]);
-    const total = durations.reduce((a, b) => a + b, 0);
-    expect(total).toBeGreaterThanOrEqual(15);
-    expect(total).toBeLessThanOrEqual(18);
+    expect(durations).toEqual([-1, -1, -1, -1]);
+    for (const scene of scenes) {
+      const voice = (scene["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!;
+      expect(voice["duration"]).toBeUndefined();
+      expect(Number(voice["start"])).toBeGreaterThanOrEqual(0.2);
+      expect(Number(voice["extra-time"])).toBeGreaterThanOrEqual(0.3);
+    }
     // Ürün fotoğrafı ürün sahnesinde ve kancada.
     const productElements = scenes[1]!["elements"] as AnyRecord[];
     const imageEl = productElements.find((e) => e["type"] === "image");
@@ -589,7 +597,8 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       // Türkçe ses doğal erkek ElevenLabs sesi (Jason).
       expect(voice!["model"]).toBe("elevenlabs");
       expect(voice!["voice"]).toBe(SOCIAL_VOICE_TR);
-      expect(Number(voice!["speed"])).toBe(1);
+      expect(Number(voice!["speed"])).toBeGreaterThanOrEqual(0.9);
+      expect(Number(voice!["speed"])).toBeLessThanOrEqual(1);
       const voiceText = String(voice!["text"]);
       // ElevenLabs SSML okumaz: metin düz gider.
       expect(voiceText.startsWith("<prosody ")).toBe(false);
@@ -817,7 +826,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(11);
+      expect(draft.movieVersion).toBe(12);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(4);
       expect(draft.status).toBe("pending");

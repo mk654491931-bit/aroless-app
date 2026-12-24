@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 11;
+export const SOCIAL_MOVIE_VERSION = 12;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -529,9 +529,13 @@ function textElement(opts: {
 /**
  * Sahne seslendirmesi: Türkçe erkek ElevenLabs (Jason) ya da İngilizce kadın
  * Azure (Emma) sesi. Türkçe ses düz metin alır (ElevenLabs SSML okumaz);
- * doğal ve sakin kalsın diye hız 1 (normal), stabilite yüksek, stil düşük
- * tutulur ve konuşmacı yükseltmesi kapalıdır. İngilizce ses SSML ile
+ * doğal ve sakin kalsın diye hız hafif yavaş (0.95), stabilite yüksek, stil
+ * düşük tutulur ve konuşmacı yükseltmesi kapalıdır. İngilizce ses SSML ile
  * hızlandırılıp perdesi yükseltilir.
+ *
+ * Ses, sahne başında kısa bir nefes payıyla (0.25s) başlar ve cümle bitince
+ * 0.4s ek süre kalır. Sahnelerin süresi -1 (otomatik) olduğu için sahne her
+ * zaman seslendirmenin tamamını kapsar; kelimeler kesilmez.
  */
 function voiceElement(text: string, locale: SocialLocale): Record<string, unknown> {
   if (locale === "tr") {
@@ -540,7 +544,8 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
       text: text.trim(),
       model: "elevenlabs",
       voice: SOCIAL_VOICE_TR,
-      speed: 1,
+      speed: 0.95,
+      start: 0.25,
       "model-settings": {
         language_code: "tr",
         voice_settings: {
@@ -550,7 +555,7 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
           use_speaker_boost: false,
         },
       },
-      "extra-time": 0.2,
+      "extra-time": 0.4,
     };
   }
   const spoken = text
@@ -563,7 +568,8 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
     text: `<prosody ${VOICE_PROSODY}>${spoken}</prosody>`,
     model: "azure",
     voice: SOCIAL_VOICE_EN,
-    "extra-time": 0.2,
+    start: 0.25,
+    "extra-time": 0.4,
   };
 }
 
@@ -634,9 +640,10 @@ export function movieDateLabel(day: string, locale: SocialLocale): string {
 }
 
 /**
- * Taslağın dikey Reels videosunu (1080×1920, 4 sabit yuva) tarif eden JSON.
- * Zaman çizelgesi: kanca (0.0–2.8s) → ürün + metrik kartı (2.8–8.6s) →
- * kanıt/grafik (8.6–13.0s) → kapanış (13.0–16.0s).
+ * Taslağın dikey Reels videosunu (1080×1920, 4 yuva) tarif eden JSON.
+ * Zaman çizelgesi: kanca → ürün + metrik kartı → kanıt/grafik → kapanış.
+ * Sahnelerin süresi -1 (otomatik): her yuva, içindeki seslendirme bitene ve
+ * kısa bir nefes payı kalana kadar sürer; böylece cümleler kesilmez.
  * Tek yazı tipi (Inter), karanlık monokrom zemin, ince hairline çizgiler ve az hareket.
  */
 export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
@@ -688,12 +695,12 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
       ],
     });
 
-  /* ---------- 1) KANCA (0.0–2.8s) ---------- */
+  /* ---------- 1) KANCA ---------- */
   const kpiHtml = `<div style="width:984px;height:78px;box-sizing:border-box;border:1px solid ${COLOR_LINE};border-radius:14px;background:${COLOR_CARD};display:flex;align-items:center;justify-content:center;font-family:${FONT},Arial,sans-serif;font-size:27px;font-weight:700;letter-spacing:0.4px;color:${COLOR_TEXT};font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;">${escapeMovieText(kpiStrip)}</div>`;
 
   const hookScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
-    duration: 2.8,
+    duration: -1,
     elements: [
       // Katman 1: hafif blur + koyu scrim uygulanmış ürün arka planı (yavaş %103 zoom).
       ...(imageUrl
@@ -710,7 +717,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
               duration: -2,
               keyframes: [
                 { time: 0, opacity: 0.34, scale: 1, blur: 26 },
-                { time: 2.8, opacity: 0.34, scale: 1.03, blur: 26, easing: "linear" },
+                { time: 4.2, opacity: 0.34, scale: 1.035, blur: 26, easing: "linear" },
               ],
             },
           ]
@@ -793,7 +800,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     ],
   };
 
-  /* ---------- 2) ÜRÜN + METRİK KARTI (2.8–8.6s) ---------- */
+  /* ---------- 2) ÜRÜN + METRİK KARTI ---------- */
   const cardRows = [
     { label: tr ? "30 GÜNLÜK TALEP" : "30-DAY DEMAND", value: demandValue },
     ...(priceBand
@@ -824,7 +831,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
 
   const productScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
-    duration: 5.8,
+    duration: -1,
     transition: { style: "fade", duration: 0.25 },
     elements: [
       topBar(tr ? "02 · ÜRÜN" : "02 · PRODUCT"),
@@ -844,7 +851,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
               keyframes: [
                 { time: 0, opacity: 0, scale: 0.97, y: 150 },
                 { time: 0.35, opacity: 1, scale: 1, y: 150, easing: "ease-out-cubic" },
-                { time: 2.7, y: 136, easing: "ease-in-out-sine" },
+                { time: 3.2, y: 138, easing: "ease-in-out-sine" },
+                { time: 7.5, y: 128, scale: 1.02, easing: "ease-in-out-sine" },
               ],
             },
           ]
@@ -893,7 +901,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     ],
   };
 
-  /* ---------- 3) KANIT / SİNYAL (8.6–13.0s) ---------- */
+  /* ---------- 3) KANIT / SİNYAL ---------- */
   const platforms = (draft.platforms ?? []).filter(
     (p) => p && typeof p.name === "string" && Number.isFinite(p.profitUsd) && p.profitUsd > 0,
   );
@@ -1019,7 +1027,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
 
   const proofScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
-    duration: 4.4,
+    duration: -1,
     transition: { style: "fade", duration: 0.25 },
     elements: [
       topBar(tr ? "03 · KANIT" : "03 · PROOF"),
@@ -1032,6 +1040,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         keyframes: [
           { time: 0, opacity: 0, y: 164 },
           { time: 0.4, opacity: 1, y: 140, easing: "ease-out-cubic" },
+          { time: 6.0, y: 132, easing: "linear" },
         ],
       }),
       // Katman 1: tek yatay bar grafiği (platform kârı; veri yoksa talep çubuğu).
@@ -1046,6 +1055,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         keyframes: [
           { time: 0.35, opacity: 0, y: queryY + 16 },
           { time: 0.65, opacity: 1, y: queryY, easing: "ease-out-cubic" },
+          { time: 6.0, y: queryY - 8, easing: "linear" },
         ],
       }),
       htmlElement({
@@ -1071,13 +1081,13 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     ],
   };
 
-  /* ---------- 4) KAPANIŞ / CTA (13.0–16.0s) ---------- */
+  /* ---------- 4) KAPANIŞ / CTA ---------- */
   const compareLine = tr
     ? "Elle ~6 saat · Aroless ile ~5 dakika"
     : "~6 hours by hand · ~5 minutes with Aroless";
   const closingScene: Record<string, unknown> = {
     "background-color": "#000000",
-    duration: 3,
+    duration: -1,
     transition: { style: "fade", duration: 0.3 },
     elements: [
       textElement({
