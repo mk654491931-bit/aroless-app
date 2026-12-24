@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 7;
+export const SOCIAL_MOVIE_VERSION = 8;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -298,6 +298,8 @@ export function buildSocialDraft(
         "",
         `🔥 Aroless AI'ın bugün bulduğu ürün: ${nicheName}. 30 günlük talep değişimi ${stat} (son ölçüm ${best.latestDay}).`,
         "",
+        "⏱️ Bunu elle bulmak ~6 saat sürerdi; Aroless AI ile ~5 dakika.",
+        "",
         "Fiyat bandı ve tahmini marj analiz sayfasında; talep verisi Aroless AI tarafından gerçek arama verisinden ölçülür.",
         "",
         "💾 Kaydet, sonra bakmak için sakla.",
@@ -310,6 +312,8 @@ export function buildSocialDraft(
         hook,
         "",
         `🔥 Found by Aroless AI: ${displayName}. Demand moved ${stat} in 30 ${dayWord} (latest ${best.latestDay}).`,
+        "",
+        "⏱️ Finding this by hand takes ~6 hours; with Aroless AI it takes ~5 minutes.",
         "",
         "The price band and estimated margin are on the page; the demand data is measured by Aroless AI from real search data.",
         "",
@@ -330,14 +334,14 @@ export function buildSocialDraft(
         `${spokenAi} bugün ne buldu? İşte cevabı!`,
         `İşte ürün: ${displayName}.${priceSpoken}`,
         `30 günde talep ${spoken}.`,
-        `${spokenAi} ile ölçüldü. Tüm analiz sayfada.`,
+        `Bunu elle bulmak 6 saat sürerdi. Aroless ile 5 dakikada. Tüm analiz sayfada.`,
         `Bunun gibi daha fazla ürün için ${spokenSite}.`,
       ]
     : [
         `What did ${spokenAi} find today? Here is the answer!`,
         `Meet the product: ${displayName}.${priceSpoken}`,
         `Demand in 30 days: ${spoken}.`,
-        `Measured with ${spokenAi} data. Full analysis is on the page.`,
+        `Finding this by hand takes about 6 hours. With ${spokenAi}: 5 minutes. Full analysis is on the page.`,
         `For more products like this, go to ${spokenSite}.`,
       ];
 
@@ -657,6 +661,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
   const tickerEn = "AROLESS · NEW PRODUCTS DAILY · AROLESS · NEW PRODUCTS DAILY ·";
   const tickerText = tr ? tickerTr : tickerEn;
   const statChipText = draft.tableRows?.[1]?.value ?? (tr ? "HER GÜN YENİ" : "NEW DAILY");
+  // Kanca karşılaştırması: elle araştırma ~6 saat, Aroless ile ~5 dakika.
+  const compareLine = tr ? "ELLE 6 SAAT · AROLESS'TE 5 DAKİKA" : "6 HOURS MANUAL · 5 MIN ON AROLESS";
 
   const hookScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
@@ -730,6 +736,16 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         fontSize: "3.1vw",
         rotateFrom: 8,
         delay: 0.18,
+      }),
+      // Kanca karşılaştırması: elle saatler süren araştırma, Aroless'te dakikalar.
+      pill({
+        text: compareLine,
+        bg: COLOR_ACCENT,
+        color: COLOR_BG,
+        y: "64%",
+        fontSize: "2.7vw",
+        rotateFrom: -6,
+        delay: 0.34,
       }),
       // Alt şerit: sürekli kayan yazı.
       ticker({ text: tickerText, y: "88%", bg: COLOR_YELLOW, color: COLOR_BG }),
@@ -990,6 +1006,19 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     ],
   };
 
+  // Karşılaştırma kartı: elle araştırma (üstü çizili, kırmızı) vs Aroless AI (sarı, öne çıkan).
+  const compareHtml = `<div style="width:760px;height:300px;box-sizing:border-box;padding:20px 26px;border-radius:30px;background:#0B0F1A;border:4px solid ${COLOR_ACCENT};font-family:Arial,Helvetica,sans-serif;box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+    <div style="font-size:21px;font-weight:900;letter-spacing:3px;color:${COLOR_ACCENT};margin-bottom:12px;">${escapeMovieText(tr ? "NE KADAR SÜRER?" : "HOW LONG DOES IT TAKE?")}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-radius:18px;background:rgba(255,59,92,0.16);margin-bottom:12px;">
+      <span style="font-size:24px;font-weight:800;letter-spacing:1px;color:#FFB3C0;">${escapeMovieText(tr ? "ELLE ARAŞTIRMA" : "MANUAL RESEARCH")}</span>
+      <span style="font-size:36px;font-weight:900;color:#FF6B84;text-decoration:line-through;">${escapeMovieText(tr ? "~6 SAAT" : "~6 HOURS")}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-radius:18px;background:${COLOR_YELLOW};box-shadow:0 0 32px rgba(255,225,77,0.55);">
+      <span style="font-size:26px;font-weight:900;letter-spacing:1px;color:${COLOR_BG};">AROLESS AI</span>
+      <span style="font-size:42px;font-weight:900;color:${COLOR_BG};">${escapeMovieText(tr ? "5 DAKİKA" : "5 MINUTES")}</span>
+    </div>
+  </div>`;
+
   const evidenceScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
     duration: -1,
@@ -1015,7 +1044,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         text: tr ? "3/3 · ARAMA VERİSİ" : "3/3 · SEARCH DATA",
         bg: COLOR_YELLOW,
         color: COLOR_BG,
-        y: "12%",
+        y: "6%",
         rotateFrom: 6,
       }),
       textElement({
@@ -1032,7 +1061,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 1.5, scale: 1.04, easing: "ease-in-out-sine" },
           { time: 2.3, scale: 1, easing: "ease-in-out-sine" },
         ],
-        position: { position: "custom", x: 0, y: "36%", width: "100%" },
+        position: { position: "custom", x: 0, y: "20%", width: "100%" },
       }),
       textElement({
         text: tr ? "Aroless AI ile bulundu" : "Found with Aroless AI",
@@ -1056,7 +1085,41 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 2.2, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
         ],
         wiggle: { angle: 1.2, distance: 2 },
-        position: { position: "custom", x: 0, y: "64%", width: "100%" },
+        position: { position: "custom", x: 0, y: "40%", width: "100%" },
+      }),
+      // Karşılaştırma kartı: boşluğu doldurur, süre farkını grafikle anlatır.
+      htmlElement({
+        html: compareHtml,
+        x: 70,
+        y: 940,
+        width: 760,
+        height: 300,
+        keyframes: [
+          { time: 0.3, opacity: 0, scale: 0.72, rotate: -4, y: 1010 },
+          { time: 0.62, opacity: 1, scale: 1.04, rotate: 1, y: 940, easing: "ease-out-back" },
+          { time: 0.78, scale: 1, rotate: 0, easing: "ease-out-cubic" },
+          { time: 1.6, scale: 1.02, y: 926, easing: "ease-in-out-sine" },
+          { time: 2.4, scale: 1, y: 944, easing: "ease-in-out-sine" },
+          { time: 3.4, scale: 1.01, y: 932, easing: "ease-in-out-sine" },
+          { time: 4.4, scale: 1, y: 940, easing: "ease-in-out-sine" },
+        ],
+      }),
+      // Kartın yanında dönen "5 DK" çıkartması: ikinci bir hareket, gözü süreye çeker.
+      htmlElement({
+        html: stickerHtml(tr ? "5\nDK" : "5\nMIN", COLOR_HOT, COLOR_TEXT),
+        x: 852,
+        y: 1010,
+        width: 200,
+        height: 200,
+        keyframes: [
+          { time: 0.9, scale: 0.2, opacity: 0, rotate: -30 },
+          { time: 1.2, scale: 1.18, opacity: 1, rotate: 8, easing: "ease-out-back" },
+          { time: 1.38, scale: 1, rotate: 6, easing: "ease-out-cubic" },
+          { time: 2.1, rotate: -6, easing: "ease-in-out-sine" },
+          { time: 2.9, rotate: 6, easing: "ease-in-out-sine" },
+          { time: 3.7, rotate: -4, easing: "ease-in-out-sine" },
+        ],
+        wiggle: { angle: 2.5, distance: 3 },
       }),
       textElement({
         text: tr ? "Analizin tamamı sayfada" : "Full analysis on the page",
@@ -1069,14 +1132,19 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.5, opacity: 0, scale: 0.85 },
           { time: 0.8, opacity: 1, scale: 1.04, easing: "ease-out-back" },
           { time: 0.95, scale: 1, easing: "ease-out-cubic" },
-          { time: 1.8, y: "72%", easing: "ease-in-out-sine" },
-          { time: 2.8, y: "74%", easing: "ease-in-out-sine" },
+          { time: 1.8, y: "70%", easing: "ease-in-out-sine" },
+          { time: 2.8, y: "68%", easing: "ease-in-out-sine" },
         ],
-        position: { position: "custom", x: 0, y: "74%", width: "100%" },
+        position: { position: "custom", x: 0, y: "68%", width: "100%" },
       }),
       ticker({ text: tickerText, y: "88%", bg: COLOR_YELLOW, color: COLOR_BG, delay: 0.3 }),
       voiceElement(
-        line(3, tr ? `Aroless yapay zekası ile ölçüldü.` : `Measured with Aroless ay eye data.`),
+        line(
+          3,
+          tr
+            ? "Bunu elle bulmak 6 saat sürerdi. Aroless ile 5 dakikada. Tüm analiz sayfada."
+            : "Finding this by hand takes about 6 hours. With Aroless ay eye: 5 minutes. Full analysis is on the page.",
+        ),
         draft.locale,
       ),
     ],

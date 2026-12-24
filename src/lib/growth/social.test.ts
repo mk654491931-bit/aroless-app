@@ -433,6 +433,63 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(Number(barFrames[barFrames.length - 1]!["scale"])).toBeGreaterThanOrEqual(1);
   });
 
+  it("v8: süre karşılaştırması (elle ~6 saat, Aroless ~5 dakika) kancada ve kanıt sahnesinde grafikle var", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    const htmlEls = (scene: AnyRecord) =>
+      (scene["elements"] as AnyRecord[]).filter((e) => e["type"] === "html");
+    const htmlOf = (scene: AnyRecord) =>
+      htmlEls(scene)
+        .map((e) => String(e["html"] ?? ""))
+        .join("\n");
+    const trScenes = buildMovieJson(tr!)["scenes"] as AnyRecord[];
+    const enScenes = buildMovieJson(en!)["scenes"] as AnyRecord[];
+    // Kancada karşılaştırma rozeti var.
+    const hookPill = (trScenes[0]!["elements"] as AnyRecord[]).find(
+      (e) => e["type"] === "text" && String(e["text"]).includes("ELLE 6 SAAT · AROLESS'TE 5 DAKİKA"),
+    );
+    expect(hookPill).toBeDefined();
+    expect(Array.isArray(hookPill!["keyframes"])).toBe(true);
+    expect(JSON.stringify(enScenes[0])).toContain("6 HOURS MANUAL · 5 MIN ON AROLESS");
+    // Açıklamada da süre karşılaştırması yazılı.
+    expect(tr!.caption).toContain("~6 saat");
+    expect(tr!.caption).toContain("~5 dakika");
+    expect(en!.caption).toContain("~6 hours");
+    expect(en!.caption).toContain("~5 minutes");
+    // Seslendirmede kanıt satırı karşılaştırmayı anlatır; marka okunuşu korunur.
+    expect(tr!.narration?.[3]).toContain("6 saat sürerdi");
+    expect(tr!.narration?.[3]).toContain("Aroless ile 5 dakikada");
+    expect(tr!.narration?.[3]).not.toContain("Aroless AI");
+    expect(en!.narration?.[3]).toContain("about 6 hours");
+    expect(en!.narration?.[3]).toContain("5 minutes");
+    expect(en!.narration?.[3]).toContain("Aroless ay eye");
+    expect(en!.narration?.[3]).not.toContain("Aroless AI");
+    // 4. sahne (kanıt): karşılaştırma kartı + dönen 5 DK çıkartması.
+    const trEvidenceHtml = htmlOf(trScenes[3]!);
+    expect(trEvidenceHtml).toContain("NE KADAR SÜRER?");
+    expect(trEvidenceHtml).toContain("ELLE ARAŞTIRMA");
+    expect(trEvidenceHtml).toContain("~6 SAAT");
+    expect(trEvidenceHtml).toContain("line-through");
+    expect(trEvidenceHtml).toContain("AROLESS AI");
+    expect(trEvidenceHtml).toContain("5 DAKİKA");
+    expect(trEvidenceHtml).toContain("5\nDK");
+    const card = htmlEls(trScenes[3]!).find((e) => String(e["html"]).includes("NE KADAR SÜRER?"));
+    expect(card).toBeDefined();
+    const cardFrames = card!["keyframes"] as AnyRecord[];
+    expect(cardFrames.length).toBeGreaterThanOrEqual(5);
+    expect(cardFrames.some((f) => Number(f["scale"]) < 1)).toBe(true);
+    expect(cardFrames.some((f) => f["y"] !== undefined && Number(f["time"]) > 1)).toBe(true);
+    const sticker = htmlEls(trScenes[3]!).find((e) => String(e["html"]).includes("5\nDK"));
+    expect(sticker).toBeDefined();
+    expect((sticker!["keyframes"] as AnyRecord[]).some((f) => f["rotate"] !== undefined)).toBe(true);
+    // İngilizce kanıt sahnesi de aynı kartı ve çıkartmayı İngilizce taşır.
+    const enEvidenceHtml = htmlOf(enScenes[3]!);
+    expect(enEvidenceHtml).toContain("HOW LONG DOES IT TAKE?");
+    expect(enEvidenceHtml).toContain("MANUAL RESEARCH");
+    expect(enEvidenceHtml).toContain("~6 HOURS");
+    expect(enEvidenceHtml).toContain("5 MINUTES");
+    expect(enEvidenceHtml).toContain("5\nMIN");
+  });
+
   it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
     const draft = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "tr", DAY, BASE, NOW);
     const unsafe: SocialDraft = { ...draft, hook: "<b>TEST & DENEME</b>" };
@@ -690,7 +747,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(7);
+      expect(draft.movieVersion).toBe(8);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
