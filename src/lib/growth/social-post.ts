@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 8;
+export const SOCIAL_MOVIE_VERSION = 9;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -76,6 +76,8 @@ export type SocialDraft = {
   narration?: string[];
   /** Taslağın üretildiği video şablonu sürümü. */
   movieVersion?: number;
+  /** Platform başına tahmini satış kârı (tipik komisyon düşülmüş; tahmini). */
+  platforms?: SocialPlatformProfit[] | null;
   /** Instagram açıklaması (başlıktan hashtag'lere kadar tam metin). */
   caption: string;
   hashtags: string[];
@@ -94,6 +96,9 @@ export type SocialDraft = {
 };
 
 export type SocialQueue = { drafts: SocialDraft[] };
+
+/** Platform başına tahmini kâr: ürün orta fiyatı × (tahmini marj − tipik komisyon). */
+export type SocialPlatformProfit = { name: string; profitUsd: number };
 
 export type BestMeasuredNiche = {
   niche: GrowthNiche;
@@ -211,6 +216,48 @@ const HASHTAGS: Record<SocialLocale, string[]> = {
   en: ["ecommerce", "productresearch", "dropshipping", "winningproducts", "tiktokshop", "aroless"],
 };
 
+/**
+ * Platform başına tipik komisyon oranları (tahmini; ülke/dil başına pazar yerleri).
+ * Kâr hesabı bu oranlar düşülerek yapılır ve videoda "tahmini" diye yazılır.
+ */
+export const SOCIAL_PLATFORMS: Record<
+  SocialLocale,
+  { name: string; feePct: number }[]
+> = {
+  tr: [
+    { name: "Trendyol", feePct: 18 },
+    { name: "Hepsiburada", feePct: 18 },
+    { name: "Amazon", feePct: 15 },
+    { name: "Etsy", feePct: 10 },
+  ],
+  en: [
+    { name: "eBay", feePct: 13 },
+    { name: "Etsy", feePct: 10 },
+    { name: "Shopify", feePct: 5 },
+  ],
+};
+
+/**
+ * "Bu platformda satsan ne kalır?" tahmini: ürün orta fiyatı × (tahmini marj −
+ * tipik komisyon). Ölçüm değildir; fiyat ve marj radar tahminidir.
+ */
+export function estimatePlatformProfits(opts: {
+  priceMinUsd: number;
+  priceMaxUsd: number;
+  marginPct: number;
+  locale: SocialLocale;
+}): SocialPlatformProfit[] {
+  const mid = (Math.max(0, opts.priceMinUsd) + Math.max(0, opts.priceMaxUsd)) / 2;
+  if (mid <= 0) return [];
+  return SOCIAL_PLATFORMS[opts.locale].map((p) => ({
+    name: p.name,
+    profitUsd: Math.max(
+      1,
+      Math.round((mid * Math.max(0, opts.marginPct - p.feePct)) / 100),
+    ),
+  }));
+}
+
 export function buildSocialDraft(
   best: BestMeasuredNiche,
   locale: SocialLocale,
@@ -324,6 +371,32 @@ export function buildSocialDraft(
         hashtags.map((h) => `#${h}`).join(" "),
       ].join("\n");
 
+  // Platform başına tahmini kâr: "bu platformda satsan ne kalır?" grafiği ve seslendirmesi.
+  const platforms = hasPrice
+    ? estimatePlatformProfits({ priceMinUsd: priceMin, priceMaxUsd: priceMax, marginPct, locale })
+    : null;
+  let profitSpoken = "";
+  if (platforms && platforms.length > 0) {
+    const values = platforms.map((p) => p.profitUsd);
+    const minProfit = Math.min(...values);
+    const maxProfit = Math.max(...values);
+    profitSpoken = tr
+      ? minProfit === maxProfit
+        ? `tahmini ${minProfit} dolar`
+        : `tahmini ${minProfit} ile ${maxProfit} dolar`
+      : minProfit === maxProfit
+        ? `an estimated ${minProfit} dollars`
+        : `an estimated ${minProfit} to ${maxProfit} dollars`;
+  }
+  const platformSpoken = tr
+    ? "Trendyol, Hepsiburada, Amazon ya da Etsy'de satsan, satış başına"
+    : "Sell it on eBay, Etsy or Shopify and you keep";
+  const platformSentence = platforms && platforms.length > 0
+    ? tr
+      ? ` ${platformSpoken} ${profitSpoken} kalır.`
+      : ` ${platformSpoken} ${profitSpoken} per sale.`
+    : "";
+
   // Seslendirme yazımı: "AI" harf harf okununca ("A-İ-İ") bozuk duyulduğu için
   // marka, okunuşuyla yazılır. Ekranda yine "Aroless AI" görünür.
   const spokenAi = tr ? "Aroless yapay zekası" : "Aroless ay eye";
@@ -331,16 +404,16 @@ export function buildSocialDraft(
   const spoken = spokenDelta(best.momentumPct, locale);
   const narration = tr
     ? [
-        `${spokenAi} bugün ne buldu? İşte cevabı!`,
-        `İşte ürün: ${displayName}.${priceSpoken}`,
-        `30 günde talep ${spoken}.`,
+        `${spokenAi} bugün ne buldu? İşte cevabı! Bunu bulmak 6 saat sürerdi, Aroless'te 5 dakika!`,
+        `İşte ürün: ${displayName}!${priceSpoken}`,
+        `30 günde talep ${spoken}.${platformSentence}`,
         `Bunu elle bulmak 6 saat sürerdi. Aroless ile 5 dakikada. Tüm analiz sayfada.`,
         `Bunun gibi daha fazla ürün için ${spokenSite}.`,
       ]
     : [
-        `What did ${spokenAi} find today? Here is the answer!`,
-        `Meet the product: ${displayName}.${priceSpoken}`,
-        `Demand in 30 days: ${spoken}.`,
+        `What did ${spokenAi} find today? Here is the answer! Finding this takes 6 hours by hand. On Aroless: 5 minutes!`,
+        `Meet the product: ${displayName}!${priceSpoken}`,
+        `Demand in 30 days: ${spoken}.${platformSentence}`,
         `Finding this by hand takes about 6 hours. With ${spokenAi}: 5 minutes. Full analysis is on the page.`,
         `For more products like this, go to ${spokenSite}.`,
       ];
@@ -361,6 +434,7 @@ export function buildSocialDraft(
     ctaBlock: `${cta}\n${host}`,
     priceLine,
     tableRows,
+    platforms,
     productImageUrl: `${base}${best.niche.photo}`,
     narration,
     movieVersion: SOCIAL_MOVIE_VERSION,
@@ -454,8 +528,10 @@ function textElement(opts: {
 
 /**
  * Sahne seslendirmesi: Türkçe erkek ElevenLabs (Jason) ya da İngilizce kadın
- * Azure (Emma) sesi. Türkçe ses düz metin alır (ElevenLabs SSML okumaz) ve
- * biraz hızlandırılır. İngilizce ses SSML ile hızlandırılıp perdesi yükseltilir.
+ * Azure (Emma) sesi. Türkçe ses düz metin alır (ElevenLabs SSML okumaz);
+ * daha canlı ve duygulu konuşsun diye ElevenLabs ses ayarları (düşük stabilite,
+ * stil, dil kodu) ve biraz hız verilir. İngilizce ses SSML ile hızlandırılıp
+ * perdesi yükseltilir.
  */
 function voiceElement(text: string, locale: SocialLocale): Record<string, unknown> {
   if (locale === "tr") {
@@ -464,7 +540,16 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
       text: text.trim(),
       model: "elevenlabs",
       voice: SOCIAL_VOICE_TR,
-      speed: 1.08,
+      speed: 1.12,
+      "model-settings": {
+        language_code: "tr",
+        voice_settings: {
+          stability: 0.35,
+          similarity_boost: 0.8,
+          style: 0.45,
+          use_speaker_boost: true,
+        },
+      },
       "extra-time": 0.4,
     };
   }
@@ -705,6 +790,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.58, scale: 1, rotate: 6, easing: "ease-out-cubic" },
           { time: 1.4, rotate: -6, easing: "ease-in-out-sine" },
           { time: 2.2, rotate: 6, easing: "ease-in-out-sine" },
+          { time: 3.0, rotate: -6, easing: "ease-in-out-sine" },
+          { time: 3.8, rotate: 6, easing: "ease-in-out-sine" },
         ],
         wiggle: { angle: 2.5, distance: 3 },
       }),
@@ -725,6 +812,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 1.6, scale: 1.05, rotate: 1, easing: "ease-in-out-sine" },
           { time: 2.4, scale: 1, rotate: -1, easing: "ease-in-out-sine" },
           { time: 3.1, scale: 1.04, rotate: 0, easing: "ease-in-out-sine" },
+          { time: 4.0, scale: 1.05, rotate: -1, easing: "ease-in-out-sine" },
+          { time: 5.0, scale: 1, rotate: 1, easing: "ease-in-out-sine" },
         ],
         wiggle: { angle: 1.8, distance: 4 },
       }),
@@ -762,6 +851,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.86, scale: 1, rotate: -3, easing: "ease-out-cubic" },
           { time: 1.7, y: 976, rotate: 3, easing: "ease-in-out-sine" },
           { time: 2.7, y: 1004, rotate: -3, easing: "ease-in-out-sine" },
+          { time: 3.7, y: 976, rotate: 3, easing: "ease-in-out-sine" },
+          { time: 4.7, y: 1002, rotate: -2, easing: "ease-in-out-sine" },
         ],
       }),
       htmlElement({
@@ -776,14 +867,16 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 1.0, scale: 1, rotate: 3, easing: "ease-out-cubic" },
           { time: 1.85, y: 1006, rotate: -3, easing: "ease-in-out-sine" },
           { time: 2.85, y: 1034, rotate: 3, easing: "ease-in-out-sine" },
+          { time: 3.85, y: 1008, rotate: -3, easing: "ease-in-out-sine" },
+          { time: 4.85, y: 1032, rotate: 2, easing: "ease-in-out-sine" },
         ],
       }),
       voiceElement(
         line(
           0,
           tr
-            ? "Aroless yapay zekası bugün ne buldu? İşte cevabı!"
-            : "What did Aroless ay eye find today? Here is the answer!",
+            ? "Aroless yapay zekası bugün ne buldu? İşte cevabı! Bunu bulmak 6 saat sürerdi, Aroless'te 5 dakika!"
+            : "What did Aroless ay eye find today? Here is the answer! Finding this takes 6 hours by hand. On Aroless: 5 minutes!",
         ),
         draft.locale,
       ),
@@ -907,7 +1000,17 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
   };
 
   const fillPct = Math.max(6, Math.min(100, Math.round(Math.abs(draft.momentumPct))));
-  const meterHtml = `<div style="width:780px;height:210px;box-sizing:border-box;padding:20px 26px;border-radius:26px;background:#0B0F1A;font-family:Arial,Helvetica,sans-serif;">
+  // Platform başına tahmini kâr (veri yoksa panel çizilmez; eski taslaklarda null olabilir).
+  const platforms = (draft.platforms ?? []).filter(
+    (p) => p && typeof p.name === "string" && Number.isFinite(p.profitUsd) && p.profitUsd > 0,
+  );
+  const hasPlatforms = platforms.length > 0;
+  const maxProfit = hasPlatforms ? Math.max(...platforms.map((p) => p.profitUsd)) : 0;
+  const meterY = hasPlatforms ? 580 : 1370;
+  const meterH = hasPlatforms ? 170 : 210;
+  const barY = meterY + 60;
+  const subY = hasPlatforms ? "25%" : "62%";
+  const meterHtml = `<div style="width:780px;height:${meterH}px;box-sizing:border-box;padding:20px 26px;border-radius:26px;background:#0B0F1A;font-family:Arial,Helvetica,sans-serif;">
     <div style="display:flex;justify-content:space-between;font-size:22px;font-weight:800;letter-spacing:1px;color:#C7D2E3;margin-bottom:14px;">
       <span>${escapeMovieText(tr ? "TALEBİN 30 GÜNLÜK DEĞİŞİMİ" : "30-DAY DEMAND CHANGE")}</span>
       <span style="color:${COLOR_YELLOW};">${escapeMovieText(draft.stat)}</span>
@@ -917,6 +1020,70 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     </div>
     <div style="margin-top:12px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Çubuk uzunluğu değişimin büyüklüğünü gösterir" : "Bar length shows the size of the change")}</div>
   </div>`;
+
+  // Platform kâr paneli: "bu platformda satsan ne kalır?" — yatay çubuklarla.
+  const panelY = 790;
+  const rowH = 90;
+  const rowGap = 12;
+  const rowStartY = panelY + 70;
+  const panelH = hasPlatforms
+    ? 24 + 28 + 18 + platforms.length * rowH + (platforms.length - 1) * rowGap + 24
+    : 0;
+  const panelHtml = hasPlatforms
+    ? `<div style="width:940px;height:${panelH}px;box-sizing:border-box;padding:24px 30px;border-radius:30px;background:#0B0F1A;border:4px solid ${COLOR_YELLOW};font-family:Arial,Helvetica,sans-serif;box-shadow:0 18px 44px rgba(0,0,0,0.35);">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:21px;font-weight:900;letter-spacing:2px;color:${COLOR_YELLOW};">${escapeMovieText(tr ? "BU PLATFORMDA SATSAN NE KALIR?" : "WHAT DO YOU KEEP PER SALE?")}</span>
+      <span style="font-size:16px;font-weight:700;color:#9CA3AF;">${escapeMovieText(tr ? "tahmini · komisyon düşülmüş" : "estimated · after typical fees")}</span>
+    </div>
+  </div>`
+    : "";
+  const platformElements: Record<string, unknown>[] = hasPlatforms
+    ? [
+        htmlElement({
+          html: panelHtml,
+          x: 70,
+          y: panelY,
+          width: 940,
+          height: panelH,
+          keyframes: [
+            { time: 0.1, opacity: 0, scale: 0.82, y: panelY + 50 },
+            { time: 0.42, opacity: 1, scale: 1.03, y: panelY, easing: "ease-out-back" },
+            { time: 0.58, scale: 1, easing: "ease-out-cubic" },
+          ],
+        }),
+        ...platforms.map((p, i) => {
+          const top = p.profitUsd === maxProfit;
+          const barPct = Math.max(30, Math.round((p.profitUsd / maxProfit) * 100));
+          const y = rowStartY + i * (rowH + rowGap);
+          const delay = 0.5 + i * 0.16;
+          const rowHtml = `<div style="width:880px;height:${rowH}px;box-sizing:border-box;padding:12px 20px;border-radius:18px;background:${top ? "rgba(255,225,77,0.14)" : "#141C2E"};border:2px solid ${top ? COLOR_YELLOW : "rgba(255,255,255,0.08)"};font-family:Arial,Helvetica,sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:25px;font-weight:900;letter-spacing:1px;color:#F8FAFC;">${escapeMovieText(p.name.toLocaleUpperCase(tr ? "tr-TR" : "en-US"))}</span>
+        <span style="font-size:28px;font-weight:900;color:${COLOR_YELLOW};">~$${p.profitUsd}<span style="font-size:17px;font-weight:700;color:#C7D2E3;"> ${escapeMovieText(tr ? "/ satış" : "/ sale")}</span></span>
+      </div>
+      <div style="height:16px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;">
+        <div style="height:16px;width:${barPct}%;border-radius:999px;background:linear-gradient(90deg, ${COLOR_ACCENT} 0%, ${COLOR_YELLOW} 100%);"></div>
+      </div>
+    </div>`;
+          return htmlElement({
+            html: rowHtml,
+            x: 100,
+            y,
+            width: 880,
+            height: rowH,
+            keyframes: [
+              { time: delay, opacity: 0, scale: 0.7, y: y + 24 },
+              { time: delay + 0.28, opacity: 1, scale: 1.05, y, easing: "ease-out-back" },
+              { time: delay + 0.42, scale: 1, easing: "ease-out-cubic" },
+              { time: 2.0 + i * 0.12, y: y - 5, easing: "ease-in-out-sine" },
+              { time: 3.0 + i * 0.12, y, easing: "ease-in-out-sine" },
+              { time: 4.2 + i * 0.12, y: y - 4, easing: "ease-in-out-sine" },
+              { time: 5.1 + i * 0.12, y, easing: "ease-in-out-sine" },
+            ],
+          });
+        }),
+      ]
+    : [];
 
   const statScene: Record<string, unknown> = {
     "background-color": COLOR_ACCENT,
@@ -929,15 +1096,18 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         text: tr ? "2/3 · SON 30 GÜN" : "2/3 · LAST 30 DAYS",
         bg: COLOR_BG,
         color: COLOR_TEXT,
-        y: "12%",
+        y: hasPlatforms ? "4%" : "12%",
         rotateFrom: -6,
       }),
       textElement({
         text: draft.stat,
         style: "012",
         fontFamily: "Anton",
-        fontSize: "30vw",
+        fontSize: hasPlatforms ? "26vw" : "30vw",
         color: COLOR_BG,
+        ...(hasPlatforms
+          ? { position: { position: "custom", x: 0, y: "7%", width: "100%" } }
+          : {}),
         keyframes: [
           { time: 0, scale: 0.2, rotate: -16, opacity: 0, blur: 14 },
           { time: 0.28, scale: 1.22, rotate: 5, opacity: 1, blur: 0, easing: "ease-out-back" },
@@ -948,6 +1118,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 1.9, scale: 1, rotate: -2, easing: "ease-in-out-sine" },
           { time: 2.5, scale: 1.04, rotate: 2, easing: "ease-in-out-sine" },
           { time: 3.1, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
+          { time: 4.2, scale: 1.05, rotate: -2, easing: "ease-in-out-sine" },
+          { time: 5.2, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
         ],
       }),
       textElement({
@@ -962,22 +1134,28 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.2, opacity: 0, scale: 0.7 },
           { time: 0.5, opacity: 1, scale: 1.06, easing: "ease-out-back" },
           { time: 0.68, scale: 1, easing: "ease-out-cubic" },
+          { time: 1.6, scale: 1.04, easing: "ease-in-out-sine" },
+          { time: 2.3, scale: 1, easing: "ease-in-out-sine" },
+          { time: 4.0, scale: 1.04, easing: "ease-in-out-sine" },
+          { time: 4.8, scale: 1, easing: "ease-in-out-sine" },
         ],
-        position: { position: "custom", x: 0, y: "62%", width: "100%" },
+        position: { position: "custom", x: 0, y: subY, width: "100%" },
       }),
       // Değişimin büyüklüğünü gösteren panel (ölçülmüş yüzde).
       htmlElement({
         html: meterHtml,
         x: 150,
-        y: 1370,
+        y: meterY,
         width: 780,
-        height: 210,
+        height: meterH,
         keyframes: [
-          { time: 0.15, opacity: 0, scale: 0.8, y: 1430 },
-          { time: 0.5, opacity: 1, scale: 1.05, y: 1370, easing: "ease-out-back" },
+          { time: 0.15, opacity: 0, scale: 0.8, y: meterY + 60 },
+          { time: 0.5, opacity: 1, scale: 1.05, y: meterY, easing: "ease-out-back" },
           { time: 0.66, scale: 1, easing: "ease-out-cubic" },
-          { time: 1.8, scale: 1.02, y: 1362, easing: "ease-in-out-sine" },
-          { time: 2.8, scale: 1, y: 1372, easing: "ease-in-out-sine" },
+          { time: 1.8, scale: 1.02, y: meterY - 8, easing: "ease-in-out-sine" },
+          { time: 2.8, scale: 1, y: meterY + 2, easing: "ease-in-out-sine" },
+          { time: 3.8, scale: 1.01, y: meterY - 4, easing: "ease-in-out-sine" },
+          { time: 4.8, scale: 1, y: meterY, easing: "ease-in-out-sine" },
         ],
       }),
       // Çubuk soldan sağa doğru akıcı biçimde uzar (ölçülen yüzdeyle orantılı).
@@ -986,7 +1164,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           `<div style="width:100%;height:26px;border-radius:999px;background:${COLOR_YELLOW};box-shadow:0 0 26px rgba(255,225,77,0.7);"></div>`,
         ),
         x: 176,
-        y: 1430,
+        y: barY,
         width: 728,
         height: 26,
         anchor: { x: "left", y: "center" },
@@ -996,8 +1174,12 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 1.5, scale: 1, easing: "ease-out-back" },
           { time: 2.5, scale: 1.03, easing: "ease-in-out-sine" },
           { time: 3.3, scale: 1, easing: "ease-in-out-sine" },
+          { time: 4.3, scale: 1.03, easing: "ease-in-out-sine" },
+          { time: 5.1, scale: 1, easing: "ease-in-out-sine" },
         ],
       }),
+      // "Bu platformda satsan ne kalır?" paneli: platformlar sırayla belirir.
+      ...platformElements,
       ticker({ text: tickerText, y: "88%", bg: COLOR_BG, color: COLOR_YELLOW, delay: 0.35 }),
       voiceElement(
         line(2, tr ? `30 günde talep ${draft.stat} değişti.` : `Demand changed in 30 days: ${draft.stat}.`),
@@ -1327,6 +1509,16 @@ export function parseSocialQueue(value: unknown): SocialQueue {
                 typeof (r as Record<string, unknown>)["value"] === "string",
             )
             .map((r) => ({ label: r.label, value: r.value }))
+        : null,
+      platforms: Array.isArray(d.platforms)
+        ? d.platforms
+            .filter((p): p is SocialPlatformProfit => {
+              if (!p || typeof p !== "object") return false;
+              const rec = p as Record<string, unknown>;
+              const profit = Number(rec["profitUsd"]);
+              return typeof rec["name"] === "string" && Number.isFinite(profit) && profit > 0;
+            })
+            .map((p) => ({ name: p.name, profitUsd: Math.round(Number(p.profitUsd)) }))
         : null,
       productImageUrl: typeof d.productImageUrl === "string" ? d.productImageUrl : null,
       narration: Array.isArray(d.narration)

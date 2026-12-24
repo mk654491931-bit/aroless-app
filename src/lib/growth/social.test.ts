@@ -490,6 +490,97 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(enEvidenceHtml).toContain("5\nMIN");
   });
 
+  it("v9: kanca seslendirmesi süre farkını söyler; yüzde sahnesinde platform kâr grafiği var", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    const htmlEls = (scene: AnyRecord) =>
+      (scene["elements"] as AnyRecord[]).filter((e) => e["type"] === "html");
+    const htmlOf = (scene: AnyRecord) =>
+      htmlEls(scene)
+        .map((e) => String(e["html"] ?? ""))
+        .join("\n");
+    const trScenes = buildMovieJson(tr!)["scenes"] as AnyRecord[];
+    const enScenes = buildMovieJson(en!)["scenes"] as AnyRecord[];
+
+    // 1. sahne seslendirmesi: süre karşılaştırması sözlü kancada geçer.
+    const trHookVoice = (trScenes[0]!["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!;
+    expect(String(trHookVoice["text"])).toContain("Bunu bulmak 6 saat sürerdi, Aroless'te 5 dakika!");
+    expect(String(trHookVoice["text"])).not.toContain("Aroless AI");
+    const enHookVoice = (enScenes[0]!["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!;
+    expect(String(enHookVoice["text"])).toContain("Finding this takes 6 hours by hand");
+    expect(String(enHookVoice["text"])).toContain("On Aroless: 5 minutes!");
+    expect(String(enHookVoice["text"])).toContain("Aroless ay eye");
+    expect(String(enHookVoice["text"])).not.toContain("Aroless AI");
+
+    // Türkçe ses ayarları: daha canlı ve duygulu (düşük stabilite, stil, dil kodu).
+    expect(trHookVoice["model"]).toBe("elevenlabs");
+    expect(Number(trHookVoice["speed"])).toBeGreaterThanOrEqual(1.1);
+    const settings = trHookVoice["model-settings"] as AnyRecord;
+    expect(settings["language_code"]).toBe("tr");
+    const voiceSettings = settings["voice_settings"] as AnyRecord;
+    expect(Number(voiceSettings["stability"])).toBeLessThan(0.5);
+    expect(Number(voiceSettings["style"])).toBeGreaterThan(0.3);
+    expect(Number(voiceSettings["similarity_boost"])).toBeGreaterThan(0.7);
+
+    // Platform listesi: TR Trendyol/Hepsiburada/Amazon/Etsy, EN eBay/Etsy/Shopify.
+    expect(tr!.platforms?.map((p) => p.name)).toEqual(["Trendyol", "Hepsiburada", "Amazon", "Etsy"]);
+    expect(en!.platforms?.map((p) => p.name)).toEqual(["eBay", "Etsy", "Shopify"]);
+    expect(tr!.platforms?.map((p) => p.profitUsd)).toEqual([7, 7, 8, 9]);
+    expect(en!.platforms?.map((p) => p.profitUsd)).toEqual([8, 9, 11]);
+    // Seslendirme: talep artışı + platform kârı birlikte anlatılır.
+    expect(tr!.narration?.[2]).toContain("30 günde talep yüzde 25 arttı.");
+    expect(tr!.narration?.[2]).toContain("Trendyol, Hepsiburada, Amazon ya da Etsy'de satsan");
+    expect(tr!.narration?.[2]).toContain("tahmini 7 ile 9 dolar");
+    expect(en!.narration?.[2]).toContain("Sell it on eBay, Etsy or Shopify");
+    expect(en!.narration?.[2]).toContain("an estimated 8 to 11 dollars per sale");
+
+    // 2. sahne (yüzde): platform kâr paneli; satırlar sırayla belirir.
+    const trStatHtml = htmlOf(trScenes[2]!);
+    expect(trStatHtml).toContain("BU PLATFORMDA SATSAN NE KALIR?");
+    expect(trStatHtml).toContain("tahmini · komisyon düşülmüş");
+    expect(trStatHtml).toContain("TRENDYOL");
+    expect(trStatHtml).toContain("HEPSİBURADA");
+    expect(trStatHtml).toContain("AMAZON");
+    expect(trStatHtml).toContain("ETSY");
+    expect(trStatHtml).toContain("~$7");
+    expect(trStatHtml).toContain("~$9");
+    expect(trStatHtml).toContain("/ satış");
+    expect(trStatHtml).toContain("width:100%");
+    const rows = htmlEls(trScenes[2]!).filter((e) => String(e["html"]).includes("/ satış"));
+    expect(rows).toHaveLength(4);
+    const starts = rows.map((r) => Number((r["keyframes"] as AnyRecord[])[0]!["time"]));
+    expect(new Set(starts).size).toBe(4);
+    expect(Math.max(...starts)).toBeGreaterThan(Math.min(...starts));
+    // En yüksek kârlı satır (Etsy) sarı çerçeveyle vurgulanır.
+    expect(String(rows[3]!["html"])).toContain("rgba(255,225,77,0.14)");
+    // İngilizce panelde eBay, Etsy, Shopify var.
+    const enStatHtml = htmlOf(enScenes[2]!);
+    expect(enStatHtml).toContain("WHAT DO YOU KEEP PER SALE?");
+    expect(enStatHtml).toContain("EBAY");
+    expect(enStatHtml).toContain("ETSY");
+    expect(enStatHtml).toContain("SHOPIFY");
+    expect(enStatHtml).toContain("/ sale");
+    // Fiyat verisi yoksa platform paneli çizilmez; sahne yine çalışır.
+    const noPrice = buildSocialDraft(
+      { ...pickBestMeasuredNiche([row(fan, 25)])!, priceMinUsd: 0, priceMaxUsd: 0 },
+      "tr",
+      DAY,
+      BASE,
+      NOW,
+    );
+    expect(noPrice.platforms).toBeNull();
+    expect(noPrice.narration?.[2]).toBe("30 günde talep yüzde 25 arttı.");
+    const noPriceHtml = htmlOf((buildMovieJson(noPrice)["scenes"] as AnyRecord[])[2]!);
+    expect(noPriceHtml).not.toContain("BU PLATFORMDA SATSAN NE KALIR?");
+    expect(noPriceHtml).toContain("TALEBİN 30 GÜNLÜK DEĞİŞİMİ");
+    // Eski kuyruk kaydında platformlar yoksa null olur; bozuk satırlar atılır.
+    const parsedOld = parseSocialQueue({ drafts: [{ ...tr!, platforms: undefined }] }).drafts[0]!;
+    expect(parsedOld.platforms).toBeNull();
+    const parsedBad = parseSocialQueue({
+      drafts: [{ ...tr!, platforms: [{ name: "Trendyol", profitUsd: 7 }, { name: "X", profitUsd: -2 }, null] }],
+    }).drafts[0]!;
+    expect(parsedBad.platforms).toEqual([{ name: "Trendyol", profitUsd: 7 }]);
+  });
+
   it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
     const draft = buildSocialDraft(pickBestMeasuredNiche([row(fan, 25)])!, "tr", DAY, BASE, NOW);
     const unsafe: SocialDraft = { ...draft, hook: "<b>TEST & DENEME</b>" };
@@ -747,7 +838,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(8);
+      expect(draft.movieVersion).toBe(9);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
