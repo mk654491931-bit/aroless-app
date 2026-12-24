@@ -34,7 +34,7 @@ export const SOCIAL_KEEP_DRAFTS = 40;
  * Video şablonu sürümü. Şablon değişince eski taslaklar (yayınlanmamış/
  * reddedilmemiş olanlar) yeni şablonla bir kez yeniden üretilir.
  */
-export const SOCIAL_MOVIE_VERSION = 6;
+export const SOCIAL_MOVIE_VERSION = 7;
 
 export type SocialDraftStatus =
   | "rendering"
@@ -398,8 +398,15 @@ const COLOR_HOT = "#FF3B5C";
 /** Enerjik arka plan müziği (JSON2Video arşivi); seslendirmenin altında kısık çalar. */
 export const SOCIAL_MUSIC_URL =
   "https://cdn.json2video.com/assets/audios/uplifting-cinematic.mp3";
-/** Seslendirmeyi daha canlı yapmak için Azure SSML hız ve perde ayarı. */
+/** İngilizce Azure sesini daha canlı yapmak için SSML hız ve perde ayarı. */
 const VOICE_PROSODY = 'rate="+12%" pitch="+8%"';
+/**
+ * Türkçe ses: ElevenLabs "Jason" (energetik, neşeli erkek, İstanbul Türkçesi).
+ * Azure Ahmet robotik kalıyordu; ElevenLabs doğal ve heyecanlı konuşur.
+ */
+export const SOCIAL_VOICE_TR = "xtPlXcRNvdlUVw2QsITM";
+/** İngilizce ses: Azure Emma (çok dilli). */
+export const SOCIAL_VOICE_EN = "en-US-EmmaMultilingualNeural";
 
 /** JSON2Video metni HTML olarak okur; kullanıcı/veri metnini kaçır. */
 export function escapeMovieText(value: string): string {
@@ -442,11 +449,21 @@ function textElement(opts: {
 }
 
 /**
- * Sahne seslendirmesi: Türkçe erkek (Ahmet) ya da İngilizce kadın (Emma) Azure
- * sesi. Ses soğuk/monoton kalmasın diye SSML ile biraz hızlandırılır ve perde
- * yükseltilir (Azure `<prosody>` destekler).
+ * Sahne seslendirmesi: Türkçe erkek ElevenLabs (Jason) ya da İngilizce kadın
+ * Azure (Emma) sesi. Türkçe ses düz metin alır (ElevenLabs SSML okumaz) ve
+ * biraz hızlandırılır. İngilizce ses SSML ile hızlandırılıp perdesi yükseltilir.
  */
 function voiceElement(text: string, locale: SocialLocale): Record<string, unknown> {
+  if (locale === "tr") {
+    return {
+      type: "voice",
+      text: text.trim(),
+      model: "elevenlabs",
+      voice: SOCIAL_VOICE_TR,
+      speed: 1.08,
+      "extra-time": 0.4,
+    };
+  }
   const spoken = text
     .trim()
     .replace(/&/g, "&amp;")
@@ -456,7 +473,7 @@ function voiceElement(text: string, locale: SocialLocale): Record<string, unknow
     type: "voice",
     text: `<prosody ${VOICE_PROSODY}>${spoken}</prosody>`,
     model: "azure",
-    voice: locale === "tr" ? "tr-TR-AhmetNeural" : "en-US-EmmaMultilingualNeural",
+    voice: SOCIAL_VOICE_EN,
     "extra-time": 0.4,
   };
 }
@@ -468,6 +485,7 @@ function htmlElement(opts: {
   y: number | string;
   width: number;
   height: number;
+  anchor?: Record<string, unknown>;
   keyframes?: Record<string, unknown>[];
   wiggle?: Record<string, unknown>;
 }): Record<string, unknown> {
@@ -480,9 +498,27 @@ function htmlElement(opts: {
     width: opts.width,
     height: opts.height,
     duration: -2,
+    ...(opts.anchor ? { anchor: opts.anchor } : {}),
     ...(opts.keyframes ? { keyframes: opts.keyframes } : {}),
     ...(opts.wiggle ? { wiggle: opts.wiggle } : {}),
   };
+}
+
+/** Yumuşak ışık lekesi: arka planda süzülen renkli daire (boşluk hissini kırar). */
+function blobHtml(color: string): string {
+  return `<div style="width:100%;height:100vh;border-radius:50%;background:radial-gradient(circle at 40% 40%, ${color} 0%, transparent 70%);"></div>`;
+}
+
+/** Kutu içinde ortalanmış HTML parçası (çip, çubuk vb.). */
+function boxHtml(inner: string, align = "center"): string {
+  return `<div style="width:100%;height:100vh;display:flex;align-items:center;justify-content:${align};">${inner}</div>`;
+}
+
+/** Küçük, renkli bilgi çipi (yüzen etiket). */
+function chipHtml(text: string, bg: string, color: string): string {
+  return boxHtml(
+    `<div style="padding:14px 30px;border-radius:999px;background:${bg};color:${color};font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:900;letter-spacing:1px;border:4px solid ${COLOR_TEXT};box-shadow:0 10px 28px rgba(0,0,0,0.4);white-space:nowrap;">${escapeMovieText(text)}</div>`,
+  );
 }
 
 /** Yuvarlak, hafif eğik çıkartma (merak/enerji için). */
@@ -550,10 +586,84 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
       position: { position: "custom", x: 0, y: opts.y, width: "100%" },
     });
 
+  // Arka planda yavaşça süzülen ışık lekesi: sahne boş görünmesin, hareket etsin.
+  const blob = (opts: {
+    color: string;
+    x: number;
+    y: number;
+    size: number;
+    driftX: number;
+    driftY: number;
+    opacity?: number;
+  }): Record<string, unknown> =>
+    htmlElement({
+      html: blobHtml(opts.color),
+      x: opts.x,
+      y: opts.y,
+      width: opts.size,
+      height: opts.size,
+      keyframes: [
+        { time: 0, opacity: 0, scale: 0.7 },
+        { time: 0.6, opacity: opts.opacity ?? 0.55, scale: 1, easing: "ease-out-cubic" },
+        {
+          time: 2.4,
+          x: opts.x + opts.driftX,
+          y: opts.y + opts.driftY,
+          scale: 1.14,
+          opacity: opts.opacity ?? 0.55,
+          easing: "ease-in-out-sine",
+        },
+        {
+          time: 5.2,
+          x: opts.x - Math.round(opts.driftX * 0.4),
+          y: opts.y - Math.round(opts.driftY * 0.4),
+          scale: 1,
+          opacity: opts.opacity ?? 0.55,
+          easing: "ease-in-out-sine",
+        },
+      ],
+    });
+
+  // Sürekli kayan alt şerit: sahneler arasında akış sağlar.
+  const ticker = (opts: {
+    text: string;
+    y: string;
+    bg: string;
+    color: string;
+    delay?: number;
+  }): Record<string, unknown> =>
+    textElement({
+      text: opts.text,
+      style: "001",
+      fontFamily: "Roboto",
+      fontSize: "3vw",
+      fontWeight: "900",
+      color: opts.color,
+      extraSettings: {
+        "background-color": opts.bg,
+        "letter-spacing": "0.12em",
+        padding: "12px 0",
+        "white-space": "nowrap",
+      },
+      keyframes: [
+        { time: opts.delay ?? 0.15, opacity: 0, x: "6%" },
+        { time: (opts.delay ?? 0.15) + 0.3, opacity: 1, x: "2%", easing: "ease-out-cubic" },
+        { time: 7.5, opacity: 1, x: "-30%", easing: "linear" },
+      ],
+      position: { position: "custom", x: "6%", y: opts.y, width: "100%" },
+    });
+
+  const tickerTr = "AROLESS · HER GÜN YENİ ÜRÜN · AROLESS · HER GÜN YENİ ÜRÜN ·";
+  const tickerEn = "AROLESS · NEW PRODUCTS DAILY · AROLESS · NEW PRODUCTS DAILY ·";
+  const tickerText = tr ? tickerTr : tickerEn;
+  const statChipText = draft.tableRows?.[1]?.value ?? (tr ? "HER GÜN YENİ" : "NEW DAILY");
+
   const hookScene: Record<string, unknown> = {
     "background-color": COLOR_BG,
     duration: -1,
     elements: [
+      blob({ color: "#2B4CFF", x: -180, y: 180, size: 860, driftX: 120, driftY: 90 }),
+      blob({ color: COLOR_HOT, x: 480, y: 1180, size: 760, driftX: -110, driftY: -70, opacity: 0.4 }),
       // Ürünün bulanık ön izlemesi: merak uyandırır, yazının arkasında durur.
       ...(imageUrl
         ? [
@@ -622,27 +732,35 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         delay: 0.18,
       }),
       // Alt şerit: sürekli kayan yazı.
-      textElement({
-        text: tr
-          ? "AROLESS · HER GÜN YENİ ÜRÜN · AROLESS · HER GÜN YENİ ÜRÜN ·"
-          : "AROLESS · NEW PRODUCTS DAILY · AROLESS · NEW PRODUCTS DAILY ·",
-        style: "001",
-        fontFamily: "Roboto",
-        fontSize: "3vw",
-        fontWeight: "900",
-        color: COLOR_BG,
-        extraSettings: {
-          "background-color": COLOR_YELLOW,
-          "letter-spacing": "0.12em",
-          padding: "12px 0",
-          "white-space": "nowrap",
-        },
+      ticker({ text: tickerText, y: "88%", bg: COLOR_YELLOW, color: COLOR_BG }),
+      // Yüzen bilgi çipleri: talep ve fiyat bilgisi hareketle görünür.
+      htmlElement({
+        html: chipHtml(draft.stat, COLOR_YELLOW, COLOR_BG),
+        x: 90,
+        y: 1000,
+        width: 380,
+        height: 80,
         keyframes: [
-          { time: 0.15, opacity: 0, x: "6%" },
-          { time: 0.45, opacity: 1, x: "2%", easing: "ease-out-cubic" },
-          { time: 5.5, opacity: 1, x: "-26%", easing: "linear" },
+          { time: 0.35, opacity: 0, scale: 0.4, y: 1060, rotate: -12 },
+          { time: 0.7, opacity: 1, scale: 1.08, y: 1000, rotate: 5, easing: "ease-out-back" },
+          { time: 0.86, scale: 1, rotate: -3, easing: "ease-out-cubic" },
+          { time: 1.7, y: 976, rotate: 3, easing: "ease-in-out-sine" },
+          { time: 2.7, y: 1004, rotate: -3, easing: "ease-in-out-sine" },
         ],
-        position: { position: "custom", x: "6%", y: "88%", width: "100%" },
+      }),
+      htmlElement({
+        html: chipHtml(statChipText, COLOR_HOT, COLOR_TEXT),
+        x: 620,
+        y: 1030,
+        width: 380,
+        height: 80,
+        keyframes: [
+          { time: 0.5, opacity: 0, scale: 0.4, y: 1090, rotate: 12 },
+          { time: 0.85, opacity: 1, scale: 1.08, y: 1030, rotate: -5, easing: "ease-out-back" },
+          { time: 1.0, scale: 1, rotate: 3, easing: "ease-out-cubic" },
+          { time: 1.85, y: 1006, rotate: -3, easing: "ease-in-out-sine" },
+          { time: 2.85, y: 1034, rotate: 3, easing: "ease-in-out-sine" },
+        ],
       }),
       voiceElement(
         line(
@@ -678,12 +796,30 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     duration: -1,
     transition: { style: "circleopen", duration: 0.5 },
     elements: [
+      blob({ color: COLOR_YELLOW, x: -240, y: 420, size: 780, driftX: 130, driftY: 80, opacity: 0.28 }),
+      blob({ color: "#2B4CFF", x: 520, y: 980, size: 820, driftX: -120, driftY: -80, opacity: 0.42 }),
       pill({
         text: tr ? "1/3 · İŞTE ÜRÜN" : "1/3 · MEET THE PRODUCT",
         bg: COLOR_YELLOW,
         color: COLOR_BG,
         y: "8%",
         rotateFrom: 8,
+      }),
+      // Köşede dönen talep çıkartması.
+      htmlElement({
+        html: stickerHtml(`${draft.stat}\n${tr ? "TALEP" : "DEMAND"}`, COLOR_HOT, COLOR_TEXT),
+        x: 830,
+        y: 200,
+        width: 200,
+        height: 200,
+        keyframes: [
+          { time: 0.2, scale: 0.2, opacity: 0, rotate: -28 },
+          { time: 0.5, scale: 1.18, opacity: 1, rotate: 8, easing: "ease-out-back" },
+          { time: 0.68, scale: 1, rotate: 6, easing: "ease-out-cubic" },
+          { time: 1.5, rotate: -6, easing: "ease-in-out-sine" },
+          { time: 2.3, rotate: 6, easing: "ease-in-out-sine" },
+        ],
+        wiggle: { angle: 2.5, distance: 3 },
       }),
       ...(imageUrl
         ? [
@@ -699,13 +835,14 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
               anchor: "bottom-center",
               duration: -2,
               keyframes: [
-                { time: 0, scale: 0.3, rotate: -14, opacity: 0, blur: 12 },
-                { time: 0.45, scale: 1.08, rotate: 4, opacity: 1, blur: 0, easing: "ease-out-back" },
+                { time: 0, scale: 0.3, rotate: -14, opacity: 0, blur: 12, y: 265 },
+                { time: 0.45, scale: 1.08, rotate: 4, opacity: 1, blur: 0, y: 225, easing: "ease-out-back" },
                 { time: 0.62, scale: 0.97, rotate: -2, easing: "ease-in-out-sine" },
                 { time: 0.8, scale: 1.04, rotate: 2, easing: "ease-in-out-sine" },
-                { time: 1.5, scale: 1, rotate: 0, easing: "ease-in-out-sine" },
-                { time: 2.3, scale: 1.07, rotate: -2, easing: "ease-in-out-sine" },
-                { time: 3.1, scale: 1.02, rotate: 2, easing: "ease-in-out-sine" },
+                { time: 1.5, scale: 1, rotate: 0, y: 210, easing: "ease-in-out-sine" },
+                { time: 2.3, scale: 1.07, rotate: -3, y: 232, easing: "ease-in-out-sine" },
+                { time: 3.1, scale: 1.02, rotate: 2, y: 215, easing: "ease-in-out-sine" },
+                { time: 4.2, scale: 1, rotate: -1, y: 225, easing: "ease-in-out-sine" },
               ],
             },
           ]
@@ -737,13 +874,15 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         width: 900,
         height: 330,
         keyframes: [
-          { time: 0.2, opacity: 0, scale: 0.72, rotate: -5 },
-          { time: 0.52, opacity: 1, scale: 1.04, rotate: 1, easing: "ease-out-back" },
+          { time: 0.2, opacity: 0, scale: 0.72, rotate: -5, y: 1210 },
+          { time: 0.52, opacity: 1, scale: 1.04, rotate: 1, y: 1110, easing: "ease-out-back" },
           { time: 0.68, scale: 1, rotate: 0, easing: "ease-out-cubic" },
-          { time: 1.6, scale: 1.02, easing: "ease-in-out-sine" },
-          { time: 2.4, scale: 1, easing: "ease-in-out-sine" },
+          { time: 1.6, scale: 1.02, y: 1100, easing: "ease-in-out-sine" },
+          { time: 2.4, scale: 1, y: 1112, easing: "ease-in-out-sine" },
+          { time: 3.6, y: 1110, easing: "ease-in-out-sine" },
         ],
       }),
+      ticker({ text: tickerText, y: "88%", bg: COLOR_YELLOW, color: COLOR_BG, delay: 0.4 }),
       voiceElement(
         line(1, tr ? `İşte ürün: ${draft.displayName}.` : `Meet the product: ${draft.displayName}.`),
         draft.locale,
@@ -757,8 +896,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
       <span>${escapeMovieText(tr ? "TALEBİN 30 GÜNLÜK DEĞİŞİMİ" : "30-DAY DEMAND CHANGE")}</span>
       <span style="color:${COLOR_YELLOW};">${escapeMovieText(draft.stat)}</span>
     </div>
-    <div style="height:26px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;">
-      <div style="height:26px;width:${fillPct}%;border-radius:999px;background:${COLOR_YELLOW};"></div>
+    <div style="height:26px;border-radius:999px;background:rgba(11,15,26,0.22);overflow:hidden;">
+      <div style="height:26px;width:${fillPct}%;border-radius:999px;background:${COLOR_YELLOW};opacity:0;"></div>
     </div>
     <div style="margin-top:12px;font-size:18px;color:#9CA3AF;">${escapeMovieText(tr ? "Çubuk uzunluğu değişimin büyüklüğünü gösterir" : "Bar length shows the size of the change")}</div>
   </div>`;
@@ -768,6 +907,8 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     duration: -1,
     transition: { style: "slideup", duration: 0.4 },
     elements: [
+      blob({ color: "#FFFFFF", x: 240, y: 160, size: 820, driftX: -110, driftY: 90, opacity: 0.45 }),
+      blob({ color: COLOR_YELLOW, x: -220, y: 1280, size: 900, driftX: 140, driftY: -70, opacity: 0.5 }),
       pill({
         text: tr ? "2/3 · SON 30 GÜN" : "2/3 · LAST 30 DAYS",
         bg: COLOR_BG,
@@ -808,7 +949,7 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         ],
         position: { position: "custom", x: 0, y: "62%", width: "100%" },
       }),
-      // Değişimin büyüklüğünü gösteren çubuk (ölçülmüş yüzde).
+      // Değişimin büyüklüğünü gösteren panel (ölçülmüş yüzde).
       htmlElement({
         html: meterHtml,
         x: 150,
@@ -816,11 +957,32 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
         width: 780,
         height: 210,
         keyframes: [
-          { time: 0.15, opacity: 0, scale: 0.8 },
-          { time: 0.5, opacity: 1, scale: 1.05, easing: "ease-out-back" },
+          { time: 0.15, opacity: 0, scale: 0.8, y: 1430 },
+          { time: 0.5, opacity: 1, scale: 1.05, y: 1370, easing: "ease-out-back" },
           { time: 0.66, scale: 1, easing: "ease-out-cubic" },
+          { time: 1.8, scale: 1.02, y: 1362, easing: "ease-in-out-sine" },
+          { time: 2.8, scale: 1, y: 1372, easing: "ease-in-out-sine" },
         ],
       }),
+      // Çubuk soldan sağa doğru akıcı biçimde uzar (ölçülen yüzdeyle orantılı).
+      htmlElement({
+        html: boxHtml(
+          `<div style="width:100%;height:26px;border-radius:999px;background:${COLOR_YELLOW};box-shadow:0 0 26px rgba(255,225,77,0.7);"></div>`,
+        ),
+        x: 176,
+        y: 1430,
+        width: 728,
+        height: 26,
+        anchor: { x: "left", y: "center" },
+        keyframes: [
+          { time: 0.55, scale: 0.02 },
+          { time: 0.7, scale: 0.02 },
+          { time: 1.5, scale: 1, easing: "ease-out-back" },
+          { time: 2.5, scale: 1.03, easing: "ease-in-out-sine" },
+          { time: 3.3, scale: 1, easing: "ease-in-out-sine" },
+        ],
+      }),
+      ticker({ text: tickerText, y: "88%", bg: COLOR_BG, color: COLOR_YELLOW, delay: 0.35 }),
       voiceElement(
         line(2, tr ? `30 günde talep ${draft.stat} değişti.` : `Demand changed in 30 days: ${draft.stat}.`),
         draft.locale,
@@ -833,6 +995,22 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     duration: -1,
     transition: { style: "slideleft", duration: 0.4 },
     elements: [
+      blob({ color: COLOR_YELLOW, x: 420, y: -180, size: 780, driftX: -120, driftY: 100, opacity: 0.32 }),
+      blob({ color: COLOR_ACCENT, x: -240, y: 1160, size: 860, driftX: 130, driftY: -80, opacity: 0.45 }),
+      // Süzülen büyük tırnak işareti: sahneye derinlik katar.
+      textElement({
+        text: "“”",
+        style: "005",
+        fontFamily: "Anton",
+        fontSize: "44vw",
+        color: COLOR_YELLOW,
+        keyframes: [
+          { time: 0, opacity: 0, scale: 0.6, rotate: -12, y: "2%" },
+          { time: 0.5, opacity: 0.16, scale: 1, rotate: -4, y: "6%", easing: "ease-out-cubic" },
+          { time: 2.2, opacity: 0.16, scale: 1.08, rotate: 4, y: "9%", easing: "ease-in-out-sine" },
+          { time: 4.0, opacity: 0.16, scale: 1, rotate: -2, y: "6%", easing: "ease-in-out-sine" },
+        ],
+      }),
       pill({
         text: tr ? "3/3 · ARAMA VERİSİ" : "3/3 · SEARCH DATA",
         bg: COLOR_YELLOW,
@@ -891,9 +1069,12 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
           { time: 0.5, opacity: 0, scale: 0.85 },
           { time: 0.8, opacity: 1, scale: 1.04, easing: "ease-out-back" },
           { time: 0.95, scale: 1, easing: "ease-out-cubic" },
+          { time: 1.8, y: "72%", easing: "ease-in-out-sine" },
+          { time: 2.8, y: "74%", easing: "ease-in-out-sine" },
         ],
         position: { position: "custom", x: 0, y: "74%", width: "100%" },
       }),
+      ticker({ text: tickerText, y: "88%", bg: COLOR_YELLOW, color: COLOR_BG, delay: 0.3 }),
       voiceElement(
         line(3, tr ? `Aroless yapay zekası ile ölçüldü.` : `Measured with Aroless ay eye data.`),
         draft.locale,
@@ -906,6 +1087,28 @@ export function buildMovieJson(draft: SocialDraft): Record<string, unknown> {
     duration: -1,
     transition: { style: "smoothup", duration: 0.45 },
     elements: [
+      blob({ color: COLOR_HOT, x: -260, y: 1180, size: 820, driftX: 120, driftY: -80, opacity: 0.3 }),
+      blob({ color: "#FFFFFF", x: 420, y: -160, size: 760, driftX: -100, driftY: 90, opacity: 0.55 }),
+      // Zıplayan aşağı oku: izleyiciyi bağlantıya yönlendirir.
+      htmlElement({
+        html: boxHtml(
+          `<div style="width:120px;height:120px;border-radius:50%;background:${COLOR_BG};color:${COLOR_YELLOW};display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-size:70px;font-weight:900;box-shadow:0 14px 34px rgba(0,0,0,0.35);">↓</div>`,
+        ),
+        x: 860,
+        y: 1500,
+        width: 120,
+        height: 120,
+        keyframes: [
+          { time: 0.7, opacity: 0, scale: 0.4, y: 1500 },
+          { time: 1.0, opacity: 1, scale: 1.12, y: 1500, easing: "ease-out-back" },
+          { time: 1.2, scale: 1, y: 1480, easing: "ease-out-cubic" },
+          { time: 1.9, y: 1540, easing: "ease-in-out-sine" },
+          { time: 2.6, y: 1490, easing: "ease-in-out-sine" },
+          { time: 3.3, y: 1535, easing: "ease-in-out-sine" },
+          { time: 4.0, y: 1500, easing: "ease-in-out-sine" },
+        ],
+      }),
+      ticker({ text: tickerText, y: "92%", bg: COLOR_BG, color: COLOR_YELLOW, delay: 0.7 }),
       textElement({
         text: ctaTop,
         style: "001",

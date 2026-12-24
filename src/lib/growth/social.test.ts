@@ -144,6 +144,7 @@ import {
 import type { NicheRadarRow } from "./niche-page";
 import {
   SOCIAL_STATE_KEY,
+  SOCIAL_VOICE_TR,
   addSocialDraft,
   buildMovieJson,
   buildSocialDraft,
@@ -380,7 +381,7 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     // 1. ve son sahnede çıkartma var.
     expect(htmlOf(scenes[0]!)).toContain("BUGÜN");
     expect(htmlOf(scenes[4]!)).toContain("HER GÜN");
-    expect(json).toContain("tr-TR-AhmetNeural");
+    expect(json).toContain(SOCIAL_VOICE_TR);
     // Kötü niyetli metin HTML'e kaçırılır.
     const unsafe = buildMovieJson({ ...tr!, tableRows: [{ label: "<b>x</b>", value: "<script>" }] });
     const unsafeHtml = htmlOf((unsafe["scenes"] as AnyRecord[])[1]!);
@@ -392,6 +393,44 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     const fallback = JSON.stringify(buildMovieJson(old));
     expect(fallback).toContain("30 GÜNLÜK TALEP");
     expect(fallback).not.toContain("$19–39");
+  });
+
+  it("v7: her sahnede akıcı animasyon var (ışık lekesi, kayan şerit, büyüyen çubuk, yüzen çipler)", () => {
+    const [tr] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    const movie = buildMovieJson(tr!);
+    const scenes = movie["scenes"] as AnyRecord[];
+    const htmlEls = (scene: AnyRecord) =>
+      (scene["elements"] as AnyRecord[]).filter((e) => e["type"] === "html");
+    // Her sahnede yavaşça süzülen ışık lekesi var.
+    for (const scene of scenes) {
+      const blobs = htmlEls(scene).filter((e) => String(e["html"]).includes("radial-gradient"));
+      expect(blobs.length).toBeGreaterThanOrEqual(2);
+      for (const b of blobs) {
+        const frames = b["keyframes"] as AnyRecord[];
+        expect(frames.length).toBeGreaterThanOrEqual(4);
+        expect(frames.some((f) => f["x"] !== undefined || f["y"] !== undefined)).toBe(true);
+      }
+    }
+    // 1. sahnede yüzen bilgi çipleri (talep + fiyat) var.
+    const hookJson = JSON.stringify(scenes[0]);
+    expect(hookJson).toContain("+25%");
+    expect(hookJson).toContain("$19–39");
+    // Kayan şerit tüm sahnelerde akar.
+    for (const scene of scenes) {
+      const tickers = (scene["elements"] as AnyRecord[]).filter(
+        (e) => e["type"] === "text" && String(e["text"]).includes("AROLESS ·"),
+      );
+      expect(tickers.length).toBe(1);
+      expect((tickers[0]!["keyframes"] as AnyRecord[]).some((f) => f["x"] === "-30%")).toBe(true);
+    }
+    // 3. sahnede büyüyen çubuk soldan hizalanır ve sıfırdan başlar.
+    const bar = htmlEls(scenes[2]!).find((e) =>
+      (e["keyframes"] as AnyRecord[] | undefined)?.some((f) => Number(f["scale"]) === 0.02),
+    );
+    expect(bar).toBeDefined();
+    expect((bar!["anchor"] as AnyRecord)["x"]).toBe("left");
+    const barFrames = bar!["keyframes"] as AnyRecord[];
+    expect(Number(barFrames[barFrames.length - 1]!["scale"])).toBeGreaterThanOrEqual(1);
   });
 
   it("video JSON'u dikey 5 sahne, ürün fotoğrafı, seslendirme ve animasyon içerir", () => {
@@ -415,15 +454,14 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       const elements = scene["elements"] as AnyRecord[];
       const voice = elements.find((e) => e["type"] === "voice");
       expect(voice).toBeDefined();
-      expect(voice!["model"]).toBe("azure");
-      // Türkçe ses erkek (Ahmet).
-      expect(voice!["voice"]).toBe("tr-TR-AhmetNeural");
+      // Türkçe ses doğal erkek ElevenLabs sesi (Jason).
+      expect(voice!["model"]).toBe("elevenlabs");
+      expect(voice!["voice"]).toBe(SOCIAL_VOICE_TR);
+      expect(Number(voice!["speed"])).toBeGreaterThan(1);
       const voiceText = String(voice!["text"]);
-      // Ses daha canlı olsun diye SSML hız + perde ayarı sarılıdır.
-      expect(voiceText.startsWith("<prosody ")).toBe(true);
-      expect(voiceText).toContain('rate="+12%"');
-      expect(voiceText).toContain('pitch="+8%"');
-      expect(voiceText.length).toBeGreaterThan(30);
+      // ElevenLabs SSML okumaz: metin düz gider.
+      expect(voiceText.startsWith("<prosody ")).toBe(false);
+      expect(voiceText.length).toBeGreaterThan(20);
       // "AI" harf harf okunmasın: seslendirmede okunuşu yazılır.
       expect(voiceText).not.toContain("Aroless AI");
       expect(scene["duration"]).toBe(-1);
@@ -476,6 +514,10 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       (s) => (s["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!,
     );
     expect(voices.every((v) => v["voice"] === "en-US-EmmaMultilingualNeural")).toBe(true);
+    expect(voices.every((v) => v["model"] === "azure")).toBe(true);
+    // İngilizce ses daha canlı olsun diye SSML hız + perde ayarı taşır.
+    expect(String(voices[0]!["text"]).startsWith("<prosody ")).toBe(true);
+    expect(String(voices[0]!["text"])).toContain('rate="+12%"');
     expect(voices[0]!["text"]).toContain("Aroless ay eye");
     expect(voices.every((v) => !String(v["text"]).includes("Aroless AI"))).toBe(true);
     expect(en.narration?.[4]).toContain("Aroless dot tech");
@@ -648,7 +690,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(6);
+      expect(draft.movieVersion).toBe(7);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
