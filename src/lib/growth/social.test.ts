@@ -152,6 +152,7 @@ import {
   escapeMovieText,
   findSocialDraft,
   formatDelta,
+  movieDateLabel,
   parseSocialQueue,
   pickBestMeasuredNiche,
   signSocialToken,
@@ -395,42 +396,55 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(fallback).not.toContain("$19–39");
   });
 
-  it("v7: her sahnede akıcı animasyon var (ışık lekesi, kayan şerit, büyüyen çubuk, yüzen çipler)", () => {
-    const [tr] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
-    const movie = buildMovieJson(tr!);
-    const scenes = movie["scenes"] as AnyRecord[];
+  it("v10: arka plan sade, ses yumuşak, videonun başında tarih var", () => {
+    const [tr, en] = buildSocialDrafts([row(fan, 25)], DAY, BASE, NOW);
+    const trScenes = buildMovieJson(tr!)["scenes"] as AnyRecord[];
+    const enScenes = buildMovieJson(en!)["scenes"] as AnyRecord[];
     const htmlEls = (scene: AnyRecord) =>
       (scene["elements"] as AnyRecord[]).filter((e) => e["type"] === "html");
-    // Her sahnede yavaşça süzülen ışık lekesi var.
-    for (const scene of scenes) {
-      const blobs = htmlEls(scene).filter((e) => String(e["html"]).includes("radial-gradient"));
-      expect(blobs.length).toBeGreaterThanOrEqual(2);
-      for (const b of blobs) {
-        const frames = b["keyframes"] as AnyRecord[];
-        expect(frames.length).toBeGreaterThanOrEqual(4);
-        expect(frames.some((f) => f["x"] !== undefined || f["y"] !== undefined)).toBe(true);
-      }
+    // Hareketli arka plan ışık lekeleri, sürekli kayan şerit ve titreme kaldırıldı.
+    for (const scene of [...trScenes, ...enScenes]) {
+      const elements = scene["elements"] as AnyRecord[];
+      expect(
+        elements.some(
+          (e) => e["type"] === "html" && String(e["html"]).includes("radial-gradient"),
+        ),
+      ).toBe(false);
+      expect(
+        elements.some((e) => e["type"] === "text" && String(e["text"]).includes("AROLESS ·")),
+      ).toBe(false);
+      expect(elements.some((e) => e["wiggle"] !== undefined)).toBe(false);
     }
-    // 1. sahnede yüzen bilgi çipleri (talep + fiyat) var.
-    const hookJson = JSON.stringify(scenes[0]);
+    // 1. sahnede bilgi çipleri (talep + fiyat) ve büyüyen çubuk duruyor.
+    const hookJson = JSON.stringify(trScenes[0]);
     expect(hookJson).toContain("+25%");
     expect(hookJson).toContain("$19–39");
-    // Kayan şerit tüm sahnelerde akar.
-    for (const scene of scenes) {
-      const tickers = (scene["elements"] as AnyRecord[]).filter(
-        (e) => e["type"] === "text" && String(e["text"]).includes("AROLESS ·"),
-      );
-      expect(tickers.length).toBe(1);
-      expect((tickers[0]!["keyframes"] as AnyRecord[]).some((f) => f["x"] === "-30%")).toBe(true);
-    }
-    // 3. sahnede büyüyen çubuk soldan hizalanır ve sıfırdan başlar.
-    const bar = htmlEls(scenes[2]!).find((e) =>
+    const bar = htmlEls(trScenes[2]!).find((e) =>
       (e["keyframes"] as AnyRecord[] | undefined)?.some((f) => Number(f["scale"]) === 0.02),
     );
     expect(bar).toBeDefined();
     expect((bar!["anchor"] as AnyRecord)["x"]).toBe("left");
-    const barFrames = bar!["keyframes"] as AnyRecord[];
-    expect(Number(barFrames[barFrames.length - 1]!["scale"])).toBeGreaterThanOrEqual(1);
+    // Tarih etiketi ilk sahnede, en üstte yazıyla durur (TR ve EN).
+    const trDate = (trScenes[0]!["elements"] as AnyRecord[]).find(
+      (e) => e["type"] === "text" && e["text"] === "21 ARALIK 2026",
+    );
+    expect(trDate).toBeDefined();
+    expect(trDate!["y"]).toBe("3.5%");
+    const enDate = (enScenes[0]!["elements"] as AnyRecord[]).find(
+      (e) => e["type"] === "text" && e["text"] === "DECEMBER 21, 2026",
+    );
+    expect(enDate).toBeDefined();
+    expect(enDate!["y"]).toBe("3.5%");
+    expect(movieDateLabel("2026-12-24", "tr")).toBe("24 ARALIK 2026");
+    expect(movieDateLabel("2026-01-05", "en")).toBe("JANUARY 5, 2026");
+    expect(movieDateLabel("bozuk", "tr")).toBe("bozuk");
+    // Türkçe ses artık hızlı ve abartılı değil: normal hız, yüksek stabilite, düşük stil.
+    const voice = (trScenes[0]!["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!;
+    expect(Number(voice["speed"])).toBe(1);
+    const vs = (voice["model-settings"] as AnyRecord)["voice_settings"] as AnyRecord;
+    expect(Number(vs["stability"])).toBeGreaterThanOrEqual(0.5);
+    expect(Number(vs["style"])).toBeLessThanOrEqual(0.2);
+    expect(vs["use_speaker_boost"]).toBe(false);
   });
 
   it("v8: süre karşılaştırması (elle ~6 saat, Aroless ~5 dakika) kancada ve kanıt sahnesinde grafikle var", () => {
@@ -475,9 +489,8 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     const card = htmlEls(trScenes[3]!).find((e) => String(e["html"]).includes("NE KADAR SÜRER?"));
     expect(card).toBeDefined();
     const cardFrames = card!["keyframes"] as AnyRecord[];
-    expect(cardFrames.length).toBeGreaterThanOrEqual(5);
+    expect(cardFrames.length).toBeGreaterThanOrEqual(3);
     expect(cardFrames.some((f) => Number(f["scale"]) < 1)).toBe(true);
-    expect(cardFrames.some((f) => f["y"] !== undefined && Number(f["time"]) > 1)).toBe(true);
     const sticker = htmlEls(trScenes[3]!).find((e) => String(e["html"]).includes("5\nDK"));
     expect(sticker).toBeDefined();
     expect((sticker!["keyframes"] as AnyRecord[]).some((f) => f["rotate"] !== undefined)).toBe(true);
@@ -511,14 +524,14 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
     expect(String(enHookVoice["text"])).toContain("Aroless ay eye");
     expect(String(enHookVoice["text"])).not.toContain("Aroless AI");
 
-    // Türkçe ses ayarları: daha canlı ve duygulu (düşük stabilite, stil, dil kodu).
+    // Türkçe ses ayarları: normal hız, sakin ve doğal (yüksek stabilite, düşük stil).
     expect(trHookVoice["model"]).toBe("elevenlabs");
-    expect(Number(trHookVoice["speed"])).toBeGreaterThanOrEqual(1.1);
+    expect(Number(trHookVoice["speed"])).toBe(1);
     const settings = trHookVoice["model-settings"] as AnyRecord;
     expect(settings["language_code"]).toBe("tr");
     const voiceSettings = settings["voice_settings"] as AnyRecord;
-    expect(Number(voiceSettings["stability"])).toBeLessThan(0.5);
-    expect(Number(voiceSettings["style"])).toBeGreaterThan(0.3);
+    expect(Number(voiceSettings["stability"])).toBeGreaterThanOrEqual(0.5);
+    expect(Number(voiceSettings["style"])).toBeLessThanOrEqual(0.2);
     expect(Number(voiceSettings["similarity_boost"])).toBeGreaterThan(0.7);
 
     // Platform listesi: TR Trendyol/Hepsiburada/Amazon/Etsy, EN eBay/Etsy/Shopify.
@@ -605,7 +618,7 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       // Türkçe ses doğal erkek ElevenLabs sesi (Jason).
       expect(voice!["model"]).toBe("elevenlabs");
       expect(voice!["voice"]).toBe(SOCIAL_VOICE_TR);
-      expect(Number(voice!["speed"])).toBeGreaterThan(1);
+      expect(Number(voice!["speed"])).toBe(1);
       const voiceText = String(voice!["text"]);
       // ElevenLabs SSML okumaz: metin düz gider.
       expect(voiceText.startsWith("<prosody ")).toBe(false);
@@ -838,7 +851,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(9);
+      expect(draft.movieVersion).toBe(10);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
