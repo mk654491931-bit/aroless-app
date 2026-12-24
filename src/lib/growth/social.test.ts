@@ -296,10 +296,43 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       expect(voice).toBeDefined();
       expect(voice!["model"]).toBe("azure");
       expect(voice!["voice"]).toBe("tr-TR-EmelNeural");
-      expect(String(voice!["text"]).length).toBeGreaterThan(10);
+      const voiceText = String(voice!["text"]);
+      // Ses daha canlı olsun diye SSML hız + perde ayarı sarılıdır.
+      expect(voiceText.startsWith("<prosody ")).toBe(true);
+      expect(voiceText).toContain('rate="+12%"');
+      expect(voiceText).toContain('pitch="+8%"');
+      expect(voiceText.length).toBeGreaterThan(30);
+      // "AI" harf harf okunmasın: seslendirmede okunuşu yazılır.
+      expect(voiceText).not.toContain("Aroless AI");
       expect(scene["duration"]).toBe(-1);
     }
-    expect(Array.isArray(productElements.find((e) => e["type"] === "text")?.["keyframes"])).toBe(true);
+    expect(draft.narration?.some((n) => n.includes("Aroless ey ay"))).toBe(true);
+    expect(draft.narration?.[0]).toContain("Aroless ey ay");
+    expect(draft.narration?.[4]).toContain("Aroless nokta tek");
+    // Arka plan müziği film düzeyinde, sesin altında kısık çalar.
+    const movieElements = movie["elements"] as AnyRecord[];
+    const music = movieElements.find((e) => e["type"] === "audio");
+    expect(music).toBeDefined();
+    expect(music!["src"]).toBe("https://cdn.json2video.com/assets/audios/uplifting-cinematic.mp3");
+    expect(music!["loop"]).toBe(-1);
+    expect(music!["duration"]).toBe(-2);
+    expect(Number(music!["volume"])).toBeLessThanOrEqual(0.2);
+    const productText = productElements.find((e) => e["type"] === "text")!;
+    expect(Array.isArray(productText["keyframes"])).toBe(true);
+    // Kanca ve yüzde sahnelerinde bol animasyon (çok sayıda keyframe).
+    const hookText = (scenes[0]!["elements"] as AnyRecord[]).find(
+      (e) => e["type"] === "text" && e["style"] === "005",
+    )!;
+    expect(hookText).toBeDefined();
+    expect((hookText["keyframes"] as unknown[]).length).toBeGreaterThanOrEqual(6);
+    const statText = (scenes[2]!["elements"] as AnyRecord[]).find(
+      (e) => e["type"] === "text" && e["text"] === draft.stat,
+    )!;
+    expect((statText["keyframes"] as unknown[]).length).toBeGreaterThanOrEqual(6);
+    // Her sahnede en az 4 öğe (etiket + içerik + ses) vardır.
+    for (const scene of scenes) {
+      expect((scene["elements"] as AnyRecord[]).length).toBeGreaterThanOrEqual(4);
+    }
     const json = JSON.stringify(movie);
     expect(json).toContain("&lt;b&gt;TEST &amp; DENEME&lt;/b&gt;");
     expect(json).not.toContain("<b>TEST");
@@ -321,6 +354,9 @@ describe("ölçülmüş niş seçimi ve taslak metinleri (saf)", () => {
       (s) => (s["elements"] as AnyRecord[]).find((e) => e["type"] === "voice")!,
     );
     expect(voices.every((v) => v["voice"] === "en-US-EmmaMultilingualNeural")).toBe(true);
+    expect(voices[0]!["text"]).toContain("Aroless ay eye");
+    expect(voices.every((v) => !String(v["text"]).includes("Aroless AI"))).toBe(true);
+    expect(en.narration?.[4]).toContain("Aroless dot tech");
     const json = JSON.stringify(movie);
     expect(json).toContain("MORE PRODUCTS LIKE THIS AT");
     expect(json).toContain("FOUND BY AROLESS AI");
@@ -490,7 +526,7 @@ describe("günlük taslak işi (sahte DB + sahte ağ)", () => {
     expect(mail.sent).toHaveLength(1);
     const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
     for (const draft of stored.drafts) {
-      expect(draft.movieVersion).toBe(2);
+      expect(draft.movieVersion).toBe(3);
       expect(draft.productImageUrl).toContain("/growth/products/");
       expect(draft.narration).toHaveLength(5);
       expect(draft.status).toBe("pending");
