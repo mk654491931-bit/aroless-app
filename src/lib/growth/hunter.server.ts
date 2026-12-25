@@ -95,11 +95,15 @@ import {
 /** Tek keşif turu için toplam süre bütçesi (paralel koşarlar). */
 const DISCOVERY_BUDGET_MS = 25_000;
 /** İletişim sayfası okumaları için toplam bütçe. */
-const ENRICH_BUDGET_MS = 20_000;
-/** Tek site okuması için süre sınırı. */
-const ENRICH_PER_SITE_MS = 5_000;
+const ENRICH_BUDGET_MS = 25_000;
+/** Tek site okuması için süre sınırı (ana sayfa + iletişim sayfası). */
+const ENRICH_PER_SITE_MS = 6_000;
+/** Ana sayfada e-posta yoksa denenecek iletişim sayfası yolları. */
+const CONTACT_PATHS = ["/pages/contact", "/pages/contact-us", "/contact", "/contact-us", "/about"];
+/** Site taramasıyla bulunan iletişim adresi için otomatik e-posta alt puanı. */
+const SITE_CONTACT_MIN_SCORE = 40;
 /** Bir turda okunacak en fazla herkese açık site. */
-const ENRICH_MAX_SITES = 20;
+const ENRICH_MAX_SITES = 40;
 /** Koşu kilidinin ömrü: bu süre içinde ikinci koşu beklemeden çıkar. */
 const LOCK_TTL_MS = 6 * 60_000;
 /** Ayrı cron koşusunun varsayılan toplam süre bütçesi (Vercel tavanı 300 sn). */
@@ -109,8 +113,8 @@ const SEND_TIMEOUT_MS = 12_000;
 /** Bir koşuda gönderilecek en fazla takip. */
 const FOLLOWUP_LIMIT = 10;
 /** Okunacak en fazla site boyutu (karakter). */
-const PAGE_MAX_CHARS = 120_000;
-const PAGE_MAX_BYTES = 400_000;
+const PAGE_MAX_CHARS = 400_000;
+const PAGE_MAX_BYTES = 1_000_000;
 const USER_AGENT = "aroless-customer-hunter/1.0 (+https://aroless.tech)";
 
 export type HunterRunOptions = {
@@ -273,17 +277,11 @@ export async function isPublicHttpUrl(url: URL): Promise<boolean> {
   }
 }
 
-async function fetchPageBusinessEmails(
+async function fetchOnePageEmails(
   fetchImpl: typeof fetch,
-  rawUrl: string,
+  url: URL,
   timeoutMs: number,
 ): Promise<string[]> {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return [];
-  }
   if (!(await isPublicHttpUrl(url))) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
@@ -304,6 +302,32 @@ async function fetchPageBusinessEmails(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Ana sayfa + iletişim/hakkında sayfalarında iş e-postası arar. */
+async function fetchPageBusinessEmails(
+  fetchImpl: typeof fetch,
+  rawUrl: string,
+  timeoutMs: number,
+): Promise<string[]> {
+  let base: URL;
+  try {
+    base = new URL(rawUrl);
+  } catch {
+    return [];
+  }
+  const targets = [base.toString()];
+  for (const path of CONTACT_PATHS) {
+    targets.push(new URL(path, base.origin).toString());
+  }
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  for (const target of targets) {
+    const remaining = deadline - Date.now();
+    if (remaining < 300) break;
+    const emails = await fetchOnePageEmails(fetchImpl, new URL(target), Math.min(3000, remaining));
+    if (emails.length > 0) return emails;
+  }
+  return [];
 }
 
 /* ------------------------------------------------------------ İşleyici */
@@ -586,6 +610,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         reddit: [],
         hackernews: [],
         bluesky: [],
+        mastodon: [],
       };
       for (let i = 0; i < settled.length; i += 1) {
         const req = requests[i]!;
@@ -598,7 +623,12 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         }
       }
       okResponsesTotal += okResponses;
-      for (const source of ["reddit", "hackernews", "bluesky"] as HunterSource[]) {
+      for (const source of [
+        "reddit",
+        "hackernews",
+        "bluesky",
+        "mastodon",
+      ] as HunterSource[]) {
         const errs = failures[source];
         if (errs.length === 0) continue;
         const unique = Array.from(new Set(errs)).slice(0, 2).join(", ");
@@ -707,7 +737,11 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         if (eligible.length >= capacity) break;
         if (p.status !== "ready" || !p.contactEmail) continue;
         if (p.foundDay !== day) continue;
-        if (p.score < HUNTER_AUTO_EMAIL_MIN_SCORE) continue;
+        const minScore =
+          p.contactSource === "site"
+            ? Math.min(HUNTER_AUTO_EMAIL_MIN_SCORE, SITE_CONTACT_MIN_SCORE)
+            : HUNTER_AUTO_EMAIL_MIN_SCORE;
+        if (p.score < minScore) continue;
         const hash = await hashEmail(p.contactEmail);
         if (optOuts.has(hash) || contactedHashes.has(hash)) continue;
         eligible.push(p);

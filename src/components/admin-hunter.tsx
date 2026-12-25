@@ -34,6 +34,7 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
 
 const SOURCE_LABEL: Record<string, string> = {
   reddit: "Reddit",
+  mastodon: "Mastodon",
   hackernews: "Hacker News",
   bluesky: "Bluesky",
 };

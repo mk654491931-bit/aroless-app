@@ -156,7 +156,16 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
   it("iki kaynağı da tekrarlamadan kurar; turlar farklı pencere/sıralama dener", () => {
     const reqs = buildHunterRequests();
     const sources = new Set(reqs.map((r) => r.source));
-    expect(sources).toEqual(new Set(["hackernews", "bluesky"]));
+    expect(sources).toEqual(new Set(["hackernews", "bluesky", "mastodon"]));
+    expect(reqs.filter((r) => r.source === "mastodon").length).toBeGreaterThanOrEqual(20);
+    expect(
+      reqs
+        .filter((r) => r.source === "mastodon")
+        .every((r) => r.url.includes("/api/v1/timelines/tag/")),
+    ).toBe(true);
+    expect(reqs.some((r) => r.source === "mastodon" && r.url.includes("mastodon.social"))).toBe(
+      true,
+    );
     expect(new Set(reqs.map((r) => r.key)).size).toBe(reqs.length);
     for (const r of reqs) expect(r.url.startsWith("https://")).toBe(true);
     expect(reqs.some((r) => decodeURIComponent(r.url).includes("ne satsam"))).toBe(true);

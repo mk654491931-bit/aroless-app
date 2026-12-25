@@ -9,8 +9,8 @@
  *
  * KAYNAKLAR (ücretsiz, herkese açık, kimlik doğrulama istemeyen uçlar):
  *  - Hacker News (Algolia): "Ask HN" + satıcı/ürün soruları (story + comment)
- *  - Bluesky resmi API    : 108 sorgu ("my etsy shop", "what to sell", "ne satsam",
- *                           niş ürünler, satıcı soruları) × 100 sonuç
+ *  - Bluesky resmi API    : 152 sorgu ("my etsy shop", "what to sell", "ne satsam",
+ *                           niş ürünler, satıcı vitrini, satıcı soruları) × 100 sonuç
  * Reddit canlı ölçümde 403 döndüğü için keşifte kullanılmaz; eski kayıtları
  * okuyabilmek için `parseRedditListing` yalnız geriye dönük uyumlulukta kalır.
  *
@@ -44,7 +44,7 @@ export const HUNTER_DAILY_TARGET = 95;
 /** Aday sayılması için gereken en düşük niyet puanı (düşük kuyruk; yüksek puan önce gelir). */
 export const HUNTER_MIN_SCORE = 22;
 /** Koşuda denenecek keşif turu sayısı (sayfa/ sıralama çeşitlemesi). */
-export const HUNTER_MAX_ROUNDS = 3;
+export const HUNTER_MAX_ROUNDS = 4;
 /** Otomatik e-posta için gereken en düşük puan. */
 export const HUNTER_AUTO_EMAIL_MIN_SCORE = 55;
 /** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir). */
@@ -56,12 +56,13 @@ export const HUNTER_LOOKBACK_HOURS = 168;
 /** Özet e-postada gösterilen en fazla aday. */
 export const HUNTER_DIGEST_LIMIT = 12;
 
-export type HunterSource = "reddit" | "hackernews" | "bluesky";
+export type HunterSource = "reddit" | "hackernews" | "bluesky" | "mastodon";
 
 export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   reddit: "Reddit",
   hackernews: "Hacker News",
   bluesky: "Bluesky",
+  mastodon: "Mastodon",
 };
 
 export type HunterLanguage = "tr" | "en";
@@ -199,10 +200,64 @@ export type HunterRequest = {
  * bu yüzden keşif iki herkese açık ve güvenilir kaynağa dayanır:
  *   - Hacker News Algolia: 16 sorgu × (story + comment), sayfa başına 100 sonuç
  *   - Bluesky: resmi `api.bsky.app` ucu (public.api.bsky.app 403 döndü),
- *     108 sorgu × 100 sonuç; `since` sayesinde yalnız taze paylaşımlar.
- * 3 tur: 72 saat (latest) → 7 gün (top) → 24 saat (latest). Canlı ölçümde
- * tek turda 3392 paylaşım taranıp 95 hedefi ilk turda doldu.
+ *     152 sorgu × 100 sonuç; `since` sayesinde yalnız taze paylaşımlar.
+ * 3 tur: 72 saat (latest) → 7 gün (top) → 24 saat (latest).
  */
+/** Mastodon hashtag'leri (ilk turda bir kez sorgulanır, 40 sonuç). */
+const MASTODON_TAGS = [
+  "etsy",
+  "shopify",
+  "handmade",
+  "smallbusiness",
+  "ecommerce",
+  "printondemand",
+  "woocommerce",
+  "dropshipping",
+  "artshop",
+  "etsyseller",
+  "smallshop",
+  "shopupdate",
+  "newlisting",
+  "gumroad",
+  "redbubble",
+  "digitalproducts",
+  "seller",
+  "onlineshop",
+  "artistshop",
+  "shoplink",
+  "stickers",
+  "plush",
+  "zine",
+  "candles",
+  "jewelry",
+  "crochet",
+  "pottery",
+  "illustration",
+  "shop",
+  "smallbiz",
+  "shopsmall",
+  "supportsmallbusiness",
+  "handmadebusiness",
+  "etsyfinds",
+  "etsyshop",
+  "makersgonnamake",
+  "artprint",
+  "artprints",
+  "printsforsale",
+  "mastoart",
+  "portfolioday",
+  "commissions",
+  "artforsale",
+  "shoplocal",
+  "storefront",
+  "crafts",
+  "maker",
+  "artists",
+];
+
+/** Mastodon sunucuları: herkese açık etiket zaman tünelleri (kimlik doğrulamasız). */
+const MASTODON_INSTANCES = ["mastodon.social", "mastodon.online"];
+
 const HN_QUERIES = [
   "dropshipping",
   "shopify",
@@ -336,6 +391,50 @@ const BLUESKY_QUERIES = [
   '"store" art',
   '"merch"',
   '"small business" shop',
+  // Satıcı vitrini ve Etsy listing/paylaşım sorguları (günlük 95 için ek hacim)
+  '"etsy.com/shop"',
+  '"etsy.com"',
+  '"etsy printable"',
+  '"etsy crochet"',
+  '"etsy earrings"',
+  '"etsy digital"',
+  '"etsy planner"',
+  '"etsy template"',
+  '"etsy sale"',
+  '"etsy jewelry"',
+  '"etsy shirt"',
+  '"etsy art print"',
+  '"art shop"',
+  '"shop small"',
+  '"new in shop"',
+  '"new in store"',
+  '"now in my shop"',
+  '"available in my shop"',
+  '"sticker shop"',
+  '"digital planner"',
+  '"new collection"',
+  '"made to order"',
+  // Dijital/POD satıcı vitrinleri ve yeni ürün duyuruları
+  '"payhip.com"',
+  '"gumroad.com"',
+  '"redbubble.com"',
+  '"teepublic.com"',
+  '"society6.com"',
+  '"zazzle.com"',
+  '"ko-fi.com"',
+  '"new stickers"',
+  '"new prints"',
+  '"new plush"',
+  '"my new sticker"',
+  '"my new print"',
+  '"my new plush"',
+  '"restock"',
+  '"store update"',
+  '"print shop"',
+  '"digital shop"',
+  '"etsy"',
+  '"digital download"',
+  '"small business"',
 ];
 
 /**
@@ -343,7 +442,8 @@ const BLUESKY_QUERIES = [
  *  - 0: son 72 saat, en yeni
  *  - 1: son 7 gün, en çok etkileşim alanlar (top) — farklı paylaşımlar
  *  - 2: son 24 saat, en yeni
- * Her tur 92 Bluesky + 32 Hacker News isteği atar.
+ *  - 3: son 24 saat, en çok etkileşim alanlar (top)
+ * Her tur 152 Bluesky + 32 Hacker News isteği atar.
  */
 export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[] {
   const r = Math.max(0, Math.min(HUNTER_MAX_ROUNDS - 1, Math.floor(round)));
@@ -351,7 +451,7 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
   const sinceMs = now - windowHours * 3_600_000;
   const hnSince = Math.floor(sinceMs / 1000);
   const bskySince = new Date(sinceMs).toISOString();
-  const bskySort = r === 1 ? "top" : "latest";
+  const bskySort = r === 1 || r === 3 ? "top" : "latest";
   const out: HunterRequest[] = [];
   for (const q of HN_QUERIES) {
     for (const tags of ["story", "comment"] as const) {
@@ -368,6 +468,19 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
       key: `bluesky:r${r}:${q}`,
       url: `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&limit=100&sort=${bskySort}&since=${encodeURIComponent(bskySince)}`,
     });
+  }
+  // Mastodon: herkese açık hashtag zaman tünelleri (kimlik doğrulamasız).
+  // İlk turda bir kez çağrılır; her etiket son 40 paylaşımı döndürür.
+  if (r === 0) {
+    for (const host of MASTODON_INSTANCES) {
+      for (const tag of MASTODON_TAGS) {
+        out.push({
+          source: "mastodon",
+          key: `mastodon:r0:${host}:${tag}`,
+          url: `https://${host}/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40`,
+        });
+      }
+    }
   }
   return out;
 }
@@ -542,10 +655,47 @@ export function parseBluesky(json: unknown): RawProspect[] {
 }
 
 /** Kaynak + JSON → ham adaylar (bilinmeyen kaynak boş liste). */
+/** Mastodon hashtag zaman tüneli (dizi) → ham adaylar. */
+export function parseMastodonStatuses(json: unknown): RawProspect[] {
+  const arr = Array.isArray(json) ? json : [];
+  const out: RawProspect[] = [];
+  for (const item of arr) {
+    const s = asRecord(item);
+    if (!s || s["reblog"]) continue;
+    const acc = asRecord(s["account"]);
+    const author = clean(acc?.["acct"] ?? acc?.["username"], 80);
+    if (!author) continue;
+    const uri = clean(s["uri"] ?? s["url"] ?? s["id"], 400);
+    if (!uri) continue;
+    const text = stripHtml(clean(s["content"], 3500));
+    if (text.length < 20) continue;
+    const createdAt = isoFromText(s["created_at"]);
+    if (!createdAt) continue;
+    const title = clean(text.split(/[.!?\n]/)[0] ?? text, 160) || text.slice(0, 160);
+    const engagement =
+      Math.max(0, Number(s["replies_count"] ?? 0) || 0) +
+      Math.max(0, Number(s["favourites_count"] ?? 0) || 0) +
+      Math.max(0, Number(s["reblogs_count"] ?? 0) || 0);
+    out.push({
+      id: `mastodon:${uri}`,
+      source: "mastodon",
+      url: clean(s["url"] ?? uri, 400),
+      author,
+      community: "Mastodon",
+      title,
+      text,
+      createdAt,
+      engagement,
+    });
+  }
+  return out;
+}
+
 export function parseHunterPayload(source: HunterSource, json: unknown): RawProspect[] {
   if (source === "reddit") return parseRedditListing(json);
   if (source === "hackernews") return parseHackerNews(json);
   if (source === "bluesky") return parseBluesky(json);
+  if (source === "mastodon") return parseMastodonStatuses(json);
   return [];
 }
 
@@ -708,6 +858,24 @@ const SKIP_LINK_HOSTS = [
   "giphy.com",
   "amazon.com",
   "amzn.to",
+  "etsy.com",
+  "etsy.me",
+  "redbubble.com",
+  "gumroad.com",
+  "payhip.com",
+  "ko-fi.com",
+  "kofi.com",
+  "bigcartel.com",
+  "depop.com",
+  "poshmark.com",
+  "mercari.com",
+  "vinted.com",
+  "teepublic.com",
+  "society6.com",
+  "zazzle.com",
+  "spreadshirt.com",
+  "shopify.com",
+  "linktr.ee",
   "telegram.me",
   "t.me",
   "wa.me",
@@ -861,6 +1029,10 @@ const SIGNAL_DEFS: SignalDef[] = [
       "satış yapıyorum",
       "eticaret sitem",
       "online shop",
+      "teepublic",
+      "society6",
+      "zazzle",
+      "spreadshop",
       "redbubble",
       "gumroad",
       "bigcartel",
@@ -915,6 +1087,22 @@ const SIGNAL_DEFS: SignalDef[] = [
       "i started my",
       "i'm an etsy seller",
       "i am an etsy seller",
+      "my redbubble",
+      "my gumroad",
+      "my payhip",
+      "my ko-fi",
+      "my kofi",
+      "my teepublic",
+      "my society6",
+      "my zazzle",
+      "my spreadshop",
+      "my store on",
+      "my shop on",
+      "my etsy store",
+      "my gumroad shop",
+      "my redbubble shop",
+      "our redbubble",
+      "our gumroad",
       "my mağazam",
       "mağazamı",
       "mağazam var",
@@ -1581,7 +1769,7 @@ export function selectNewProspects(
     if (cb !== ca) return cb - ca;
     return a.id.localeCompare(b.id);
   });
-  // Aynı hesabın art arda paylaşımları listeyi doldurmasın (günde en çok 2).
+  // Aynı hesabın art arda paylaşımları listeyi doldurmasın (günde en çok 3).
   const perAuthor = new Map<string, number>();
   const out: typeof sorted = [];
   const max = Math.max(0, limit);
@@ -1589,7 +1777,7 @@ export function selectNewProspects(
     if (out.length >= max) break;
     const key = (item.author || item.id).toLowerCase();
     const count = perAuthor.get(key) ?? 0;
-    if (count >= 2) continue;
+    if (count >= 3) continue;
     perAuthor.set(key, count + 1);
     out.push(item);
   }
@@ -1863,7 +2051,15 @@ function parseProspect(raw: unknown): Prospect | null {
   if (!r) return null;
   const id = asString(r["id"], 300);
   const source = asString(r["source"], 20);
-  if (!id || (source !== "reddit" && source !== "hackernews" && source !== "bluesky")) return null;
+  if (
+    !id ||
+    (source !== "reddit" &&
+      source !== "hackernews" &&
+      source !== "bluesky" &&
+      source !== "mastodon")
+  ) {
+    return null;
+  }
   const status = asString(r["status"], 20);
   const angle = asString(r["angle"], 30) as HunterAngle;
   const language = asString(r["language"], 4) === "tr" ? "tr" : "en";

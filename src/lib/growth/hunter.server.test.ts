@@ -114,6 +114,12 @@ function fakeFetch(now: number, withThird = false): typeof fetch {
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url.includes("/api/v1/timelines/tag/")) {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     if (url.startsWith("https://hn.algolia.com/")) {
       return new Response(JSON.stringify({ hits: [] }), {
         status: 200,
