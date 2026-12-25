@@ -576,6 +576,119 @@ describe("growthHealth — /health büyüme motoru bloğu", () => {
     expect(res.social.instagram.tokenNote).toContain("süresi doldu");
   });
 
+  it("dailyProduct: son gönderilen ürün, tarih, toplam sayı ve bugün gönderildi mi görünür", async () => {
+    h.growthState = {
+      data: [
+        {
+          key: "growth:daily-product:history:v1",
+          payload: {
+            sent: [
+              { key: "portable neck fan", keyword: "neck fan", title: "Portable Neck Fan", day: "2026-12-18" },
+              { key: "sunset projection lamp", keyword: "sunset lamp", title: "Sunset Projection Lamp", day: "2026-12-19" },
+            ],
+          },
+        },
+        {
+          key: "growth:daily-product:last:v1",
+          payload: {
+            day: "2026-12-19",
+            sentToday: true,
+            generated: false,
+            note: null,
+            ranAt: "2026-12-19T06:02:00.000Z",
+          },
+        },
+      ],
+      error: null,
+    };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.dailyProduct).toEqual({
+      ok: true,
+      sentCount: 2,
+      lastProduct: "Sunset Projection Lamp",
+      lastSentDay: "2026-12-19",
+      sentToday: true,
+      lastRun: {
+        day: "2026-12-19",
+        sentToday: true,
+        generated: false,
+        ranAt: "2026-12-19T06:02:00.000Z",
+      },
+      note: null,
+    });
+    const stateCall = h.calls.find((c) => c.table === "growth_state");
+    expect(stateCall!.filters).toContain("in:key");
+  });
+
+  it("dailyProduct: son koşuda mail gitmediyse neden görünür; adres ve sırlar maskelenir", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_secret_deger_123");
+    h.growthState = {
+      data: [
+        { key: "growth:daily-product:history:v1", payload: { sent: [] } },
+        {
+          key: "growth:daily-product:last:v1",
+          payload: {
+            day: "2026-12-19",
+            sentToday: false,
+            generated: false,
+            note: "Günün ürünü e-postası gönderilemedi (resend_send_failed): sahip@ornek.test adresine ulaşmadı. re_secret_deger_123",
+            ranAt: "2026-12-19T06:02:00.000Z",
+          },
+        },
+      ],
+      error: null,
+    };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.dailyProduct.ok).toBe(false);
+    expect(res.dailyProduct.sentCount).toBe(0);
+    expect(res.dailyProduct.sentToday).toBe(false);
+    expect(res.dailyProduct.note).toContain("resend_send_failed");
+    expect(res.dailyProduct.note).not.toContain("sahip@ornek.test");
+    expect(res.dailyProduct.note).not.toContain("re_secret_deger_123");
+    expect(res.dailyProduct.note).toContain("***@***");
+    // Değerler yanıta sızmaz.
+    expect(JSON.stringify(res)).not.toContain("re_secret_deger_123");
+  });
+
+  it("dailyProduct: henüz koşu yoksa sayı 0, ok true ve açıklayıcı not döner", async () => {
+    h.growthState = { data: [], error: null };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(true);
+    expect(res.dailyProduct.ok).toBe(true);
+    expect(res.dailyProduct.sentCount).toBe(0);
+    expect(res.dailyProduct.lastProduct).toBeNull();
+    expect(res.dailyProduct.lastSentDay).toBeNull();
+    expect(res.dailyProduct.sentToday).toBe(false);
+    expect(res.dailyProduct.lastRun).toBeNull();
+    expect(res.dailyProduct.note).toContain("Henüz günlük ürün işi çalışmadı");
+  });
+
+  it("dailyProduct: growth_state okunamazsa sayaçlar null olur ve neden yazılır", async () => {
+    h.growthState = { data: null, error: { message: 'relation "public.growth_state" does not exist' } };
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.dailyProduct.ok).toBe(false);
+    expect(res.dailyProduct.sentCount).toBeNull();
+    expect(res.dailyProduct.lastProduct).toBeNull();
+    expect(res.dailyProduct.note).toContain("Günlük ürün durumu okunamadı");
+    expect(res.dailyProduct.note).toContain("growth_state");
+  });
+
+  it("dailyProduct: Supabase yapılandırılmamışsa neden yazılır", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
+    vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "");
+    const res = await growthHealth({ now: NOW });
+    expect(res.ok).toBe(false);
+    expect(res.dailyProduct.ok).toBe(false);
+    expect(res.dailyProduct.sentCount).toBeNull();
+    expect(res.dailyProduct.note).toContain("günlük ürün durumu okunamadı");
+  });
+
   it("social: growth_state okunamazsa sayaçlar null olur ve neden yazılır", async () => {
     h.growthState = { data: null, error: { message: 'relation "public.growth_state" does not exist' } };
     const res = await growthHealth({ now: NOW });

@@ -865,6 +865,14 @@ her sabah tek bir ürün e-postası gider. Elle denemek için:
   `LEADS_NOTIFICATION_EMAIL` → `destek@aroless.tech`. Gönderim başarısızsa
   ürün geçmişe yazılmaz (sonraki koşu aynı ürünü yeniden dener) ve `email.note`
   hata kodunu ve adresi yazar.
+- **/health:** `growth.dailyProduct` bloğu bugüne kadar gönderilen farklı ürün
+  sayısını (`sentCount`), son gönderilen ürünü (`lastProduct`), tarihini
+  (`lastSentDay`), bugün gönderildi mi (`sentToday`) ve son koşunun özetini
+  (`lastRun`: gün, o günün ürünü gönderildi mi, AI kullanıldı mı, zaman) gösterir.
+  Mail gelmediyse neden `note` alanında yazar (son koşu `growth_state` /
+  `growth:daily-product:last:v1` altına yazılır); nottaki e-posta adresleri ve
+  sır değerleri maskelenir. Son koşu ürün gönderemediyse `dailyProduct.ok`
+  `false` olur ve üstteki `growth.ok` de düşer.
 
 ### Büyüme motoru — Instagram Reels videoları (Instagram ya da elle paylaşım)
 

@@ -18,6 +18,8 @@ import { formatDelta, socialEmailRecipient } from "./social-post";
 
 /** Gönderilen ürünlerin kalıcı kaydı (`growth_state` anahtarı). */
 export const DAILY_PRODUCT_STATE_KEY = "growth:daily-product:history:v1";
+/** Son koşunun sonucu (`growth_state` anahtarı; `/health` bunu okur). */
+export const DAILY_PRODUCT_LAST_RUN_KEY = "growth:daily-product:last:v1";
 /** Aday havuzuna giren en eski ölçüm (gün). */
 export const DAILY_PRODUCT_LOOKBACK_DAYS = 14;
 /** "Kârlı" eşiği: tahmini brüt marj (%). Politika eşiğidir, ölçüm değildir. */
@@ -34,6 +36,19 @@ export type DailyProductSent = {
 };
 
 export type DailyProductHistory = { sent: DailyProductSent[] };
+
+/** Son koşunun /health için özeti. */
+export type DailyProductLastRun = {
+  /** Koşunun günü (YYYY-MM-DD, UTC). */
+  day: string;
+  /** O günün ürünü gönderildi mi? (zaten gönderilmişse de true.) */
+  sentToday: boolean;
+  /** Havuz tükenmişti ve AI'dan yeni aday üretildi mi? */
+  generated: boolean;
+  /** Gönderilemediyse / sorun varsa neden. */
+  note: string | null;
+  ranAt: string | null;
+};
 
 export type DailyProductCandidate = {
   key: string;
@@ -98,6 +113,22 @@ export function parseDailyProductHistory(raw: unknown): DailyProductHistory {
 /** O gün için ürün zaten gönderildi mi? (Gün başına tek e-posta.) */
 export function sentToday(history: DailyProductHistory, day: string): DailyProductSent | null {
   return history.sent.find((s) => s.day === day) ?? null;
+}
+
+/** Kayıtlı son koşu özetini güvenle okur; bozuk/eksik veri null olur. */
+export function parseDailyProductLastRun(raw: unknown): DailyProductLastRun | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const day = String(r["day"] ?? "").slice(0, 10);
+  if (day.length !== 10) return null;
+  const note = typeof r["note"] === "string" ? r["note"].trim() : "";
+  return {
+    day,
+    sentToday: r["sentToday"] === true,
+    generated: r["generated"] === true,
+    note: note ? note.slice(0, 400) : null,
+    ranAt: typeof r["ranAt"] === "string" && r["ranAt"] ? r["ranAt"] : null,
+  };
 }
 
 /** E-posta alıcısı: DAILY_PRODUCT_EMAIL → SOCIAL_APPROVAL_EMAIL → LEADS_NOTIFICATION_EMAIL → varsayılan. */

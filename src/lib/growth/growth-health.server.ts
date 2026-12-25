@@ -29,6 +29,13 @@
  *                          (jeton değeri asla okunmaz/yazılmaz; yalnız özeti)
  *                          Instagram env'leri boşsa `manual` mod geçerlidir;
  *                          bu durum hata değildir ve `ok` değerini düşürmez.
+ *  - dailyProduct        : günlük yükselen/kârlı ürün e-postası: bugüne kadar
+ *                          gönderilen farklı ürün sayısı (sentCount), son
+ *                          gönderilen ürün (lastProduct), tarihi (lastSentDay),
+ *                          bugün gönderildi mi (sentToday) ve son koşunun özeti
+ *                          (lastRun: gün, gönderim oldu mu, AI kullanıldı mı).
+ *                          Mail gelmediyse neden `note` alanında yazar; notdaki
+ *                          e-posta adresleri ve sır değerleri maskelenir.
  *
  * Hata fırlatmaz. Tablo/sütun yoksa (migration bekliyor) veya Supabase yoksa
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
@@ -48,6 +55,13 @@ import { INDEXNOW_STATE_KEY, parseIndexNowState } from "./indexnow";
 import { gscConfigStatus, indexNowConfigStatus } from "./seo-growth.server";
 import { SOCIAL_STATE_KEY, parseSocialQueue, socialApprovalSecret } from "./social-post";
 import type { SocialDraft } from "./social-post";
+import {
+  DAILY_PRODUCT_LAST_RUN_KEY,
+  DAILY_PRODUCT_STATE_KEY,
+  parseDailyProductHistory,
+  parseDailyProductLastRun,
+  sentToday,
+} from "./daily-product";
 import {
   INSTAGRAM_TOKEN_ISSUED_AT_ENV,
   INSTAGRAM_TOKEN_STATE_KEY,
@@ -151,6 +165,26 @@ export type GrowthHealth = {
     lastErrorNote: string | null;
     note: string | null;
   };
+  dailyProduct: {
+    ok: boolean;
+    /** Bugüne kadar e-posta ile gönderilen farklı ürün sayısı. */
+    sentCount: number | null;
+    /** Son gönderilen ürünün adı (yoksa null). */
+    lastProduct: string | null;
+    /** Son gönderimin günü (YYYY-MM-DD, UTC). */
+    lastSentDay: string | null;
+    /** Bugünün ürünü gönderildi mi? (bugünkü koşu yoksa false.) */
+    sentToday: boolean | null;
+    /** Son koşu özeti: gün, o günün ürünü gönderildi mi, AI kullanıldı mı, zaman. */
+    lastRun: {
+      day: string;
+      sentToday: boolean;
+      generated: boolean;
+      ranAt: string | null;
+    } | null;
+    /** Mail gelmediyse neden (son koşunun notu) ya da durum okuma hatası. */
+    note: string | null;
+  };
   note: string | null;
 };
 
@@ -218,6 +252,27 @@ function latestSocialError(
   const igToken = String(env["INSTAGRAM_ACCESS_TOKEN"] ?? "").trim();
   const j2vKey = String(env["JSON2VIDEO_API_KEY"] ?? "").trim();
   return redactSecret(redactSecret(latest.text, igToken), j2vKey).slice(0, 240);
+}
+
+/** /health notunu güvenli hâle getirir: sır değerleri silinir, e-posta adresleri maskelenir. */
+function safeDailyNote(text: string, env: Record<string, string | undefined>): string {
+  let out = String(text ?? "");
+  for (const name of [
+    "CRON_SECRET",
+    "JOB_WORKER_SECRET",
+    "RESEND_API_KEY",
+    "RESEND_API_KEY_2",
+    "RESEND_API_KEY_3",
+    "AWS_SECRET_ACCESS_KEY",
+    "JSON2VIDEO_API_KEY",
+    "INSTAGRAM_ACCESS_TOKEN",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  ]) {
+    out = redactSecret(out, String(env[name] ?? "").trim() || null);
+  }
+  // /health herkese açık olabilir: e-posta adresleri açıkta yazılmaz.
+  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "***@***");
+  return out.slice(0, 300);
 }
 
 async function readClient(): Promise<Client | null> {
@@ -331,6 +386,15 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       lastErrorNote: null,
       note: null,
     },
+    dailyProduct: {
+      ok: false,
+      sentCount: null,
+      lastProduct: null,
+      lastSentDay: null,
+      sentToday: null,
+      lastRun: null,
+      note: null,
+    },
     note: null,
   };
   out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
@@ -349,6 +413,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
   } catch (err) {
     out.note = `Supabase istemcisi kurulamadı: ${short(err)}`;
     socialReadNote = `Supabase istemcisi kurulamadığı için sosyal durum okunamadı: ${short(err)}`;
+    out.dailyProduct.note = `Supabase istemcisi kurulamadığı için günlük ürün durumu okunamadı: ${short(err)}`;
     syncSocialNote();
     return out;
   }
@@ -360,6 +425,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     if (out.seo.indexNow.configured) out.seo.indexNow.note = readNote;
     out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
     socialReadNote = "Supabase yapılandırılmadığı için sosyal durum okunamadı.";
+    out.dailyProduct.note = "Supabase yapılandırılmadığı için günlük ürün durumu okunamadı.";
     syncSocialNote();
     return out;
   }
@@ -425,6 +491,8 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
           INDEXNOW_STATE_KEY,
           SOCIAL_STATE_KEY,
           INSTAGRAM_TOKEN_STATE_KEY,
+          DAILY_PRODUCT_STATE_KEY,
+          DAILY_PRODUCT_LAST_RUN_KEY,
         ]),
     ]);
 
@@ -433,6 +501,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       if (out.seo.searchConsole.configured) out.seo.searchConsole.note = seoNote;
       if (out.seo.indexNow.configured) out.seo.indexNow.note = seoNote;
       socialReadNote = `Sosyal durum okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
+      out.dailyProduct.note = `Günlük ürün durumu okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
     } else {
       const byKey = new Map<string, unknown>();
       for (const row of (seoRows.data ?? []) as { key: string | null; payload: unknown }[]) {
@@ -467,6 +536,45 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       out.social.instagram.tokenExpiresAt = tokenInfo.tokenExpiresAt;
       out.social.instagram.tokenEstimateBasis = tokenInfo.tokenEstimateBasis;
       out.social.instagram.tokenNote = tokenInfo.tokenNote;
+
+      // Günlük ürün: toplam sayı, son ürün/tarih, bugün gönderildi mi ve son
+      // koşunun nedeni. Mail gelmediğinde tek bakılacak yer burasıdır.
+      const dailyHistory = parseDailyProductHistory(byKey.get(DAILY_PRODUCT_STATE_KEY));
+      const dailyLastRun = parseDailyProductLastRun(byKey.get(DAILY_PRODUCT_LAST_RUN_KEY));
+      const today = new Date(now).toISOString().slice(0, 10);
+      const sortedSent = [...dailyHistory.sent].sort((a, b) => a.day.localeCompare(b.day));
+      const lastSent = sortedSent.length ? sortedSent[sortedSent.length - 1]! : null;
+      out.dailyProduct.sentCount = dailyHistory.sent.length;
+      out.dailyProduct.lastProduct = lastSent ? lastSent.title || lastSent.key : null;
+      out.dailyProduct.lastSentDay = lastSent?.day || null;
+      const sentTodayEntry = sentToday(dailyHistory, today);
+      out.dailyProduct.sentToday =
+        sentTodayEntry !== null || (dailyLastRun?.day === today && dailyLastRun.sentToday);
+      out.dailyProduct.lastRun = dailyLastRun
+        ? {
+            day: dailyLastRun.day,
+            sentToday: dailyLastRun.sentToday,
+            generated: dailyLastRun.generated,
+            ranAt: dailyLastRun.ranAt,
+          }
+        : null;
+      if (dailyLastRun && !dailyLastRun.sentToday) {
+        out.dailyProduct.ok = false;
+        out.dailyProduct.note = safeDailyNote(
+          dailyLastRun.note ?? "Son koşuda günün ürünü gönderilmedi; neden kaydedilmedi.",
+          env,
+        );
+      } else if (dailyLastRun) {
+        out.dailyProduct.ok = true;
+        out.dailyProduct.note = dailyLastRun.note ? safeDailyNote(dailyLastRun.note, env) : null;
+      } else if (dailyHistory.sent.length === 0) {
+        out.dailyProduct.ok = true;
+        out.dailyProduct.note =
+          "Henüz günlük ürün işi çalışmadı; sonuç ilk koşudan sonra burada görünür.";
+      } else {
+        out.dailyProduct.ok = true;
+        out.dailyProduct.note = null;
+      }
     }
 
     if (radar.error) {
@@ -487,6 +595,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
   } catch (err) {
     out.note = `Büyüme motoru durumu okunamadı: ${short(err)}`;
     socialReadNote = `Sosyal durum okunamadı: ${short(err)}`;
+    out.dailyProduct.note = `Günlük ürün durumu okunamadı: ${short(err)}`;
     syncSocialNote();
     return out;
   }
@@ -494,6 +603,11 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
   out.seo.ok = out.seo.searchConsole.note === null && out.seo.indexNow.note === null;
   out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
   syncSocialNote();
-  out.ok = out.followups.note === null && out.radar.note === null && out.seo.ok && out.social.ok;
+  out.ok =
+    out.followups.note === null &&
+    out.radar.note === null &&
+    out.seo.ok &&
+    out.social.ok &&
+    out.dailyProduct.ok;
   return out;
 }

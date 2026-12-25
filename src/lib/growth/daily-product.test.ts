@@ -147,9 +147,11 @@ vi.mock("@/lib/market-data.server", () => ({
 }));
 
 import {
+  DAILY_PRODUCT_LAST_RUN_KEY,
   DAILY_PRODUCT_MIN_MARGIN_PCT,
   DAILY_PRODUCT_STATE_KEY,
   dailyProductRecipient,
+  parseDailyProductLastRun,
   normalizeProductKey,
   parseDailyProductHistory,
   rankDailyProducts,
@@ -586,6 +588,35 @@ describe("runDailyProduct", () => {
     const empty = await runDailyProduct({ now: DAY2 + 60_000, baseUrl: "https://ornek.test", env });
     expect(empty.sent).toBe(false);
     expect(empty.note).toContain("AI yeni aday döndürmedi");
+  });
+
+  it("her koşunun sonucunu /health için son koşu kaydına yazar", async () => {
+    h.state.radarRows = [row({ title: "Portable Neck Fan", momentum: 40, keyword: "neck fan" })];
+    const env = { SOCIAL_APPROVAL_EMAIL: "sahip@ornek.test" };
+    h.state.mailFail = true;
+    await runDailyProduct({ now: DAY1, baseUrl: "https://ornek.test", env });
+    const failedRun = h.state.store.get(DAILY_PRODUCT_LAST_RUN_KEY) as AnyRecord;
+    expect(failedRun).toMatchObject({
+      day: "2026-12-25",
+      sentToday: false,
+      generated: false,
+    });
+    expect(String(failedRun.note)).toContain("gönderilemedi");
+    expect(parseDailyProductLastRun(failedRun)).toMatchObject({
+      day: "2026-12-25",
+      sentToday: false,
+    });
+
+    h.state.mailFail = false;
+    await runDailyProduct({ now: DAY1 + 60_000, baseUrl: "https://ornek.test", env });
+    const okRun = h.state.store.get(DAILY_PRODUCT_LAST_RUN_KEY) as AnyRecord;
+    expect(okRun).toMatchObject({ day: "2026-12-25", sentToday: true });
+
+    // Aynı gün ikinci koşu da "bugün gönderildi" olarak kalır.
+    await runDailyProduct({ now: DAY1 + 120_000, baseUrl: "https://ornek.test", env });
+    const again = h.state.store.get(DAILY_PRODUCT_LAST_RUN_KEY) as AnyRecord;
+    expect(again).toMatchObject({ day: "2026-12-25", sentToday: true });
+    expect(String(again.note)).toContain("zaten gönderildi");
   });
 
   it("radar okunamazsa çökmez, neden yazar", async () => {

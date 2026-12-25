@@ -27,6 +27,7 @@ import {
 } from "@/lib/radar.server";
 import { readGrowthState, writeGrowthState } from "./growth-state.server";
 import {
+  DAILY_PRODUCT_LAST_RUN_KEY,
   DAILY_PRODUCT_LOOKBACK_DAYS,
   DAILY_PRODUCT_STATE_KEY,
   dailyProductRecipient,
@@ -271,6 +272,22 @@ export async function runDailyProduct(
     note: null,
   };
 
+  // Son koşunun özeti /health için her koşulda yazılır (mail gelmediyse neden).
+  const finish = async (): Promise<DailyProductRunResult> => {
+    try {
+      await writeGrowthState(DAILY_PRODUCT_LAST_RUN_KEY, {
+        day,
+        sentToday: result.sent || result.alreadySentToday,
+        generated: result.generated,
+        note: result.note,
+        ranAt: new Date(now).toISOString(),
+      });
+    } catch {
+      /* teşhis kaydı yazılamazsa iş sonucu değişmez */
+    }
+    return result;
+  };
+
   const history = parseDailyProductHistory(
     await readGrowthState<unknown>(DAILY_PRODUCT_STATE_KEY),
   );
@@ -279,7 +296,7 @@ export async function runDailyProduct(
     result.ok = true;
     result.alreadySentToday = true;
     result.note = `Bugünün ürünü zaten gönderildi: ${todayEntry.title || todayEntry.key} (${day}).`;
-    return result;
+    return finish();
   }
 
   let supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin;
@@ -287,7 +304,7 @@ export async function runDailyProduct(
     ({ supabaseAdmin } = await import("@/integrations/supabase/client.server"));
   } catch {
     result.note = "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY eksik: günlük ürün okunamıyor.";
-    return result;
+    return finish();
   }
 
   const since = new Date(now - DAILY_PRODUCT_LOOKBACK_DAYS * 86_400_000)
@@ -303,12 +320,12 @@ export async function runDailyProduct(
       .limit(1000);
     if (error) {
       result.note = `Radar satırları okunamadı: ${short(error.message ?? "bilinmeyen hata")}`;
-      return result;
+      return finish();
     }
     rows = Array.isArray(data) ? (data as unknown as NicheRadarRow[]) : [];
   } catch (err) {
     result.note = `Radar satırları okunamadı: ${short(err)}`;
-    return result;
+    return finish();
   }
 
   let ranked = rankDailyProducts(rows, history);
@@ -330,7 +347,7 @@ export async function runDailyProduct(
     result.note =
       generatedNote ??
       "Bugün yükselen ve kârlı yeni ürün yok: ölçülmüş talep artışı ve tahmini marj eşiğini geçen, daha önce gönderilmemiş ürün bulunamadı.";
-    return result;
+    return finish();
   }
 
   const sentCount = history.sent.length + 1;
@@ -370,5 +387,5 @@ export async function runDailyProduct(
     result.note = result.email.note;
   }
   result.ok = true;
-  return result;
+  return finish();
 }
