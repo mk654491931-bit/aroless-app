@@ -63,52 +63,44 @@ const ENV: Record<string, string | undefined> = {
   HUNTER_EMAIL: "owner@aroless.tech",
 };
 
-const redditJson = (now: number, withThird = false) => ({
-  data: {
-    children: [
-      ...(withThird
-        ? [
-            {
-              data: {
-                id: "p3",
-                subreddit_name_prefixed: "r/ecommerce",
-                title: "Which product should I sell? Need product research advice",
-                selftext: "New store owner. Email: hello@shopthree.com",
-                author: "seller3",
-                permalink: "/r/ecommerce/comments/p3/product/",
-                created_utc: Math.floor((now - 1 * 3_600_000) / 1000),
-                num_comments: 1,
-              },
-            },
-          ]
-        : []),
-      {
-        data: {
-          id: "p1",
-          subreddit_name_prefixed: "r/dropshipping",
-          title: "What product should I sell? Dropshipping help",
-          selftext:
-            "I need help finding a winning product for product research. Email me at hello@myshop.com",
-          author: "seller1",
-          permalink: "/r/dropshipping/comments/p1/what/",
-          created_utc: Math.floor((now - 2 * 3_600_000) / 1000),
-          num_comments: 4,
-        },
-      },
-      {
-        data: {
-          id: "p2",
-          subreddit_name_prefixed: "r/shopify",
-          title: "Product research tool recommendation for Shopify store?",
-          selftext: "Looking for product research tips. My site: https://www.brandshop.com/contact",
-          author: "seller2",
-          permalink: "/r/shopify/comments/p2/tool/",
-          created_utc: Math.floor((now - 3 * 3_600_000) / 1000),
-          num_comments: 2,
-        },
-      },
-    ],
-  },
+const bskyPost = (n: number, text: string, now: number, likes = 2, replies = 1) => ({
+  uri: `at://did:plc:abc/app.bsky.feed.post/p${n}`,
+  author: { handle: `seller${n}.bsky.social`, did: `did:plc:s${n}` },
+  record: { text, createdAt: new Date(now - n * 3_600_000).toISOString() },
+  likeCount: likes,
+  replyCount: replies,
+});
+
+// Üç gerçek aday: biri e-postayı paylaşımda yazmış, biri sitede iletişim
+// sayfası vermiş (info@brandshop.com), biri de sonraki koşuda gelir.
+const bskyJson = (now: number, withThird = false) => ({
+  posts: [
+    ...(withThird
+      ? [
+          bskyPost(
+            3,
+            "Which product should I sell? I need product research advice for my new Shopify store. Email: hello@shopthree.com",
+            now,
+            0,
+            0,
+          ),
+        ]
+      : []),
+    bskyPost(
+      1,
+      "What product should I sell? I run a dropshipping store and need help finding a winning product for product research. Email me at hello@myshop.com",
+      now,
+      3,
+      1,
+    ),
+    bskyPost(
+      2,
+      "Product research tool recommendation for Shopify store? Looking for product research tips. My site: https://www.brandshop.com/contact",
+      now,
+      2,
+      0,
+    ),
+  ],
 });
 
 function fakeFetch(now: number, withThird = false): typeof fetch {
@@ -116,23 +108,14 @@ function fakeFetch(now: number, withThird = false): typeof fetch {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input : input.url,
     );
-    if (url.startsWith("https://www.reddit.com/search.json")) {
-      return new Response(JSON.stringify(redditJson(now, withThird)), {
+    if (url.startsWith("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts")) {
+      return new Response(JSON.stringify(bskyJson(now, withThird)), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }
-    if (url === "https://shopthree.com/contact") {
-      return new Response("<html><body>contact</body></html>", { status: 200 });
     }
     if (url.startsWith("https://hn.algolia.com/")) {
       return new Response(JSON.stringify({ hits: [] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    if (url.startsWith("https://public.api.bsky.app/")) {
-      return new Response(JSON.stringify({ posts: [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -343,8 +326,8 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(recipients(calls.slice(3)).sort()).toEqual(["hello@myshop.com", "owner@aroless.tech"]);
 
     const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
-    const p1 = state.prospects.find((p) => p.id === "reddit:p1")!;
-    const p2 = state.prospects.find((p) => p.id === "reddit:p2")!;
+    const p1 = state.prospects.find((p) => p.contactEmail === "hello@myshop.com")!;
+    const p2 = state.prospects.find((p) => p.contactEmail === "info@brandshop.com")!;
     expect(p1.status).toBe("followup_sent");
     expect(p2.status).toBe("emailed");
     expect(p2.followupSentAt).toBeUndefined();

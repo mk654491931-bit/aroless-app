@@ -153,25 +153,33 @@ function raw(overrides: Partial<RawProspect> = {}): RawProspect {
 }
 
 describe("keşif istekleri ve kaynak ayrıştırma", () => {
-  it("üç kaynağı da tekrarlamadan kurar; turlar farklı sayfa/sıralama dener", () => {
+  it("iki kaynağı da tekrarlamadan kurar; turlar farklı pencere/sıralama dener", () => {
     const reqs = buildHunterRequests();
     const sources = new Set(reqs.map((r) => r.source));
-    expect(sources).toEqual(new Set(["reddit", "hackernews", "bluesky"]));
+    expect(sources).toEqual(new Set(["hackernews", "bluesky"]));
     expect(new Set(reqs.map((r) => r.key)).size).toBe(reqs.length);
     for (const r of reqs) expect(r.url.startsWith("https://")).toBe(true);
     expect(reqs.some((r) => decodeURIComponent(r.url).includes("ne satsam"))).toBe(true);
-    // Günlük 95 hedefine ulaşmak için hacim: her kaynakta çok sorgu, 100 sonuç.
-    expect(reqs.length).toBeGreaterThanOrEqual(30);
-    expect(reqs.some((r) => r.source === "reddit" && r.url.includes("limit=100"))).toBe(true);
-    expect(reqs.some((r) => r.source === "hackernews" && r.url.includes("hitsPerPage=100"))).toBe(
-      true,
-    );
-    expect(reqs.some((r) => r.source === "bluesky" && r.url.includes("limit=100"))).toBe(true);
+    // Günlük 95 hedefine ulaşmak için hacim: çok sorgu, 100 sonuç.
+    const bsky = reqs.filter((r) => r.source === "bluesky");
+    const hn = reqs.filter((r) => r.source === "hackernews");
+    expect(bsky.length).toBeGreaterThanOrEqual(80);
+    expect(bsky.every((r) => r.url.startsWith("https://api.bsky.app/"))).toBe(true);
+    expect(bsky.every((r) => r.url.includes("limit=100"))).toBe(true);
+    expect(bsky.every((r) => r.url.includes("since="))).toBe(true);
+    expect(bsky.every((r) => r.url.includes("sort=latest"))).toBe(true);
+    expect(reqs.some((r) => r.url.includes("public.api.bsky.app"))).toBe(false);
+    expect(reqs.some((r) => r.source === "reddit" as never)).toBe(false);
+    expect(hn.length).toBeGreaterThanOrEqual(20);
+    expect(hn.every((r) => r.url.includes("hitsPerPage=100"))).toBe(true);
 
     const next = buildHunterRequests(1);
     expect(new Set(next.map((r) => r.key)).size).toBe(next.length);
     expect(next.some((r) => r.source === "hackernews" && r.url.includes("page=1"))).toBe(true);
-    expect(next.some((r) => r.source === "reddit" && r.url.includes("sort=relevance"))).toBe(true);
+    // 1. tur: 7 günlük "top" sıralaması (farklı paylaşımlar).
+    const nextBsky = next.filter((r) => r.source === "bluesky");
+    expect(nextBsky.every((r) => r.url.includes("sort=top"))).toBe(true);
+    expect(decodeURIComponent(nextBsky[0]!.url)).toContain("2026-");
     expect(new Set([...reqs, ...next].map((r) => r.key)).size).toBe(reqs.length + next.length);
   });
 
@@ -277,7 +285,16 @@ describe("niyet puanı", () => {
       contactedEmails: [],
     };
     const picked = selectNewProspects(
-      [old, raw({ id: "reddit:known" }), raw({ id: "reddit:fresh1" })],
+      [
+        old,
+        raw({ id: "reddit:known" }),
+        raw({
+          id: "reddit:fresh1",
+          title: "Ne satsam? Yeni mağaza açtım, ürün arıyorum",
+          text: "Trendyol mağazam için ürün arıyorum; ne satsam diye düşünüyorum.",
+          community: "r/Trendyol",
+        }),
+      ],
       state,
       NOW,
     );
@@ -601,6 +618,81 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(isFollowupDue({ ...base, followupSentAt: FRESH }, NOW)).toBe(false);
     expect(isFollowupDue({ ...base, followupDueAt: "2026-12-30T08:00:00.000Z" }, NOW)).toBe(false);
     expect(isFollowupDue({ ...base, status: "followup_sent" }, NOW)).toBe(false);
+  });
+});
+
+describe("aday kalitesi (reklam, ilgisiz haber ve satıcı ayrımı)", () => {
+  it("kurs/reklam içerikleri ve soru başlıklı tanıtımlar elenir", () => {
+    const ads = [
+      raw({
+        source: "bluesky",
+        title: "**THE PRINT-ON-DEMAND STARTER GUIDE**",
+        text: "**THE PRINT-ON-DEMAND STARTER GUIDE** Turn your creativity into an online business! 🎨👕",
+      }),
+      raw({
+        source: "bluesky",
+        title: "Are you looking for a modern Shopify theme",
+        text: "Are you looking for a modern Shopify theme designed specifically for furniture stores?",
+      }),
+      raw({
+        source: "bluesky",
+        title: "Start your own online store",
+        text: "Start your own online store! 🌎💻 THE DROPSHIPPING BLUEPRINT ✅ Start with $0 ✅ No inventory",
+      }),
+    ];
+    for (const ad of ads) {
+      const scored = scoreProspect(ad, NOW);
+      expect(scored.signals.includes("self-promo") || scored.signals.includes("no-intent")).toBe(true);
+      expect(scored.score).toBeLessThan(40);
+      expect(selectNewProspects([ad], { prospects: [], contactedEmails: [] }, NOW)).toEqual([]);
+    }
+  });
+
+  it("Hacker News haber ve ilgisiz yorumları aday olmaz", () => {
+    const news = [
+      raw({
+        source: "hackernews",
+        community: "Hacker News",
+        title: "Jensen Huang says Nvidia will now be a frontier AI model company",
+        text: "It doesn't matter whether they make their money by squeezing their suppliers and getting the government to ban competition.",
+      }),
+      raw({
+        source: "hackernews",
+        community: "Hacker News",
+        title: "Roast Turkey is extremely difficult to cook",
+        text: "Roast Turkey is extremely difficult to cook. I'm sorry to say that you've just not had good Roast Turkey.",
+      }),
+    ];
+    for (const item of news) {
+      const scored = scoreProspect(item, NOW);
+      expect(scored.signals).toContain("no-intent");
+      expect(selectNewProspects([item], { prospects: [], contactedEmails: [] }, NOW)).toEqual([]);
+    }
+  });
+
+  it("küçük online satıcı (Etsy/Shopify) aday kabul edilir; yerel mağaza çalışanı elenir", () => {
+    const seller = raw({
+      source: "bluesky",
+      community: "Bluesky",
+      title: "New stickers in my Etsy shop",
+      text: "New stickers in my Etsy shop! Handmade, waterproof and ready to ship: www.etsy.com/shop/cutestickers",
+      engagement: 2,
+    });
+    const scored = scoreProspect(seller, NOW);
+    expect(scored.signals).not.toContain("no-intent");
+    expect(scored.signals).not.toContain("self-promo");
+    expect(scored.score).toBeGreaterThanOrEqual(40);
+    expect(selectNewProspects([seller], { prospects: [], contactedEmails: [] }, NOW)).toHaveLength(1);
+
+    const retail = raw({
+      source: "bluesky",
+      community: "Bluesky",
+      title: "Had a secret santa work event",
+      text: "Had a secret santa work event and my store manager pulled my name and got me a goated gift????",
+    });
+    const retailScore = scoreProspect(retail, NOW);
+    expect(retailScore.signals).toContain("no-intent");
+    expect(selectNewProspects([retail], { prospects: [], contactedEmails: [] }, NOW)).toEqual([]);
   });
 });
 

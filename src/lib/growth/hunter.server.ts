@@ -7,7 +7,7 @@
  * için: `GET /api/cron/radar-refresh?job=hunter` (force=1 gün kilidini atlar).
  *
  * AKIŞ:
- *  1. Herkese açık üç kaynaktan (Reddit, Hacker News, Bluesky) yeni paylaşımlar
+ *  1. Herkese açık iki kaynaktan (Hacker News, Bluesky) yeni paylaşımlar
  *     paralel çekilir; turlar sayfa/sıralama çeşitlendirir, hepsi tek zaman
  *     bütçesiyle sınırlıdır. Günlük ilerleme `growth:hunter:day:v1` içinde
  *     tutulur; hedefe ulaşılmadıysa sonraki koşu kaldığı yerden sürer.
@@ -95,11 +95,11 @@ import {
 /** Tek keşif turu için toplam süre bütçesi (paralel koşarlar). */
 const DISCOVERY_BUDGET_MS = 25_000;
 /** İletişim sayfası okumaları için toplam bütçe. */
-const ENRICH_BUDGET_MS = 16_000;
+const ENRICH_BUDGET_MS = 20_000;
 /** Tek site okuması için süre sınırı. */
 const ENRICH_PER_SITE_MS = 5_000;
 /** Bir turda okunacak en fazla herkese açık site. */
-const ENRICH_MAX_SITES = 12;
+const ENRICH_MAX_SITES = 20;
 /** Koşu kilidinin ömrü: bu süre içinde ikinci koşu beklemeden çıkar. */
 const LOCK_TTL_MS = 6 * 60_000;
 /** Ayrı cron koşusunun varsayılan toplam süre bütçesi (Vercel tavanı 300 sn). */

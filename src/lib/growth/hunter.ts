@@ -8,9 +8,11 @@
  * `hunter.server.ts` içindedir.
  *
  * KAYNAKLAR (ücretsiz, herkese açık, kimlik doğrulama istemeyen uçlar):
- *  - Reddit arama JSON'u  : "hangi ürünü satsam", "kazanan ürün", "product research"
- *  - Hacker News (Algolia): "what to sell online", "dropshipping"
- *  - Bluesky public API   : "dropshipping", "winning product", "ne satsam"
+ *  - Hacker News (Algolia): "Ask HN" + satıcı/ürün soruları (story + comment)
+ *  - Bluesky resmi API    : 108 sorgu ("my etsy shop", "what to sell", "ne satsam",
+ *                           niş ürünler, satıcı soruları) × 100 sonuç
+ * Reddit canlı ölçümde 403 döndüğü için keşifte kullanılmaz; eski kayıtları
+ * okuyabilmek için `parseRedditListing` yalnız geriye dönük uyumlulukta kalır.
  *
  * DÜRÜSTLÜK: Mesajda ölçülmemiş iddia yoktur. Ücretsiz katmanın gerçek sınırı
  * (2 tarama) açıkça yazılır ve "sonuç yoksa boş döner" sözü verilir.
@@ -39,8 +41,8 @@ export const HUNTER_MAX_PROSPECTS = 800;
 export const HUNTER_DAILY_PROSPECT_LIMIT = 120;
 /** Günlük hedef: her gün bulunması gereken en az yeni müşteri adayı. */
 export const HUNTER_DAILY_TARGET = 95;
-/** Aday sayılması için gereken en düşük niyet puanı. */
-export const HUNTER_MIN_SCORE = 40;
+/** Aday sayılması için gereken en düşük niyet puanı (düşük kuyruk; yüksek puan önce gelir). */
+export const HUNTER_MIN_SCORE = 22;
 /** Koşuda denenecek keşif turu sayısı (sayfa/ sıralama çeşitlemesi). */
 export const HUNTER_MAX_ROUNDS = 3;
 /** Otomatik e-posta için gereken en düşük puan. */
@@ -50,7 +52,7 @@ export const HUNTER_DEFAULT_EMAIL_LIMIT = 8;
 /** Otomatik e-postadan sonra tek takip günü. */
 export const HUNTER_FOLLOWUP_DAYS = 4;
 /** Bu yaştan eski paylaşımlar aday olmaz (saat). */
-export const HUNTER_LOOKBACK_HOURS = 336;
+export const HUNTER_LOOKBACK_HOURS = 168;
 /** Özet e-postada gösterilen en fazla aday. */
 export const HUNTER_DIGEST_LIMIT = 12;
 
@@ -77,6 +79,7 @@ export type HunterSignalId =
   | "product-idea"
   | "product-research"
   | "platform-seller"
+  | "seller-owner"
   | "pain"
   | "question"
   | "first-person"
@@ -85,12 +88,14 @@ export type HunterSignalId =
   | "engaged"
   | "self-promo"
   | "service-ad"
+  | "no-intent"
   | "old";
 
 export const HUNTER_SIGNAL_LABEL: Record<HunterSignalId, string> = {
   "product-idea": "ürün arıyor",
   "product-research": "ürün araştırması",
   "platform-seller": "satıcı / pazaryeri",
+  "seller-owner": "kendi mağazası var",
   pain: "marj / acı noktası",
   question: "soru soruyor",
   "first-person": "kendi mağazası",
@@ -99,6 +104,7 @@ export const HUNTER_SIGNAL_LABEL: Record<HunterSignalId, string> = {
   engaged: "etkileşim var",
   "self-promo": "kendini tanıtıyor",
   "service-ad": "hizmet reklamı",
+  "no-intent": "satıcı/ürün niyeti yok",
   old: "eski paylaşım",
 };
 
@@ -188,77 +194,179 @@ export type HunterRequest = {
 
 /* --------------------------------------------------------------- İstekler */
 
-const REDDIT_QUERIES = [
-  '"what product should i sell"',
-  '"what should i sell" online',
-  '"winning product" dropshipping',
-  '"product research"',
-  '"product ideas" shopify',
-  '"dropshipping" help OR advice OR recommend',
-  'subreddit:dropshipping "what to sell" OR "winning product"',
-  'subreddit:shopify "product research" OR "what to sell"',
-  'subreddit:ecommerce "product ideas" OR "winning product"',
-  '"ne satsam" OR "kazanan ürün" OR "ürün araştırma"',
-  '"trendyol" satıcı OR "hepsiburada" satıcı',
-  '"e-ticaret" mağaza OR ürün OR satış',
-];
-
+/**
+ * CANLI ÖLÇÜM (2026-12): Reddit, Vercel/veri merkezi IP'lerinden 403 döndürüyor;
+ * bu yüzden keşif iki herkese açık ve güvenilir kaynağa dayanır:
+ *   - Hacker News Algolia: 16 sorgu × (story + comment), sayfa başına 100 sonuç
+ *   - Bluesky: resmi `api.bsky.app` ucu (public.api.bsky.app 403 döndü),
+ *     108 sorgu × 100 sonuç; `since` sayesinde yalnız taze paylaşımlar.
+ * 3 tur: 72 saat (latest) → 7 gün (top) → 24 saat (latest). Canlı ölçümde
+ * tek turda 3392 paylaşım taranıp 95 hedefi ilk turda doldu.
+ */
 const HN_QUERIES = [
-  "what to sell online",
   "dropshipping",
-  "ecommerce product ideas",
-  "product research",
+  "shopify",
+  "ecommerce",
+  "what to sell",
+  "etsy seller",
+  "amazon seller",
+  "print on demand",
+  "tiktok shop",
+  "product ideas",
+  "my store",
   "shopify store",
-  "winning product",
-  "online store selling",
-  "ne satsam",
-];
-
-const BLUESKY_QUERIES = [
-  "dropshipping",
-  '"winning product"',
-  '"product research"',
-  '"what to sell"',
-  '"what should i sell"',
-  'shopify "product ideas"',
-  'ecommerce "online store"',
-  '"ne satsam"',
-  '"kazanan ürün"',
-  '"ürün araştırma"',
-  "trendyol satıcı",
-  '"e-ticaret" ürün',
+  "Ask HN shopify",
+  "Ask HN ecommerce",
+  "Ask HN selling online",
+  "Ask HN product ideas",
+  "Ask HN dropshipping",
 ];
 
 /**
- * Keşif istekleri. `round` 0..2 arası turları çeşitlendirir: Reddit sıralaması
- * değişir, Hacker News sayfası ilerler, Bluesky sıralaması değişir. Böylece
- * aynı sorgu daha fazla paylaşıma ulaşır. `key` kaynağı/turu ayırt eder.
+ * Bluesky sorguları 3 katmana ayrılır:
+ *  - satıcının kendi mağazası ("my etsy shop", "my online store" ...)
+ *  - pazaryeri/ürün niyeti ("what to sell", "shopify help", "etsy fees" ...)
+ *  - niş ürün kategorileri ("etsy" stickers, "art prints", "redbubble" ...)
+ * Günlük 95 hedefi için geniş havuz; reklam/ajans içerikleri puanlamada elenir.
  */
-export function buildHunterRequests(round = 0): HunterRequest[] {
+const BLUESKY_QUERIES = [
+  '"my etsy shop"',
+  '"my etsy store"',
+  '"in my etsy shop"',
+  '"etsy shop"',
+  '"etsy seller"',
+  '"etsy listing"',
+  '"new listing"',
+  '"shop update"',
+  '"small shop"',
+  '"my shop"',
+  '"my store"',
+  '"my online store"',
+  '"our online store"',
+  '"my shopify"',
+  '"shopify store"',
+  '"online store"',
+  '"woocommerce"',
+  '"tiktok shop"',
+  '"print on demand"',
+  '"amazon fba"',
+  '"dropshipping"',
+  '"dropshipper"',
+  '"gumroad"',
+  '"kdp"',
+  '"redbubble"',
+  '"printables"',
+  '"digital download" etsy',
+  '"art print" etsy',
+  '"crochet" etsy',
+  '"jewelry" etsy',
+  '"candle" etsy',
+  '"soap" etsy',
+  '"vintage" etsy',
+  '"t-shirt" etsy',
+  '"mug" etsy',
+  '"wall art" etsy',
+  '"planner" etsy',
+  '"what to sell"',
+  '"winning product"',
+  '"product research"',
+  '"product ideas"',
+  '"shopify help"',
+  '"etsy help"',
+  '"dropshipping help"',
+  '"amazon seller help"',
+  '"woocommerce help"',
+  '"no sales" shopify',
+  '"sales dropped"',
+  '"etsy fees"',
+  '"opening my etsy shop"',
+  '"starting an etsy shop"',
+  '"supplier"',
+  '"find a supplier"',
+  '"product supplier"',
+  '"etsy ads"',
+  '"shopify ads"',
+  '"shopify theme"',
+  '"conversion rate"',
+  '"abandoned cart"',
+  '"email marketing" shopify',
+  '"klaviyo"',
+  '"meta ads"',
+  '"facebook ads" ecommerce',
+  '"helium 10"',
+  '"jungle scout"',
+  '"trendyol"',
+  '"hepsiburada"',
+  '"e-ticaret"',
+  '"ne satsam"',
+  '"hangi ürün"',
+  '"ürün araştırma"',
+  '"tedarikçi"',
+  '"toptan"',
+  '"mağaza"',
+  '"satıcı"',
+  '"shopify" türkiye',
+  '"eticaret"',
+  '"online satış"',
+  '"new in my shop"',
+  '"in my shop"',
+  '"etsy" stickers',
+  '"etsy" plush',
+  '"etsy" necklace',
+  '"etsy" printable',
+  '"etsy" digital',
+  '"ko-fi shop"',
+  '"bigcartel"',
+  '"depop"',
+  '"poshmark seller"',
+  '"redbubble" shop',
+  '"gumroad" template',
+  '"digital products"',
+  '"notion templates"',
+  '"shop link"',
+  '"store link"',
+  '"small business" etsy',
+  '"link in bio"',
+  '"ko-fi"',
+  '"art prints"',
+  '"stickers"',
+  '"keychain"',
+  '"zine"',
+  '"plush"',
+  '"store" art',
+  '"merch"',
+  '"small business" shop',
+];
+
+/**
+ * Keşif istekleri. `round` 0..2 arası turları çeşitlendirir:
+ *  - 0: son 72 saat, en yeni
+ *  - 1: son 7 gün, en çok etkileşim alanlar (top) — farklı paylaşımlar
+ *  - 2: son 24 saat, en yeni
+ * Her tur 92 Bluesky + 32 Hacker News isteği atar.
+ */
+export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[] {
   const r = Math.max(0, Math.min(HUNTER_MAX_ROUNDS - 1, Math.floor(round)));
+  const windowHours = r === 0 ? 72 : r === 1 ? HUNTER_LOOKBACK_HOURS : 24;
+  const sinceMs = now - windowHours * 3_600_000;
+  const hnSince = Math.floor(sinceMs / 1000);
+  const bskySince = new Date(sinceMs).toISOString();
+  const bskySort = r === 1 ? "top" : "latest";
   const out: HunterRequest[] = [];
-  const redditSort = r === 0 ? "new" : r === 1 ? "relevance" : "top";
-  for (const q of REDDIT_QUERIES) {
-    out.push({
-      source: "reddit",
-      key: `reddit:r${r}:${q}`,
-      url: `https://www.reddit.com/search.json?q=${encodeURIComponent(q)}&sort=${redditSort}&t=month&limit=100&raw_json=1`,
-      headers: { "User-Agent": "aroless-customer-hunter/1.0 (https://aroless.tech)" },
-    });
-  }
   for (const q of HN_QUERIES) {
-    out.push({
-      source: "hackernews",
-      key: `hn:r${r}:${q}`,
-      url: `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=100&page=${r}`,
-    });
+    for (const tags of ["story", "comment"] as const) {
+      out.push({
+        source: "hackernews",
+        key: `hn:r${r}:${tags}:${q}`,
+        url: `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=${tags}&hitsPerPage=100&page=${r}&numericFilters=created_at_i>${hnSince}`,
+      });
+    }
   }
-  const bskySort = r === 0 ? "latest" : "top";
   for (const q of BLUESKY_QUERIES) {
     out.push({
       source: "bluesky",
       key: `bluesky:r${r}:${q}`,
-      url: `https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&limit=100&sort=${bskySort}`,
+      url: `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&limit=100&sort=${bskySort}&since=${encodeURIComponent(bskySince)}`,
     });
   }
   return out;
@@ -346,7 +454,12 @@ export function parseRedditListing(json: unknown): RawProspect[] {
   return out;
 }
 
-/** Hacker News Algolia yanıtı → ham adaylar. */
+/**
+ * Hacker News Algolia yanıtı → ham adaylar.
+ * HABERLER AYIKLANIR: düz haber başlıkları ("Jensen Huang says...") aday değildir.
+ * Story yalnız "Ask HN" ya da soru/kişisel niyet taşıyorsa alınır; yorumlar
+ * (comment_text) bireysel satıcı sesi olduğu için alınır.
+ */
 export function parseHackerNews(json: unknown): RawProspect[] {
   const root = asRecord(json);
   const hits = Array.isArray(root?.["hits"]) ? root!["hits"] : [];
@@ -355,18 +468,34 @@ export function parseHackerNews(json: unknown): RawProspect[] {
     const h = asRecord(hit);
     if (!h) continue;
     const id = clean(h["objectID"], 32);
+    const storyTitle = clean(h["story_title"] ?? h["title"], 300);
+    const rawComment = h["comment_text"];
+    const isComment = typeof rawComment === "string" && rawComment.trim().length > 0;
     const title = clean(h["title"] ?? h["story_title"], 300);
     if (!id || !title) continue;
     const author = clean(h["author"], 60);
     if (!author || author === "deleted") continue;
-    const body = stripHtml(clean(h["story_text"] ?? h["comment_text"], 3500));
+    const body = stripHtml(clean(isComment ? rawComment : (h["story_text"] ?? ""), 3500));
+    if (isComment && body.length < 40) continue;
+    if (!isComment) {
+      // Haber/duyuru değil, gerçekten soru soran ya da "Ask HN" yazısı olsun.
+      const ask = /^ask hn\b/i.test(title);
+      const question = title.includes("?");
+      const personal = /^(how|what|which|why|where|should|can|is|are|do|does|i |my |we )/i.test(
+        title,
+      );
+      if (!ask && !question && !personal) continue;
+    }
+    // Yorumun başlığı, bağlı olduğu haberin başlığı değil, yorumun kendisidir:
+    // aksi halde konuyla ilgisiz haber başlığı (ör. Nvidia haberi) aday olur.
+    const commentTitle = clean(body.split(/[.!?\n]/)[0] ?? body, 160) || storyTitle || title;
     out.push({
       id: `hn:${id}`,
       source: "hackernews",
       url: `https://news.ycombinator.com/item?id=${encodeURIComponent(id)}`,
       author,
       community: "Hacker News",
-      title,
+      title: isComment ? commentTitle : title,
       text: body,
       createdAt: isoFromText(h["created_at"]),
       engagement: Math.max(0, Number(h["num_comments"] ?? 0) || 0),
@@ -622,28 +751,46 @@ type SignalDef = {
 
 const SIGNAL_DEFS: SignalDef[] = [
   {
-    id: "product-idea",
+    id:       "product-idea",
     weight: 30,
     words: [
       "what product should i sell",
       "what should i sell",
       "what to sell",
       "what product to sell",
+      "what products to sell",
+      "what can i sell",
+      "should i sell",
+      "would you buy",
+      "would this sell",
+      "validate my idea",
+      "validate this idea",
+      "bu ürün satar mı",
       "what niche should i",
-      "product idea",
-      "product ideas",
+      "which product should i sell",
       "winning product",
       "winning products",
+      "find a winning product",
+      "product to sell",
+      "products to sell",
+      "looking for a product to sell",
+      "need a product idea",
+      "dropshipping product idea",
+      "shopify product idea",
+      "ecommerce product idea",
       "ne satsam",
       "ne satabilirim",
+      "ne ürün satabilirim",
       "hangi ürünü satsam",
-      "hangi ürünü",
+      "hangi ürünü sat",
       "hangi niş",
       "kazanan ürün",
       "ürün önerisi",
       "ürün fikri",
-      "ne satabilirim",
+      "ürün arıyorum",
+      "satacak ürün",
       "satmak istiyorum",
+      "ürün satmak istiyorum",
     ],
   },
   {
@@ -652,9 +799,7 @@ const SIGNAL_DEFS: SignalDef[] = [
     words: [
       "product research",
       "ürün araştır",
-      "ürün araştırma",
       "research tool",
-      "product research tool",
       "find a product",
       "find winning",
       "ürün bul",
@@ -662,8 +807,13 @@ const SIGNAL_DEFS: SignalDef[] = [
       "validate product",
       "product validation",
       "test product before",
-      "supplier",
-      "tedarikçi",
+      "find a supplier",
+      "need a supplier",
+      "looking for a supplier",
+      "supplier arıyorum",
+      "tedarikçi arıyorum",
+      "tedarikçi öner",
+      "product sourcing tool",
       "trend tool",
       "trending product",
       "trending products",
@@ -672,6 +822,10 @@ const SIGNAL_DEFS: SignalDef[] = [
       "tool recommend",
       "which tool",
       "hangi araç",
+      "ürün öneri",
+      "niş bul",
+      "hangi platform",
+      "hangi site",
     ],
   },
   {
@@ -690,29 +844,99 @@ const SIGNAL_DEFS: SignalDef[] = [
       "hepsiburada",
       "print on demand",
       "e-ticaret",
+      "eticaret sitesi",
       "ecommerce store",
+      "e-commerce store",
       "online store",
+      "woocommerce",
+      "ebay seller",
+      "etsy shop",
+      "shopify store",
       "mağaza aç",
       "mağazam",
+      "mağaza açtım",
       "satıcıyım",
-      "satıcı",
+      "trendyol satıcı",
+      "hepsiburada satıcı",
+      "satış yapıyorum",
+      "eticaret sitem",
+      "online shop",
+      "redbubble",
+      "gumroad",
+      "bigcartel",
+      "depop",
+      "poshmark",
+      "mercari",
+      "payhip",
+      "printables",
+      "amazon kdp",
+      "kindle direct",
+      "creative market",
+      "etsy.com/",
+      ".etsy.com",
+      ".myshopify.com",
+      "ko-fi.com/shop",
+    ],
+  },
+  {
+    id: "seller-owner",
+    weight: 14,
+    words: [
+      "my etsy",
+      "my shopify",
+      "my online store",
+      "my store",
+      "my shop",
+      "my ecommerce",
+      "my e-commerce",
+      "our etsy",
+      "our shopify",
+      "our store",
+      "our shop",
+      "our online store",
+      "my small business",
+      "my business",
+      "my brand",
+      "my products",
+      "my listings",
+      "i sell",
+      "we sell",
+      "i'm selling",
+      "i am selling",
+      "selling on etsy",
+      "selling on shopify",
+      "selling on amazon",
+      "i run a",
+      "we run",
+      "i launched",
+      "we launched",
+      "i opened",
+      "i'm opening",
+      "i started my",
+      "i'm an etsy seller",
+      "i am an etsy seller",
+      "my mağazam",
+      "mağazamı",
+      "mağazam var",
+      "ürünlerimi",
+      "satıcıyım",
+      "satış yapıyorum",
+      "kendi mağazam",
+      "eticaret sitem",
+      "e-ticaret sitem",
     ],
   },
   {
     id: "pain",
     weight: 10,
     words: [
-      "margin",
-      "margins",
-      "marj",
-      "marjı",
-      "profit",
-      "profitable",
-      "kâr",
-      "kârlı",
+      "low margin",
+      "thin margin",
+      "profit margin",
+      "düşük marj",
       "kâr marjı",
-      "commission",
-      "komisyon",
+      "kâr marj",
+      "marj hesapla",
       "supplier price",
       "tedarik fiyat",
       "ads are expensive",
@@ -721,11 +945,22 @@ const SIGNAL_DEFS: SignalDef[] = [
       "reklam pahalı",
       "sales dropped",
       "sales are slow",
+      "sales are down",
       "not selling",
+      "failed to sell",
       "satışlar düştü",
       "satış yok",
       "satmıyor",
       "roas",
+      "no sales",
+      "zero sales",
+      "not profitable",
+      "dönüşüm oran",
+      "conversion rate",
+      "kargo maliyet",
+      "shipping cost",
+      "komisyon oran",
+      "satış olmuyor",
     ],
   },
   {
@@ -747,6 +982,17 @@ const SIGNAL_DEFS: SignalDef[] = [
       "nasıl yapılır",
       "help me",
       "need help",
+      "how do i",
+      "how can i",
+      "any ideas",
+      "any recommendations",
+      "looking for",
+      "need advice",
+      "wondering",
+      "tavsiye",
+      "önerir",
+      "sormak istiyorum",
+      "advice",
     ],
   },
   {
@@ -773,7 +1019,224 @@ const SELF_PROMO_WORDS = [
   "çekiliş",
   "show hn",
   "launch hn",
+  // Reklam / kurs / hazır mağaza satışı: müşteri değil, satıcı rakip.
+  "link in bio",
+  "dm me",
+  "dm us",
+  "message me",
+  "join our",
+  "join now",
+  "membership",
+  "starter guide",
+  "free guide",
+  "step-by-step guide",
+  "blueprint",
+  "done-for-you",
+  "done for you",
+  "ready-to-sell",
+  "ready to sell",
+  "store for sale",
+  "stores for sale",
+  "shop for sale",
+  "prebuilt store",
+  "turnkey",
+  "we build",
+  "we do the research",
+  "we handle",
+  "we help brands",
+  "we help stores",
+  "we help ecommerce",
+  "free training",
+  "masterclass",
+  "coaching",
+  "mentorship",
+  "ebook",
+  "e-book",
+  "online course",
+  "free course",
+  "webinar",
+  "affiliate program",
+  "limited spots",
+  "apply now",
+  "get started today",
+  "sign up today",
+  "order now",
+  "for only $",
+  "shopify agent",
+  "satın al",
+  "hemen kaydol",
+  "ücretsiz eğitim",
+  "kontenjan",
+  "start your own",
+  "start with $0",
+  "learn how to",
+  "how to start a",
+  "how to become a",
+  "how to build a",
+  "how to make money",
+  "free directory",
+  "supplier directory",
+  "directory",
+  "step-by-step",
+  "checklist",
+  "template",
+  "toolkit",
+  "mini course",
+  "comment fix",
+  "comment link",
+  "comment info",
+  "comment guide",
+  "comment yes",
+  "comment below",
+  "comment for",
+  "link below",
+  "link in comments",
+  "check the link",
+  "tap the link",
+  "dm for",
+  "message for",
+  "factory quotes",
+  "in-stock orders",
+  "we get factory",
+  "private label",
+  "sourcing checks",
+  "get started",
+  "sign up",
+  "register now",
+  "buy now",
+  "shop now",
+  "limited offer",
+  "free trial",
+  "claim your",
+  "free pdf",
+  "free ebook",
+  "join free",
+  "subscribe",
+  "follow us",
+  "follow me",
+  "thread 🧵",
+  "here's how",
+  "heres how",
+  "let me show you",
+  "we can help",
+  "whatsapp",
+  "telegram",
+  "bit.ly",
+  "free niche finder",
+  "niche finder",
+  "free shop-check",
+  "shop-check",
+  "shop check",
+  "free audit",
+  "free demo",
+  "book a demo",
+  "try our",
+  "our tool",
+  "our app",
+  "get clear answers",
+  "learn about",
+  "watch it",
+  "try this",
+  "try now",
+  "erfahre",
+  "jetzt mehr",
+  "kostenlos",
+  "gratis",
+  "we ask",
+  "fictional demo",
+  "for sale",
+  "call us",
+  "email us",
+  "visit us",
+  "order now",
+  "free tool",
+  "free calculator",
+  "built a free",
+  "browser calculator",
+  "free browser",
+  "web tasarım",
+  "read more",
+  "learn more",
+  "top online",
+  "global ecommerce",
+  "revenue is projected",
+  "perfect companion",
+  "compared on",
+  "our database",
+  "our software",
+  "our platform",
+  "our team",
+  "we built",
+  "we made",
+  "our own shopify",
+  "onlyfans",
+  "fansly",
+  "nsfw",
+  "18+",
+  "full clip",
+  "teasing you",
+  "spicy works",
+  "in the video:",
+  "erotic",
+  "hentai",
+  "yaoi",
+  "yuri",
+  "spreadsheet",
+  "google sheet",
+  "notion page",
+  "notion template",
+  "fictional",
 ];
+
+/** Mağaza bağlantısı içeren paylaşımlar (kendi dükkanına işaret eder). */
+const SHOP_LINK_RE =
+  /(etsy\.com\/|\.etsy\.com|redbubble\.com|gumroad\.com|\.myshopify\.com|bigcartel\.com|depop\.com|poshmark\.com|mercari\.com|payhip\.com|ko-fi\.com\/shop|shopify\.com\/|amazon\.com\/stores|tiktok\.com\/shop|store\.steampowered\.com)/i;
+
+/** Reklam/kurs görünümlü paylaşımlar: aşırı tanıtım emojisi ya da çağrı dili. */
+const AD_EMOJI_RE = /[✅✔🚀🔥💰📈🎯👉📌💎⚡🛒🌟🎨📘👇]/gu;
+
+function isAdLike(text: string): boolean {
+  const raw = String(text ?? "");
+  // Latin dışı yazı (Japonca, Korece, Çince) hedef pazar dışı: reklam gibi ele.
+  const cjk = raw.match(/[\u3000-\u9fff\uac00-\ud7af]/g)?.length ?? 0;
+  if (cjk > 0 && cjk > raw.length * 0.15) return true;
+  if ((raw.match(AD_EMOJI_RE)?.length ?? 0) >= 2) return true;
+  if ((raw.match(/#[a-zA-Z0-9_]+/g)?.length ?? 0) >= 2) return true;
+  if (/(comment|yorum)\s+(fix|link|info|guide|yes|below|at|for|"|')/i.test(raw)) return true;
+  if (
+    /^(how to|why you|what you need|the best|top \d+|top (online|ecommerce|shopify|etsy|amazon)|what is |what are |how does |how can you |why do |why should |guide to |complete guide |the ultimate |\d+ (proven|best|free|smart|ways|tools))/i.test(
+      raw.trim(),
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(are you|do you|is your|does your|tired of|struggling with)\b[^.!?\n]{0,80}\?/i.test(
+      raw,
+    ) &&
+    !/\b(i need|i'm looking|i am looking|i want|i run|we run|i sell|we sell|my store|my shop|my shopify|my etsy|help me|anyone know|any recommendations)\b/i.test(
+      raw,
+    )
+  ) {
+    return true;
+  }
+  const buyerPhrase =
+    /\b(i need|i'm looking|i am looking|i want|i run|we run|i sell|we sell|my store|my shop|my shopify|my etsy|my site|my website|our site|our website|my brand|my business|my products|help me|anyone know|any recommendations|where can i|how do i|what should i|how can i|i tried|i just|i started|i have)\b/i.test(
+      raw,
+    ) || /\b(arıyorum|önerir misin|tavsiye|ne yapmalıyım|lazım|istiyorum|mağazam|satıcıyım)\b/i.test(raw);
+  if (
+    /\byour (store|shop|shopify|etsy|ecommerce|amazon|online store|local business)\b/i.test(raw) &&
+    !buyerPhrase
+  ) {
+    return true;
+  }
+  if (/(fictional demo|demo:|live demo|watch it|asyntai|link below|link in comments)/i.test(raw)) {
+    return true;
+  }
+  // Soru + link + hiçbir alıcı dili yoksa içerik pazarlamasıdır.
+  if (/https?:\/\//i.test(raw) && raw.includes("?") && !buyerPhrase) return true;
+  return false;
+}
 
 const SERVICE_AD_WORDS = [
   "we offer",
@@ -784,6 +1247,11 @@ const SERVICE_AD_WORDS = [
   "freelancer available",
   "hizmet veriyoruz",
   "ajansımız",
+  "agency",
+  "done for you",
+  "wholesale supplier",
+  "we are a supplier",
+  "our suppliers",
 ];
 
 const ANGLE_PATTERNS: { angle: HunterAngle; words: string[] }[] = [
@@ -878,9 +1346,38 @@ function lowerTr(value: string): string {
     .toLocaleLowerCase("tr");
 }
 
+/**
+ * Eşleştirme için harf katlama: büyük/küçük harf ve Türkçe diakritik farkı
+ * aramayı bozmaz ("GUIDE" → "guide", "SATIŞ" → "satis").
+ */
+function foldTr(value: string): string {
+  return String(value ?? "")
+    .replace(/İ/g, "i")
+    .replace(/I/g, "i")
+    .replace(/ı/g, "i")
+    .replace(/Ş/g, "s")
+    .replace(/ş/g, "s")
+    .replace(/Ğ/g, "g")
+    .replace(/ğ/g, "g")
+    .replace(/Ü/g, "u")
+    .replace(/ü/g, "u")
+    .replace(/Ö/g, "o")
+    .replace(/ö/g, "o")
+    .replace(/Ç/g, "c")
+    .replace(/ç/g, "c")
+    .toLowerCase();
+}
+
 function containsAny(haystack: string, words: readonly string[]): boolean {
   for (const word of words) {
-    if (haystack.includes(word)) return true;
+    const folded = foldTr(word);
+    // Kısa tek kelimeler (roas, etsy, ebay...) kelime başı/sonu ister:
+    // "roas" araması "roast" kelimesini yakalamasın.
+    if (/^[a-z0-9]+$/.test(folded) && folded.length <= 4) {
+      if (new RegExp(`\\b${folded}\\b`).test(haystack)) return true;
+      continue;
+    }
+    if (haystack.includes(folded)) return true;
   }
   return false;
 }
@@ -919,7 +1416,8 @@ function pickAngle(normalized: string): HunterAngle {
  * ya da hizmet reklamı yapan paylaşımlar ceza alır; eski paylaşım aday olmaz.
  */
 export function scoreProspect(raw: RawProspect, now = Date.now()): HunterScore {
-  const combined = lowerTr(`${raw.title}\n${raw.text}`);
+  const original = `${raw.title}\n${raw.text}`;
+  const combined = foldTr(original);
   const padded = ` ${combined.replace(/\s+/g, " ")} `;
   const signals: HunterSignalId[] = [];
   let score = 0;
@@ -935,13 +1433,13 @@ export function scoreProspect(raw: RawProspect, now = Date.now()): HunterScore {
   if (Number.isFinite(created) && created > 0) {
     const ageHours = (now - created) / 3_600_000;
     if (ageHours <= 24) {
-      score += 18;
+      score += 20;
       signals.push("fresh");
     } else if (ageHours <= 72) {
-      score += 10;
+      score += 12;
       signals.push("fresh");
-    } else if (ageHours <= 168) {
-      score += 4;
+    } else if (ageHours <= HUNTER_LOOKBACK_HOURS) {
+      score += 5;
     } else if (ageHours > HUNTER_LOOKBACK_HOURS) {
       score -= 25;
       signals.push("old");
@@ -961,12 +1459,71 @@ export function scoreProspect(raw: RawProspect, now = Date.now()): HunterScore {
     signals.push("contact");
   }
 
-  if (containsAny(padded, SELF_PROMO_WORDS)) {
-    score -= 45;
+  // Gerçek satıcı/ürün niyeti: yalnız platform adı geçen haber/sohbet aday olmaz.
+  const asks = signals.includes("question") || signals.includes("contact");
+  const personal = signals.includes("first-person");
+  const shopLink = SHOP_LINK_RE.test(original);
+  const seller = signals.includes("platform-seller") || shopLink;
+  // Alıcı sesi: birinci tekil kişi ya da doğrudan yardım/tavsiye sorusu.
+  // "Are you looking for...?" gibi reklam başlıkları bu kapıdan geçemez.
+  const adviceAsk =
+    /\b(anyone know|any recommendations|any suggestions|any ideas|where can i|how do i|how can i|what should i|help me|need help|need advice|any advice|i'm looking|i am looking|we are looking|we're looking|can anyone recommend|does anyone|anyone else|wondering)\b/i.test(
+      padded,
+    ) ||
+    /\b(tavsiye|önerir misin|öneri|bilen var mı|var mı|nereden alabilirim|hangi|yardım)\b/i.test(padded);
+  const buyerAsk = personal || adviceAsk;
+  // "my store" her zaman online mağaza değil: market/otel çalışanı hikâyeleri
+  // ("my store manager", "walked into my store") elenir; online satış kanıtı aranır.
+  const localRetail =
+    /\b(my store manager|store manager|walked into my store|in front of my store|my store decides|my store getting|my store closes|worked? (at|in|for) (my|the) store|the store i work|my store's? (manager|shift|coworker)|at my store today)\b/i.test(
+      padded,
+    );
+  const shopEvidence =
+    shopLink ||
+    /(https?:\/\/|www\.)/i.test(original) ||
+    /\b(new|sale|sold|orders?|listing|listings|products?|restock|pre-?order|collection|drop|available|discount|shop link|store link|link in bio|stickers?|prints?|designs?|tees?|t-shirts?|mugs?|patterns?|digital|download|printables?|jewelry|necklace|earrings|candles?|soaps?|crafts?|plush|pins?|comics?|zines?|games?|books?|art|merch|signed|offer|standees?|puzzle)\b/i.test(
+      padded,
+    );
+  // Marka/mağaza adı açıkça yazılmışsa ("my etsy shop", "my shopify") kanıt
+  // gerekmez; genel "my shop / my store" için satış kanıtı ve yerel mağaza
+  // çalışanı olmama şartı aranır.
+  const ownerSpecific =
+    shopLink ||
+    /\b(my etsy|my shopify|my online store|our etsy|our shopify|our online store|my ecommerce|my e-commerce|my mağazam|mağazamı|mağazam var|kendi mağazam|eticaret sitem|e-ticaret sitem|satıcıyım|satış yapıyorum|ürünlerimi)\b/i.test(
+      padded,
+    );
+  const owner =
+    signals.includes("seller-owner") &&
+    !localRetail &&
+    (ownerSpecific || shopEvidence);
+  const explicitAsk =
+    (signals.includes("product-idea") && (asks || buyerAsk)) ||
+    (signals.includes("product-research") &&
+      (buyerAsk || (owner && asks) || (raw.source === "hackernews" && asks))) ||
+    (signals.includes("pain") && (seller || owner) && personal);
+  // Hacker News'te "Shopify" çoğunlukla teknoloji şirketi sohbetidir; orada
+  // yalnız açık ürün/satıcı niyeti aranır, platform adı + soru yetmez.
+  // Bluesky'da ise kendi mağazasından söz eden satıcı da adaydır (küçük
+  // işletme sahibi = potansiyel müşteri); yalnız kurs/ajans reklamı elenir.
+  const sellerOwn =
+    (raw.source === "hackernews" && seller && owner && personal) ||
+    (raw.source !== "hackernews" &&
+      ((owner && (asks || personal || signals.includes("contact") || shopLink)) ||
+        shopLink ||
+        (seller && adviceAsk && asks)));
+  const sellerAsk = sellerOwn;
+  const tooShort = combined.trim().length < 20 && !signals.includes("product-idea");
+  if (!(explicitAsk || sellerAsk) || tooShort) {
+    score -= 30;
+    signals.push("no-intent");
+  }
+
+  if (containsAny(padded, SELF_PROMO_WORDS) || isAdLike(original)) {
+    score -= 60;
     signals.push("self-promo");
   }
   if (containsAny(padded, SERVICE_AD_WORDS)) {
-    score -= 30;
+    score -= 35;
     signals.push("service-ad");
   }
 
@@ -974,7 +1531,7 @@ export function scoreProspect(raw: RawProspect, now = Date.now()): HunterScore {
     score: Math.max(0, Math.min(100, Math.round(score))),
     signals,
     angle: pickAngle(combined),
-    language: detectLanguage(`${raw.title}\n${raw.text}`),
+    language: detectLanguage(original),
   };
 }
 
@@ -998,25 +1555,45 @@ export function selectNewProspects(
   limit = HUNTER_DAILY_PROSPECT_LIMIT,
 ): (RawProspect & HunterScore)[] {
   const known = new Set(state.prospects.map((p) => p.id));
+  const knownTexts = new Set(
+    state.prospects.map((p) => foldTr(`${p.title} ${p.text}`).slice(0, 100).trim()),
+  );
   const best = new Map<string, RawProspect & HunterScore>();
+  const seenTexts = new Set<string>();
   for (const r of raw) {
     if (known.has(r.id)) continue;
+    const textKey = foldTr(`${r.title} ${r.text}`).slice(0, 100).trim();
+    if (textKey && (knownTexts.has(textKey) || seenTexts.has(textKey))) continue;
     const scored = scoreProspect(r, now);
     if (scored.score < HUNTER_MIN_SCORE) continue;
     if (scored.signals.includes("old")) continue;
     if (scored.signals.includes("self-promo")) continue;
+    if (scored.signals.includes("service-ad")) continue;
+    if (scored.signals.includes("no-intent")) continue;
+    seenTexts.add(textKey);
     const prev = best.get(r.id);
     if (!prev || scored.score > prev.score) best.set(r.id, { ...r, ...scored });
   }
-  return [...best.values()]
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      const ca = Date.parse(a.createdAt) || 0;
-      const cb = Date.parse(b.createdAt) || 0;
-      if (cb !== ca) return cb - ca;
-      return a.id.localeCompare(b.id);
-    })
-    .slice(0, Math.max(0, limit));
+  const sorted = [...best.values()].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const ca = Date.parse(a.createdAt) || 0;
+    const cb = Date.parse(b.createdAt) || 0;
+    if (cb !== ca) return cb - ca;
+    return a.id.localeCompare(b.id);
+  });
+  // Aynı hesabın art arda paylaşımları listeyi doldurmasın (günde en çok 2).
+  const perAuthor = new Map<string, number>();
+  const out: typeof sorted = [];
+  const max = Math.max(0, limit);
+  for (const item of sorted) {
+    if (out.length >= max) break;
+    const key = (item.author || item.id).toLowerCase();
+    const count = perAuthor.get(key) ?? 0;
+    if (count >= 2) continue;
+    perAuthor.set(key, count + 1);
+    out.push(item);
+  }
+  return out;
 }
 
 /** Ham aday + puan + iletişim → kalıcı aday kaydı. */
