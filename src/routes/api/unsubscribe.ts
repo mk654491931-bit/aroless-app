@@ -41,6 +41,15 @@ async function run(request: Request): Promise<Response> {
     );
   }
 
+  // Müşteri Avcısı çıkış kaydı (yalnız e-postanın özeti saklanır). Takip serisi
+  // kaydından bağımsızdır; burada hata olsa bile aşağıdaki çıkış yine işlenir.
+  try {
+    const { recordHunterOptOut } = await import("@/lib/growth/hunter.server");
+    await recordHunterOptOut(email);
+  } catch {
+    /* Müşteri Avcısı çıkış kaydı yazılamazsa takip serisi çıkışı yine kaydedilir */
+  }
+
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
@@ -65,7 +74,7 @@ async function run(request: Request): Promise<Response> {
 
   return page(
     "Listeden çıktınız",
-    "Bu adrese artık takip e-postası gönderilmeyecek. Hesaplayıcı sonuçlarınızı istediğiniz zaman yeniden kullanabilirsiniz.",
+    "Bu adrese artık Aroless'ten takip ve müşteri e-postası gönderilmeyecek. Hesaplayıcı sonuçlarınızı istediğiniz zaman yeniden kullanabilirsiniz.",
   );
 }
 

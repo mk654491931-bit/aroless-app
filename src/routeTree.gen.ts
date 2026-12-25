@@ -55,6 +55,7 @@ import { Route as ToolsLandedCostCalculatorRouteImport } from './routes/tools/la
 import { Route as ToolsListingRouteImport } from './routes/tools/listing'
 import { Route as ToolsProfitCalculatorRouteImport } from './routes/tools/profit-calculator'
 import { Route as ToolsSourcingRouteImport } from './routes/tools/sourcing'
+import { Route as ApiCronHunterRouteImport } from './routes/api/cron.hunter'
 import { Route as ApiCronRadarRefreshRouteImport } from './routes/api/cron.radar-refresh'
 import { Route as ApiGrowthVideoEventRouteImport } from './routes/api/growth/video-event'
 import { Route as ApiProductDiscoveryPreflightRouteImport } from './routes/api/product-discovery.preflight'
@@ -311,6 +312,11 @@ const ToolsSourcingRoute = ToolsSourcingRouteImport.update({
   path: '/tools/sourcing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronHunterRoute = ApiCronHunterRouteImport.update({
+  id: '/api/cron/hunter',
+  path: '/api/cron/hunter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronRadarRefreshRoute = ApiCronRadarRefreshRouteImport.update({
   id: '/api/cron/radar-refresh',
   path: '/api/cron/radar-refresh',
@@ -483,6 +489,7 @@ export interface FileRoutesByFullPath {
   '/kazanan-urun/': typeof KazananUrunIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
+  '/api/cron/hunter': typeof ApiCronHunterRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
   '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
@@ -555,6 +562,7 @@ export interface FileRoutesByTo {
   '/kazanan-urun': typeof KazananUrunIndexRoute
   '/legal': typeof LegalIndexRoute
   '/tools': typeof ToolsIndexRoute
+  '/api/cron/hunter': typeof ApiCronHunterRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
   '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
@@ -628,6 +636,7 @@ export interface FileRoutesById {
   '/kazanan-urun/': typeof KazananUrunIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/tools/': typeof ToolsIndexRoute
+  '/api/cron/hunter': typeof ApiCronHunterRoute
   '/api/cron/radar-refresh': typeof ApiCronRadarRefreshRoute
   '/api/growth/video-event': typeof ApiGrowthVideoEventRoute
   '/api/product-discovery/preflight': typeof ApiProductDiscoveryPreflightRoute
@@ -702,6 +711,7 @@ export interface FileRouteTypes {
     | '/kazanan-urun/'
     | '/legal/'
     | '/tools/'
+    | '/api/cron/hunter'
     | '/api/cron/radar-refresh'
     | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
@@ -774,6 +784,7 @@ export interface FileRouteTypes {
     | '/kazanan-urun'
     | '/legal'
     | '/tools'
+    | '/api/cron/hunter'
     | '/api/cron/radar-refresh'
     | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
@@ -846,6 +857,7 @@ export interface FileRouteTypes {
     | '/kazanan-urun/'
     | '/legal/'
     | '/tools/'
+    | '/api/cron/hunter'
     | '/api/cron/radar-refresh'
     | '/api/growth/video-event'
     | '/api/product-discovery/preflight'
@@ -918,6 +930,7 @@ export interface RootRouteChildren {
   KazananUrunIndexRoute: typeof KazananUrunIndexRoute
   LegalIndexRoute: typeof LegalIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
+  ApiCronHunterRoute: typeof ApiCronHunterRoute
   ApiCronRadarRefreshRoute: typeof ApiCronRadarRefreshRoute
   ApiGrowthVideoEventRoute: typeof ApiGrowthVideoEventRoute
   ApiProductDiscoveryPreflightRoute: typeof ApiProductDiscoveryPreflightRoute
@@ -1268,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsSourcingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/hunter': {
+      id: '/api/cron/hunter'
+      path: '/api/cron/hunter'
+      fullPath: '/api/cron/hunter'
+      preLoaderRoute: typeof ApiCronHunterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/radar-refresh': {
       id: '/api/cron/radar-refresh'
       path: '/api/cron/radar-refresh'
@@ -1495,6 +1515,7 @@ const rootRouteChildren: RootRouteChildren = {
   KazananUrunIndexRoute: KazananUrunIndexRoute,
   LegalIndexRoute: LegalIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
+  ApiCronHunterRoute: ApiCronHunterRoute,
   ApiCronRadarRefreshRoute: ApiCronRadarRefreshRoute,
   ApiGrowthVideoEventRoute: ApiGrowthVideoEventRoute,
   ApiProductDiscoveryPreflightRoute: ApiProductDiscoveryPreflightRoute,

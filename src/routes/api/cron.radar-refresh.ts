@@ -11,6 +11,17 @@
  *      ÖLÇÜLMÜŞ ve artan, tahmini marjı eşiğin üstündeki ürünlerden daha önce
  *      gönderilmemiş TEK ürün e-posta ile gider; her ürün en fazla bir kez.
  *      `?job=daily-product` yalnız bu işi koşar.
+ *   1d. Müşteri Avcısı (radar/resimden BAĞIMSIZ, her gün): herkese açık
+ *      kaynaklardan (Reddit, Hacker News, Bluesky) yüksek niyetli satıcı
+ *      adayları bulunur, puanlanır, herkese açık iş iletişim adresine kişiye
+ *      özel kısa e-posta gider (günlük tavanlı, çıkış bağlantılı), 4 gün sonra
+ *      tek takip yapılır ve sahibe günlük özet e-postası gider. Otomatik
+ *      gönderim varsayılan AÇIKTIR ve giriş/makbuz e-postalarından ayrı
+ *      gönderen adresi kullanılır (`HUNTER_FROM_EMAIL`). Günlük hedef en az
+ *      95 yeni adaydır; hedef dolmadıysa `/api/cron/hunter` koşuları gün boyu
+ *      keşfi sürdürür.
+ *      `?job=hunter` yalnız bu işi koşar; aynı gün elle gerçek koşu için
+ *      `&force=1` eklenir.
  *   2. Radar günde bir kez tazelenir ve `trend_alert` açık kullanıcılara TEK
  *      özet bildirim yazar (kota koruması).
  *   3. SEO büyümesi (radar tazelemeden SONRA): Search Console'dan gerçek arama
@@ -103,6 +114,39 @@ async function run(request: Request): Promise<Response> {
     return json({
       ok: true,
       metaCapi,
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
+  // --- 1d) Müşteri Avcısı (günlük yeni müşteri adayları; radar hatasından BAĞIMSIZ) --
+  const onlyHunter = url.searchParams.get("job") === "hunter";
+  const forceHunter = url.searchParams.get("force") === "1";
+  const runHunter = async (
+    budgetMs: number,
+    digest: "auto" | "always",
+  ): Promise<Record<string, unknown>> => {
+    try {
+      const { runCustomerHunter } = await import("@/lib/growth/hunter.server");
+      return {
+        ...(await runCustomerHunter({
+          force: forceHunter,
+          timeBudgetMs: budgetMs,
+          digest,
+        })),
+      };
+    } catch (err) {
+      console.warn(
+        "[cron] Müşteri Avcısı işi işlenemedi:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return { ok: false, error: "hunter_failed" };
+    }
+  };
+  if (onlyHunter) {
+    return json({
+      ok: true,
+      hunter: await runHunter(240_000, "always"),
       secrets: cronSecretNames(process.env),
       ms: Date.now() - started,
     });
@@ -227,6 +271,13 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // Müşteri Avcısı: radar tazelemesinden ve diğer işlerden bağımsız koşar;
+  // radar hata verse bile günlük müşteri avı tamamlanmış olur. Ana iş
+  // diğer görevlere süre bırakmak için daha kısa bütçeyle koşar; günlük
+  // hedef dolmadıysa gün içindeki `/api/cron/hunter` koşuları devam eder.
+  // Ana günlük koşu özeti HER GÜN mutlaka bir kez gönderir (`digest: "always"`).
+  const hunter = await runHunter(90_000, "always");
+
   const { runRadarRefresh } = await import("@/lib/radar-refresh.server");
   try {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
@@ -242,6 +293,7 @@ async function run(request: Request): Promise<Response> {
       ...result,
       metaCapi,
       followups,
+      hunter,
       seoGrowth,
       dailyProduct,
       social,
@@ -257,6 +309,7 @@ async function run(request: Request): Promise<Response> {
         message: err instanceof Error ? err.message.slice(0, 200) : "bilinmeyen hata",
         metaCapi,
         followups,
+        hunter,
         ms: Date.now() - started,
       },
       500,

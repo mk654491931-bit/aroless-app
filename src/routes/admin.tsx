@@ -21,6 +21,7 @@ import {
   BadgeDollarSign,
   TrendingUp,
   Activity,
+  Crosshair,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { daysLeft } from "@/lib/plans";
@@ -41,6 +42,7 @@ import { AdminAffiliates } from "@/components/admin-affiliates";
 import { AdminAffiliateCodeReport } from "@/components/admin-affiliate-code-report";
 import { AdminAffiliatePayoutSummary } from "@/components/admin-affiliate-payout-summary";
 import { AdminCreditLedger } from "@/components/admin-credit-ledger";
+import { AdminHunter } from "@/components/admin-hunter";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -143,6 +145,7 @@ function AdminPage() {
     void qc.invalidateQueries({ queryKey: ["admin-users"] });
     void qc.invalidateQueries({ queryKey: ["admin-tx"] });
     void qc.invalidateQueries({ queryKey: ["admin-credit-usage"] });
+    void qc.invalidateQueries({ queryKey: ["admin-hunter"] });
   };
 
   const filteredUsers = useMemo(() => {
@@ -270,6 +273,17 @@ function AdminPage() {
               type="button"
               onClick={() =>
                 document
+                  .getElementById("admin-hunter")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              className="flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/10 px-3 py-1.5 text-xs font-medium hover:bg-brand/20"
+            >
+              <Crosshair size={14} /> Müşteri Avcısı
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                document
                   .getElementById("admin-affiliates")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
@@ -309,6 +323,7 @@ function AdminPage() {
                 ["#admin-users", "Kullanıcılar"],
                 ["#admin-payments", "Ödemeler"],
                 ["#admin-credit-ledger", "Jeton defteri"],
+                ["#admin-hunter", "Müşteri Avcısı"],
                 ["#admin-operations", "Operasyon"],
               ].map(([href, label]) => (
                 <a
@@ -719,6 +734,7 @@ function AdminPage() {
             </div>
           </div>
 
+          <AdminHunter />
           <AdminPlanAssign />
           <AdminCreditLedger />
           <AdminPromoCodes />

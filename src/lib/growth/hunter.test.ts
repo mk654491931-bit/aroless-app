@@ -1,0 +1,633 @@
+/**
+ * MÜŞTERİ AVCISI — saf mantık testleri.
+ *
+ * Kilitlenen sözleşme: herkese açık kaynaklar adaya çevrilir; niyet puanı
+ * ürün arayan paylaşımı yükseltir, kendini tanıtanı eler; eski paylaşım aday
+ * olmaz; iletişim adresi sayfadan yalnız rol adıysa alınır; kişiye özel mesaj
+ * dürüsttür (ücretsiz katman sınırı yazılı) ve e-posta ise çıkış bağlantısı
+ * taşır; günlük özet HTML'i kullanıcı metnini kaçırır.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  HUNTER_AUTO_EMAIL_MIN_SCORE,
+  HUNTER_DAILY_TARGET,
+  HUNTER_OPTOUT_KEY,
+  HUNTER_STATE_KEY,
+  buildHunterRequests,
+  buildProspect,
+  composeFollowup,
+  composeOutreach,
+  detectLanguage,
+  extractBusinessEmails,
+  extractEmailFromText,
+  extractExternalLinks,
+  hashEmail,
+  hunterDailyEmailLimit,
+  hunterDailyTarget,
+  hunterFromEmail,
+  hunterOutreachEnabled,
+  hunterRecipient,
+  isFollowupDue,
+  parseBluesky,
+  parseHackerNews,
+  parseHunterLastRun,
+  parseHunterPayload,
+  parseHunterState,
+  parseOptOutHashes,
+  parseRedditListing,
+  scoreProspect,
+  selectNewProspects,
+  trimHunterState,
+  type Prospect,
+  type RawProspect,
+} from "./hunter";
+import { buildHunterDigestEmail, buildMailtoUrl, buildProspectEmail } from "./hunter-email";
+import { isPrivateIp, isPublicHttpUrl } from "./hunter.server";
+
+const NOW = Date.parse("2026-12-25T12:00:00Z");
+const FRESH = "2026-12-25T08:00:00.000Z";
+
+const REDDIT_JSON = {
+  data: {
+    children: [
+      {
+        data: {
+          id: "abc123",
+          subreddit_name_prefixed: "r/dropshipping",
+          title: "What product should I sell? Dropshipping store help",
+          selftext: "I want to find a winning product. Any recommendations?",
+          author: "seller_joe",
+          permalink: "/r/dropshipping/comments/abc123/what_product/",
+          created_utc: 1798100000,
+          num_comments: 5,
+        },
+      },
+      {
+        data: {
+          id: "sticky",
+          title: "Weekly thread",
+          stickied: true,
+          author: "mod",
+          permalink: "/r/dropshipping/comments/sticky/x/",
+        },
+      },
+      {
+        data: {
+          id: "bot",
+          title: "What to sell?",
+          author: "AutoModerator",
+          permalink: "/r/dropshipping/comments/bot/x/",
+        },
+      },
+      {
+        data: {
+          id: "removed",
+          title: "Ne satsam?",
+          author: "someone",
+          selftext: "[removed]",
+          permalink: "/r/x/comments/removed/y/",
+        },
+      },
+    ],
+  },
+};
+
+const HN_JSON = {
+  hits: [
+    {
+      objectID: "41123456",
+      title: "Ask HN: What to sell online in 2027?",
+      story_text: "<p>I am starting a store and need product research tips.</p>",
+      author: "hn_seller",
+      created_at: "2026-12-25T07:30:00.000Z",
+      num_comments: 4,
+    },
+    {
+      objectID: "41999999",
+      title: null,
+      author: "x",
+    },
+  ],
+};
+
+const BSKY_JSON = {
+  posts: [
+    {
+      uri: "at://did:plc:abc/app.bsky.feed.post/3kxyz",
+      author: { handle: "seller.bsky.social" },
+      record: {
+        text: "What should I sell? Looking for winning product ideas for my Shopify store.",
+        createdAt: FRESH,
+      },
+      likeCount: 2,
+      replyCount: 1,
+    },
+    {
+      uri: "at://did:plc:abc/app.bsky.feed.post/reply1",
+      author: { handle: "seller.bsky.social" },
+      record: { text: "a reply", createdAt: FRESH, reply: { parent: { uri: "x" } } },
+      likeCount: 0,
+      replyCount: 0,
+    },
+    {
+      uri: "at://did:plc:abc/app.bsky.feed.post/bot1",
+      author: { handle: "feed.bot" },
+      record: { text: "What to sell?", createdAt: FRESH },
+    },
+  ],
+};
+
+function raw(overrides: Partial<RawProspect> = {}): RawProspect {
+  return {
+    id: "reddit:t1",
+    source: "reddit",
+    url: "https://www.reddit.com/r/dropshipping/comments/t1/x/",
+    author: "seller",
+    community: "r/dropshipping",
+    title: "What product should I sell?",
+    text: "I have a small dropshipping store and need help finding a winning product. What does product research say?",
+    createdAt: FRESH,
+    engagement: 5,
+    ...overrides,
+  };
+}
+
+describe("keşif istekleri ve kaynak ayrıştırma", () => {
+  it("üç kaynağı da tekrarlamadan kurar; turlar farklı sayfa/sıralama dener", () => {
+    const reqs = buildHunterRequests();
+    const sources = new Set(reqs.map((r) => r.source));
+    expect(sources).toEqual(new Set(["reddit", "hackernews", "bluesky"]));
+    expect(new Set(reqs.map((r) => r.key)).size).toBe(reqs.length);
+    for (const r of reqs) expect(r.url.startsWith("https://")).toBe(true);
+    expect(reqs.some((r) => decodeURIComponent(r.url).includes("ne satsam"))).toBe(true);
+    // Günlük 95 hedefine ulaşmak için hacim: her kaynakta çok sorgu, 100 sonuç.
+    expect(reqs.length).toBeGreaterThanOrEqual(30);
+    expect(reqs.some((r) => r.source === "reddit" && r.url.includes("limit=100"))).toBe(true);
+    expect(reqs.some((r) => r.source === "hackernews" && r.url.includes("hitsPerPage=100"))).toBe(
+      true,
+    );
+    expect(reqs.some((r) => r.source === "bluesky" && r.url.includes("limit=100"))).toBe(true);
+
+    const next = buildHunterRequests(1);
+    expect(new Set(next.map((r) => r.key)).size).toBe(next.length);
+    expect(next.some((r) => r.source === "hackernews" && r.url.includes("page=1"))).toBe(true);
+    expect(next.some((r) => r.source === "reddit" && r.url.includes("sort=relevance"))).toBe(true);
+    expect(new Set([...reqs, ...next].map((r) => r.key)).size).toBe(reqs.length + next.length);
+  });
+
+  it("Reddit: yapışkan, bot ve silinmiş paylaşımları atlar", () => {
+    const items = parseRedditListing(REDDIT_JSON);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "reddit:abc123",
+      source: "reddit",
+      community: "r/dropshipping",
+      author: "seller_joe",
+      url: "https://www.reddit.com/r/dropshipping/comments/abc123/what_product/",
+      engagement: 5,
+    });
+    expect(items[0]!.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("Hacker News: HTML temizlenir, başlıksız kayıt atlanır", () => {
+    const items = parseHackerNews(HN_JSON);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "hn:41123456",
+      community: "Hacker News",
+      title: "Ask HN: What to sell online in 2027?",
+      url: "https://news.ycombinator.com/item?id=41123456",
+    });
+    expect(items[0]!.text).toContain("I am starting a store");
+    expect(items[0]!.text).not.toContain("<p>");
+  });
+
+  it("Bluesky: yalnız kök paylaşımlar; bot hesabı atlanır", () => {
+    const items = parseBluesky(BSKY_JSON);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "bluesky:at://did:plc:abc/app.bsky.feed.post/3kxyz",
+      author: "seller.bsky.social",
+      url: "https://bsky.app/profile/seller.bsky.social/post/3kxyz",
+      engagement: 3,
+    });
+  });
+
+  it("bozuk JSON çökmez, boş liste döner", () => {
+    expect(parseHunterPayload("reddit", null)).toEqual([]);
+    expect(parseHunterPayload("hackernews", { hits: "x" })).toEqual([]);
+    expect(parseHunterPayload("bluesky", {})).toEqual([]);
+  });
+});
+
+describe("niyet puanı", () => {
+  it("ürün arayan taze paylaşım yüksek puan alır", () => {
+    const scored = scoreProspect(raw(), NOW);
+    expect(scored.score).toBeGreaterThanOrEqual(90);
+    expect(scored.angle).toBe("product-idea");
+    expect(scored.language).toBe("en");
+    expect(scored.signals).toContain("product-idea");
+    expect(scored.signals).toContain("fresh");
+    expect(scored.signals).toContain("engaged");
+  });
+
+  it("kendini tanıtan / indirim kodu paylaşan aday olamaz", () => {
+    const scored = scoreProspect(
+      raw({
+        title: "Check out my tool for dropshipping stores",
+        text: "I built the best product research tool. Use my discount code SAVE10!",
+      }),
+      NOW,
+    );
+    expect(scored.signals).toContain("self-promo");
+    expect(scored.score).toBeLessThan(40);
+  });
+
+  it("Türkçe paylaşım Türkçe mesaj ve doğru açı alır", () => {
+    const tr = raw({
+      title: "Trendyol'da ne satsam? Ürün araştırması için araç önerisi",
+      text: "Yeni mağaza açtım, marj hesaplamakta zorlanıyorum. Ne önerirsiniz?",
+      community: "r/Trendyol",
+      engagement: 0,
+    });
+    expect(detectLanguage(`${tr.title}\n${tr.text}`)).toBe("tr");
+    const scored = scoreProspect(tr, NOW);
+    expect(scored.language).toBe("tr");
+    expect(scored.angle).toBe("product-idea");
+    expect(scored.score).toBeGreaterThanOrEqual(80);
+    expect(scored.signals).toContain("platform-seller");
+    expect(scored.signals).toContain("pain");
+  });
+
+  it("eski paylaşım seçimde elenir; bilinen aday ikinci kez seçilmez", () => {
+    const old = raw({
+      id: "reddit:old1",
+      createdAt: "2026-11-20T08:00:00.000Z",
+    });
+    const known = raw({ id: "reddit:known" });
+    const state = {
+      prospects: [
+        buildProspect(
+          known,
+          scoreProspect(known, NOW),
+          { email: null, source: null, site: null },
+          "2026-12-24",
+        ),
+      ],
+      contactedEmails: [],
+    };
+    const picked = selectNewProspects(
+      [old, raw({ id: "reddit:known" }), raw({ id: "reddit:fresh1" })],
+      state,
+      NOW,
+    );
+    expect(picked.map((p) => p.id)).toEqual(["reddit:fresh1"]);
+    const promo = raw({
+      id: "reddit:promo",
+      title: "I built a dropshipping product research tool — check out my launch",
+      text: "Free trial for my app!",
+    });
+    expect(selectNewProspects([promo], state, NOW)).toEqual([]);
+  });
+});
+
+describe("iletişim adresi ve bağlantı", () => {
+  it("paylaşım metnindeki adresi alır, gereksizleri atlar", () => {
+    expect(extractEmailFromText("Bana ulaşın: Hello@MyShop.com.")).toBe("hello@myshop.com");
+    expect(extractEmailFromText("noreply@shop.com veya postmaster@shop.com")).toBeNull();
+    expect(extractEmailFromText("e-posta yok")).toBeNull();
+  });
+
+  it("siteden yalnız rol adreslerini alır (info@, sales@ ...)", () => {
+    const html =
+      "<a href='mailto:info@myshop.com'>Mail</a> jane.doe@gmail.com sales@myshop.com info@myshop.com noreply@myshop.com abuse@myshop.com";
+    expect(extractBusinessEmails(html)).toEqual(["info@myshop.com", "sales@myshop.com"]);
+  });
+
+  it("dış bağlantılar: platformlar atlanır, en fazla iki bağlantı", () => {
+    const text =
+      "Mağazam: https://www.myshop.com/contact ve https://reddit.com/r/x https://youtu.be/abc https://shop.example.org/ ve https://ucuncu.example.net/";
+    const links = extractExternalLinks(text);
+    expect(links).toHaveLength(2);
+    expect(links[0]).toContain("myshop.com/contact");
+    expect(links[1]).toContain("shop.example.org");
+  });
+});
+
+describe("kişiye özel mesajlar", () => {
+  const base = {
+    title: "What product should I sell? Dropshipping store help",
+    source: "reddit" as const,
+    community: "r/dropshipping",
+    author: "seller_joe",
+  };
+
+  it("Türkçe mesaj: başlık, dürüst ücretsiz sınır ve çıkış bağlantısı", () => {
+    const msg = composeOutreach(
+      { ...base, language: "tr", angle: "product-idea" },
+      {
+        baseUrl: "https://aroless.tech",
+        senderName: "Deniz",
+        forEmail: true,
+        unsubscribeUrl: "https://aroless.tech/api/unsubscribe?e=a&t=b",
+      },
+    );
+    expect(msg.subject).toContain("What product should I sell");
+    expect(msg.body).toContain("r/dropshipping");
+    expect(msg.body).toContain("2 gerçek tarama");
+    expect(msg.body).toContain("uydurma liste vermez");
+    expect(msg.body).toContain("https://aroless.tech/auth?utm_source=hunter&utm_medium=outreach");
+    expect(msg.body).toContain("https://aroless.tech/api/unsubscribe?e=a&t=b");
+    expect(msg.body).toContain("Deniz");
+  });
+
+  it("elle yanıt mesajında e-posta çıkış satırı olmaz; İngilizce mesaj İngilizce yazılır", () => {
+    const msg = composeOutreach(
+      { ...base, language: "en", angle: "pricing-margin" },
+      { baseUrl: "https://aroless.tech" },
+    );
+    expect(msg.subject).toContain("a quick note");
+    expect(msg.body).toContain("2 real scans");
+    expect(msg.body).toContain("/tools/profit-calculator");
+    expect(msg.body).not.toContain("Bir daha e-posta almamak");
+  });
+
+  it("takip mesajı tek hatırlatmadır ve takip bağlantısı taşır", () => {
+    const follow = composeFollowup(
+      { title: "What product should I sell?", language: "en", source: "bluesky" },
+      {
+        baseUrl: "https://aroless.tech",
+        forEmail: true,
+        unsubscribeUrl: "https://aroless.tech/api/unsubscribe?e=a&t=b",
+      },
+    );
+    expect(follow.subject.startsWith("Re: ")).toBe(true);
+    expect(follow.body).toContain("utm_medium=followup");
+    expect(follow.body).toContain("one last reminder");
+    expect(follow.body).toContain("https://aroless.tech/api/unsubscribe?e=a&t=b");
+  });
+
+  it("düz metin HTML'e kaçışla çevrilir", () => {
+    const mail = buildProspectEmail({ subject: "x", body: "Merhaba <script>alert(1)</script>" });
+    expect(mail.html).toContain("&lt;script&gt;");
+    expect(mail.html).not.toContain("<script>");
+  });
+});
+
+describe("günlük özet e-postası", () => {
+  const p: Prospect = {
+    ...raw({ title: "What <b>product</b> should I sell?" }),
+    foundDay: "2026-12-25",
+    snippet: "I have a small dropshipping store...",
+    language: "en",
+    score: 92,
+    signals: ["product-idea", "fresh", "contact"],
+    angle: "product-idea",
+    contactEmail: "info@myshop.com",
+    contactSource: "site",
+    contactSite: "https://www.myshop.com/contact",
+    status: "emailed",
+    emailedAt: FRESH,
+    emailTo: "info@myshop.com",
+    followupDueAt: "2026-12-29T08:00:00.000Z",
+    note: null,
+  };
+  const message = { subject: "Quick note", body: "Merhaba <script>x</script>" };
+
+  it("başlık sayıları içerir, aday kartı ve kaçırılmış HTML taşır", () => {
+    const mail = buildHunterDigestEmail({
+      day: "2026-12-25",
+      baseUrl: "https://aroless.tech",
+      found: 30,
+      newCount: 1,
+      emailed: 1,
+      followups: 0,
+      ready: 0,
+      items: [{ prospect: p, message, mailtoUrl: null }],
+      followupsSent: [],
+      notes: [],
+      dailyLimit: 8,
+      outreachEnabled: true,
+    });
+    expect(mail.subject).toContain("2026-12-25");
+    expect(mail.subject).toContain("1 yeni aday");
+    expect(mail.subject).toContain("1 e-posta gönderildi");
+    expect(mail.html).toContain("Otomatik e-posta gönderildi");
+    expect(mail.html).toContain("info@myshop.com");
+    expect(mail.html).toContain("&lt;script&gt;");
+    expect(mail.html).not.toContain("<script>");
+    expect(mail.html).toContain("&lt;b&gt;product&lt;/b&gt;");
+    expect(mail.text).toContain("info@myshop.com");
+  });
+
+  it("aday yoksa açıklayıcı metin yazar; mailto bağlantısı kodlanır", () => {
+    const empty = buildHunterDigestEmail({
+      day: "2026-12-25",
+      baseUrl: "https://aroless.tech",
+      found: 0,
+      newCount: 0,
+      emailed: 0,
+      followups: 0,
+      ready: 0,
+      items: [],
+      followupsSent: [],
+      notes: ["Reddit: 4 istek başarısız (HTTP 403)."],
+      dailyLimit: 8,
+      outreachEnabled: true,
+    });
+    expect(empty.subject).toContain("yeni aday yok");
+    expect(empty.text).toContain("Bugün eşiği geçen yeni aday çıkmadı");
+    expect(empty.text).toContain("Reddit: 4 istek başarısız");
+
+    const mailto = buildMailtoUrl("info@myshop.com", { subject: "Selam & soru", body: "a b" });
+    expect(mailto.startsWith("mailto:info@myshop.com?subject=")).toBe(true);
+    expect(mailto).toContain("Selam%20%26%20soru");
+  });
+});
+
+describe("durum, çıkış ve ayarlar", () => {
+  it("anahtarlar ve ayarlar beklenen değerleri verir", () => {
+    expect(HUNTER_STATE_KEY).toBe("growth:hunter:v1");
+    expect(HUNTER_OPTOUT_KEY).toBe("growth:hunter:optout:v1");
+    expect(HUNTER_AUTO_EMAIL_MIN_SCORE).toBeGreaterThanOrEqual(50);
+    expect(hunterDailyEmailLimit({})).toBe(8);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "3" })).toBe(3);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(25);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(8);
+    expect(hunterOutreachEnabled({})).toBe(true);
+    expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "off" })).toBe(false);
+    expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "on" })).toBe(true);
+    expect(hunterRecipient({ HUNTER_EMAIL: "sahip@aroless.tech" })).toBe("sahip@aroless.tech");
+    expect(hunterRecipient({ LEADS_NOTIFICATION_EMAIL: "lead@x.com" })).toBe("lead@x.com");
+    expect(hunterRecipient({})).toBe("destek@aroless.tech");
+
+    // Günlük hedef: varsayılan 95, env ile değişir ve 500'de kırpılır.
+    expect(HUNTER_DAILY_TARGET).toBe(95);
+    expect(hunterDailyTarget({})).toBe(95);
+    expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "40" })).toBe(40);
+    expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "9999" })).toBe(500);
+    expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "abc" })).toBe(95);
+
+    // Gönderen adresi giriş/makbuz göndereninden AYRIDIR.
+    expect(hunterFromEmail({})).toBe("Aroless <merhaba@aroless.tech>");
+    expect(hunterFromEmail({ RESEND_FROM_EMAIL: "noreply@aroless.tech" })).toBe(
+      "Aroless <merhaba@aroless.tech>",
+    );
+    expect(hunterFromEmail({}, "Deniz")).toBe("Deniz <merhaba@aroless.tech>");
+    expect(hunterFromEmail({ HUNTER_FROM_EMAIL: "avci@aroless.tech" })).toBe(
+      "avci@aroless.tech",
+    );
+    expect(
+      hunterFromEmail({ HUNTER_FROM_EMAIL: "Aroless Avcı <avci@aroless.tech>" }),
+    ).toBe("Aroless Avcı <avci@aroless.tech>");
+    expect(hunterFromEmail({ HUNTER_FROM_EMAIL: "bozuk\r\nBcc: x@y.com" })).toBe(
+      "Aroless <merhaba@aroless.tech>",
+    );
+    expect(hunterFromEmail({ HUNTER_FROM_EMAIL: "gecersiz" })).toBe(
+      "Aroless <merhaba@aroless.tech>",
+    );
+  });
+
+  it("durum kaydını güvenle okur; bozuk kayıtları atar", () => {
+    const parsed = parseHunterState({
+      prospects: [
+        {
+          id: "reddit:1",
+          source: "reddit",
+          url: "https://www.reddit.com/r/x/comments/1/a/",
+          community: "r/x",
+          title: "What to sell?",
+          text: "help",
+          createdAt: FRESH,
+          engagement: 2,
+          foundDay: "2026-12-25",
+          snippet: "help",
+          language: "en",
+          score: 70,
+          signals: ["question"],
+          angle: "product-idea",
+          contactEmail: "INFO@MyShop.com",
+          contactSource: "site",
+          contactSite: "https://myshop.com",
+          status: "emailed",
+          emailedAt: FRESH,
+          emailTo: "INFO@MyShop.com",
+        },
+        { id: "bozuk", source: "baska" },
+        null,
+      ],
+      contactedEmails: [{ hash: "a".repeat(64), at: FRESH }, { hash: "" }],
+    });
+    expect(parsed.prospects).toHaveLength(1);
+    expect(parsed.prospects[0]).toMatchObject({
+      contactEmail: "info@myshop.com",
+      status: "emailed",
+      score: 70,
+    });
+    expect(parsed.contactedEmails).toEqual([{ hash: "a".repeat(64), at: FRESH }]);
+
+    const last = parseHunterLastRun({
+      ok: true,
+      day: "2026-12-25",
+      found: 30,
+      newCount: 4,
+      emailed: 2,
+      followups: 1,
+      ready: 2,
+      digestSent: true,
+      note: "",
+      ranAt: FRESH,
+    });
+    expect(last).toMatchObject({ ok: true, day: "2026-12-25", newCount: 4, note: null });
+    expect(parseHunterLastRun({ day: "x" })).toBeNull();
+  });
+
+  it("kuyruğu en yeni güne göre sınırlar", () => {
+    const mk = (n: number, day: string): Prospect => ({
+      ...raw({ id: `reddit:${n}` }),
+      foundDay: day,
+      snippet: "",
+      language: "en",
+      score: 60,
+      signals: [],
+      angle: "general",
+      contactEmail: null,
+      contactSource: null,
+      contactSite: null,
+      status: "ready",
+      note: null,
+    });
+    const many = Array.from({ length: 805 }, (_, i) => mk(i, i < 5 ? "2026-12-25" : "2026-12-20"));
+    const trimmed = trimHunterState({ prospects: many, contactedEmails: [] });
+    expect(trimmed.prospects).toHaveLength(800);
+    expect(trimmed.prospects[0]!.foundDay).toBe("2026-12-25");
+  });
+
+  it("çıkış özeti yalnız geçerli özetleri kabul eder; e-posta özeti kararlıdır", async () => {
+    expect(parseOptOutHashes({ hashes: ["a".repeat(64), "kisa", 5, "b".repeat(64)] })).toEqual([
+      "a".repeat(64),
+      "b".repeat(64),
+    ]);
+    expect(parseOptOutHashes(null)).toEqual([]);
+    const a = await hashEmail("Info@MyShop.com");
+    const b = await hashEmail("info@myshop.com");
+    const c = await hashEmail("other@myshop.com");
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+  });
+
+  it("takip yalnız e-posta gitmiş, günü dolmuş ve çıkış yapmamış adaya zamanı gelince gider", async () => {
+    const base: Prospect = {
+      ...raw(),
+      foundDay: "2026-12-20",
+      snippet: "",
+      language: "en",
+      score: 80,
+      signals: [],
+      angle: "general",
+      contactEmail: "info@myshop.com",
+      contactSource: "site",
+      contactSite: "https://myshop.com",
+      status: "emailed",
+      emailedAt: "2026-12-20T08:00:00.000Z",
+      emailTo: "info@myshop.com",
+      followupDueAt: "2026-12-24T08:00:00.000Z",
+      note: null,
+    };
+    const hash = await hashEmail(base.emailTo!);
+    expect(isFollowupDue(base, NOW)).toBe(true);
+    expect(isFollowupDue(base, NOW, new Set([hash]), hash)).toBe(false);
+    expect(isFollowupDue({ ...base, followupSentAt: FRESH }, NOW)).toBe(false);
+    expect(isFollowupDue({ ...base, followupDueAt: "2026-12-30T08:00:00.000Z" }, NOW)).toBe(false);
+    expect(isFollowupDue({ ...base, status: "followup_sent" }, NOW)).toBe(false);
+  });
+});
+
+describe("SSRF koruması", () => {
+  it("özel ve ayrılmış IP'leri engeller", () => {
+    for (const ip of [
+      "127.0.0.1",
+      "10.0.0.5",
+      "172.16.4.2",
+      "192.168.1.1",
+      "169.254.169.254",
+      "::1",
+      "fd00::1",
+      "fe80::1",
+    ]) {
+      expect(isPrivateIp(ip)).toBe(true);
+    }
+    for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700::1111"]) {
+      expect(isPrivateIp(ip)).toBe(false);
+    }
+  });
+
+  it("yerel adres ve dosya şeması reddedilir; herkese açık IP kabul edilir", async () => {
+    expect(await isPublicHttpUrl(new URL("http://127.0.0.1/admin"))).toBe(false);
+    expect(await isPublicHttpUrl(new URL("http://localhost:3000/"))).toBe(false);
+    expect(await isPublicHttpUrl(new URL("file:///etc/passwd"))).toBe(false);
+    expect(await isPublicHttpUrl(new URL("http://[::1]/"))).toBe(false);
+    expect(await isPublicHttpUrl(new URL("https://8.8.8.8/"))).toBe(true);
+  });
+});

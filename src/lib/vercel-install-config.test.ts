@@ -46,17 +46,34 @@ describe("vercel.json", () => {
     ]);
   });
 
-  it("günlük radar tazeleme cron'u bir kez koşar (Hobby tavanı: günde 1)", () => {
-    // Vercel Hobby gerçeği: cron var ama EN SIK günde 1 kez koşar ve saat
-    // ±59 dk sapabilir; başarısız koşu TEKRAR DENENMEZ. Bu yüzden iş
-    // idempotenttir ve uç `CRON_SECRET` yoksa 503 döner (fail-closed).
+  it("günlük radar tazeleme cron'u bir kez koşar; avcı cron'ları günde en fazla bir kez", () => {
+    // Vercel Hobby gerçeği (2026): proje başına 100 cron işi var, HER iş en
+    // sık günde 1 kez koşar ve saat ±59 dk sapabilir; başarısız koşu TEKRAR
+    // DENENMEZ. Aynı yol farklı saatlerle birden çok kez yazılabilir; Vercel
+    // hangi zamanlamanın tetiklendiğini `x-vercel-cron-schedule` ile bildirir.
+    // Bu yüzden işler idempotenttir ve uç `CRON_SECRET` yoksa 503 döner.
     const crons = (config as unknown as { crons?: { path: string; schedule: string }[] }).crons;
     expect(Array.isArray(crons)).toBe(true);
-    expect(crons?.length).toBe(1);
-    expect(crons?.[0]?.path).toBe("/api/cron/radar-refresh");
+    expect(crons!.length).toBeLessThanOrEqual(100);
+
+    const radar = crons!.filter((c) => c.path === "/api/cron/radar-refresh");
+    expect(radar).toHaveLength(1);
     // Saat 6:00 UTC = 09:00 TR: kullanıcı sabah radara baktığında bugünün
     // ürünleri hazır olur (cron koşusu başarısız olursa elle tetiklenebilir).
-    expect(crons?.[0]?.schedule).toBe("0 6 * * *");
+    expect(radar[0]?.schedule).toBe("0 6 * * *");
+
+    // Müşteri Avcısı gün boyu koşar: her kayıt ayrı bir saatte, günde bir kez.
+    const hunter = crons!.filter((c) => c.path === "/api/cron/hunter");
+    expect(hunter.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(hunter.map((c) => c.schedule)).size).toBe(hunter.length);
+    for (const c of hunter) expect(c.schedule).toMatch(/^0 \d{1,2} \* \* \*$/);
+
+    // Tüm kayıtlar: yol / ile başlar, ifade günde en fazla bir kez koşar
+    // (dakika ve saat sabit; kalan alanlar *).
+    for (const c of crons!) {
+      expect(c.path.startsWith("/")).toBe(true);
+      expect(c.schedule).toMatch(/^\d{1,2} \d{1,2} \* \* \*$/);
+    }
   });
 });
 

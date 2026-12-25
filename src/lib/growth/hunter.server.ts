@@ -1,0 +1,923 @@
+/**
+ * BÜYÜME MOTORU — MÜŞTERİ AVCISI (sunucu işleyicisi).
+ *
+ * Günlük cron (`/api/cron/radar-refresh`) bu işi HER GÜN koşar; ayrıca gün
+ * boyunca `/api/cron/hunter` koşar (her 2 saatte bir, Vercel cron) ve günlük
+ * hedefe (varsayılan 95 yeni aday) ulaşana kadar keşfi sürdürür. Elle denemek
+ * için: `GET /api/cron/radar-refresh?job=hunter` (force=1 gün kilidini atlar).
+ *
+ * AKIŞ:
+ *  1. Herkese açık üç kaynaktan (Reddit, Hacker News, Bluesky) yeni paylaşımlar
+ *     paralel çekilir; turlar sayfa/sıralama çeşitlendirir, hepsi tek zaman
+ *     bütçesiyle sınırlıdır. Günlük ilerleme `growth:hunter:day:v1` içinde
+ *     tutulur; hedefe ulaşılmadıysa sonraki koşu kaldığı yerden sürer.
+ *  2. Paylaşımlar niyet puanına göre süzülür ( `hunter.ts` ), bilinen adaylar
+ *     ve eşik altı paylaşımlar elenir.
+ *  3. Seçilen adayların iletişim adresi aranır: önce paylaşımın kendisinde,
+ *     yoksa paylaşımda verilen herkese açık sitede YALNIZ rol adresleri
+ *     (info@, hello@, contact@, sales@, destek@ ...). Site okuması SSRF'e karşı
+ *     korumalıdır (yalnız http/https, özel IP yasak, yönlendirme takip edilmez,
+ *     boyut ve süre sınırlı).
+ *  4. E-posta sağlayıcısı açıksa uygun adaylara kişiye özel kısa e-posta
+ *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 8;
+ *     otomatik gönderim varsayılan AÇIK). Bu e-postalar giriş/makbuz
+ *     e-postalarından AYRI gönderen adresiyle gider (`HUNTER_FROM_EMAIL`,
+ *     varsayılan `merhaba@aroless.tech`). Her e-postada imzalı çıkış bağlantısı
+ *     vardır; çıkış yapan adrese bir daha yazılmaz. Aynı adrese ikinci kez yazılmaz.
+ *  5. Otomatik e-posta almış adaylara 4 gün sonra TEK takip gider.
+ *  6. Sahibe günlük özet e-postası günde EN FAZLA BİR KEZ ve HER GÜN gider:
+ *     ana günlük koşu (06:00) hedef dolmasa da `digest: "always"` ile gönderir;
+ *     gün içi koşular hedefe ulaşılınca ya da 22:00 UTC sonrası gönderir.
+ *     E-posta sağlayıcısı yoksa özet gönderilemez; sonuç ve neden `/health` ve
+ *     cron yanıtında yazılıdır. Ayrıca admin hesabına günde bir kez panel
+ *     bildirimi (`notifications`, type `hunter_daily`) yazılır.
+ *
+ * Hata fırlatmaz; her sorun `notes` / `note` alanında adıyla yazılır.
+ */
+
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import type { SendEmailArgs, SendEmailResult } from "@/lib/email-service";
+import {
+  HUNTER_AUTO_EMAIL_MIN_SCORE,
+  HUNTER_DAY_KEY,
+  HUNTER_DIGEST_LIMIT,
+  HUNTER_FOLLOWUP_DAYS,
+  HUNTER_LAST_RUN_KEY,
+  HUNTER_LOCK_KEY,
+  HUNTER_MAX_ROUNDS,
+  HUNTER_OPTOUT_KEY,
+  HUNTER_SOURCE_LABEL,
+  HUNTER_STATE_KEY,
+  buildHunterRequests,
+  buildProspect,
+  composeFollowup,
+  composeOutreach,
+  extractBusinessEmails,
+  extractEmailFromText,
+  extractExternalLinks,
+  hashEmail,
+  hunterDailyEmailLimit,
+  hunterDailyTarget,
+  hunterFromEmail,
+  hunterOutreachEnabled,
+  hunterRecipient,
+  hunterSenderName,
+  isFollowupDue,
+  parseHunterDayState,
+  parseHunterLastRun,
+  parseHunterPayload,
+  parseHunterState,
+  parseOptOutHashes,
+  selectNewProspects,
+  trimHunterState,
+  type HunterDayState,
+  type HunterMessage,
+  type HunterRequest,
+  type HunterSource,
+  type Prospect,
+  type RawProspect,
+} from "./hunter";
+import {
+  buildHunterDigestEmail,
+  buildMailtoUrl,
+  buildProspectEmail,
+  type HunterDigestItem,
+} from "./hunter-email";
+import { readGrowthState, writeGrowthState } from "./growth-state.server";
+import {
+  normalizeEmail,
+  signUnsubscribeToken,
+  unsubscribeSecret,
+  unsubscribeUrl,
+} from "./unsubscribe";
+
+/** Tek keşif turu için toplam süre bütçesi (paralel koşarlar). */
+const DISCOVERY_BUDGET_MS = 25_000;
+/** İletişim sayfası okumaları için toplam bütçe. */
+const ENRICH_BUDGET_MS = 16_000;
+/** Tek site okuması için süre sınırı. */
+const ENRICH_PER_SITE_MS = 5_000;
+/** Bir turda okunacak en fazla herkese açık site. */
+const ENRICH_MAX_SITES = 12;
+/** Koşu kilidinin ömrü: bu süre içinde ikinci koşu beklemeden çıkar. */
+const LOCK_TTL_MS = 6 * 60_000;
+/** Ayrı cron koşusunun varsayılan toplam süre bütçesi (Vercel tavanı 300 sn). */
+const DEFAULT_RUN_BUDGET_MS = 240_000;
+/** Tek e-posta gönderimi için bekleme sınırı (email-service içinde 10 sn var). */
+const SEND_TIMEOUT_MS = 12_000;
+/** Bir koşuda gönderilecek en fazla takip. */
+const FOLLOWUP_LIMIT = 10;
+/** Okunacak en fazla site boyutu (karakter). */
+const PAGE_MAX_CHARS = 120_000;
+const PAGE_MAX_BYTES = 400_000;
+const USER_AGENT = "aroless-customer-hunter/1.0 (+https://aroless.tech)";
+
+export type HunterRunOptions = {
+  now?: number;
+  baseUrl?: string;
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  /** Test için enjekte edilebilir gönderici; varsayılan `trySendEmail`. */
+  sendEmail?: (args: SendEmailArgs) => Promise<SendEmailResult>;
+  /** Aynı gün ikinci kez gerçek koşu (elle test). */
+  force?: boolean;
+  /** Günlük özet ne zaman gönderilsin: "auto" (hedef/gün sonu), "always" (ilk koşu), "never". */
+  digest?: "auto" | "always" | "never";
+  /** Koşunun toplam süre bütçesi (ms). */
+  timeBudgetMs?: number;
+};
+
+export type HunterRunResult = {
+  ok: boolean;
+  day: string;
+  alreadyRanToday: boolean;
+  found: number;
+  newCount: number;
+  emailed: number;
+  followups: number;
+  ready: number;
+  digestSent: boolean;
+  notes: string[];
+  note: string | null;
+  /** Bugün toplam bulunan yeni aday. */
+  dayCount: number;
+  /** Bugünkü hedef. */
+  target: number;
+  /** Günlük hedefe ulaşıldı mı? */
+  targetReached: boolean;
+  /** Bu koşuda tamamlanan keşif turu sayısı. */
+  rounds: number;
+  /** Başka bir koşu sürüyordu, iş yapılmadı. */
+  busy?: boolean;
+};
+
+function defaultBaseUrl(env: Record<string, string | undefined>): string {
+  return (
+    env["APP_URL"] ??
+    env["PUBLIC_APP_URL"] ??
+    env["VITE_APP_URL"] ??
+    "https://aroless.tech"
+  ).trim();
+}
+
+function short(err: unknown, max = 120): string {
+  const text =
+    err instanceof Error ? err.message : typeof err === "string" ? err : "bilinmeyen hata";
+  return text.replace(/\s+/g, " ").trim().slice(0, max) || "bilinmeyen hata";
+}
+
+function localEmailConfigured(env: Record<string, string | undefined>): boolean {
+  const resend = ["RESEND_API_KEY", "RESEND_API_KEY_2", "RESEND_API_KEY_3"].some((k) =>
+    Boolean(String(env[k] ?? "").trim()),
+  );
+  if (resend) return true;
+  return Boolean(
+    String(env["AWS_ACCESS_KEY_ID"] ?? "").trim() &&
+    String(env["AWS_SECRET_ACCESS_KEY"] ?? "").trim(),
+  );
+}
+
+async function sendWithTimeout(
+  send: (args: SendEmailArgs) => Promise<SendEmailResult>,
+  args: SendEmailArgs,
+): Promise<SendEmailResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      send(args),
+      new Promise<SendEmailResult>((resolve) => {
+        timer = setTimeout(() => resolve({ sent: false, reason: "send_timeout" }), SEND_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (err) {
+    return { sent: false, reason: short(err, 60) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/* --------------------------------------------------------- Kaynak çekimi */
+
+async function fetchJson(
+  fetchImpl: typeof fetch,
+  req: HunterRequest,
+  timeoutMs: number,
+): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
+  try {
+    const res = await fetchImpl(req.url, {
+      method: "GET",
+      headers: { Accept: "application/json, text/plain;q=0.9", ...(req.headers ?? {}) },
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw new Error("timeout");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---------------------------------------------------- Güvenli sayfa okuma */
+
+/** Özel / ayrılmış IP mi? (SSRF koruması) */
+export function isPrivateIp(ip: string): boolean {
+  const v = ip.trim().toLowerCase();
+  const kind = isIP(v);
+  if (kind === 4) {
+    const p = v.split(".").map((n) => Number(n));
+    if (p.length !== 4 || p.some((n) => !Number.isFinite(n))) return true;
+    const [a, b] = p as [number, number, number, number];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (kind === 6) {
+    return (
+      v === "::" ||
+      v === "::1" ||
+      v.startsWith("fc") ||
+      v.startsWith("fd") ||
+      v.startsWith("fe80") ||
+      v.startsWith("::ffff:") ||
+      v.startsWith("ff")
+    );
+  }
+  return true;
+}
+
+/** Herkese açık http(s) adresi mi? DNS sonucu da kontrol edilir. */
+export async function isPublicHttpUrl(url: URL): Promise<boolean> {
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (url.username || url.password) return false;
+  if (url.port && !["80", "443", "8080", "8443"].includes(url.port)) return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+    return false;
+  }
+  if (isIP(host)) return !isPrivateIp(host);
+  try {
+    const results = await lookup(host, { all: true, verbatim: true });
+    if (results.length === 0) return false;
+    return results.every((r) => !isPrivateIp(r.address));
+  } catch {
+    return false;
+  }
+}
+
+async function fetchPageBusinessEmails(
+  fetchImpl: typeof fetch,
+  rawUrl: string,
+  timeoutMs: number,
+): Promise<string[]> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return [];
+  }
+  if (!(await isPublicHttpUrl(url))) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
+  try {
+    const res = await fetchImpl(url.toString(), {
+      method: "GET",
+      redirect: "manual",
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html, text/plain;q=0.8" },
+      signal: controller.signal,
+    });
+    if (res.status < 200 || res.status >= 300) return [];
+    const len = Number(res.headers.get("content-length") ?? "");
+    if (Number.isFinite(len) && len > PAGE_MAX_BYTES) return [];
+    const text = (await res.text()).slice(0, PAGE_MAX_CHARS);
+    return extractBusinessEmails(text).slice(0, 2);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ------------------------------------------------------------ İşleyici */
+
+type Contact = {
+  email: string | null;
+  source: "post" | "site" | null;
+  site: string | null;
+};
+
+async function enrichContacts(
+  candidates: readonly (RawProspect & { score: number })[],
+  fetchImpl: typeof fetch,
+): Promise<Map<string, Contact>> {
+  const out = new Map<string, Contact>();
+  const tasks: { id: string; site: string }[] = [];
+  for (const c of candidates) {
+    const direct = extractEmailFromText(`${c.title}\n${c.text}`);
+    if (direct) {
+      out.set(c.id, { email: direct, source: "post", site: null });
+      continue;
+    }
+    out.set(c.id, { email: null, source: null, site: null });
+    const link = extractExternalLinks(c.text)[0];
+    if (link && tasks.length < ENRICH_MAX_SITES) tasks.push({ id: c.id, site: link });
+  }
+  if (tasks.length === 0) return out;
+  const deadline = Date.now() + ENRICH_BUDGET_MS;
+  await Promise.all(
+    tasks.map(async ({ id, site }) => {
+      const remaining = deadline - Date.now();
+      if (remaining < 800) return;
+      const emails = await fetchPageBusinessEmails(
+        fetchImpl,
+        site,
+        Math.min(ENRICH_PER_SITE_MS, remaining),
+      );
+      if (emails.length > 0) out.set(id, { email: emails[0]!, source: "site", site });
+    }),
+  );
+  return out;
+}
+
+/**
+ * Admin hesabına günlük Müşteri Avcısı bildirimi yazar (`notifications`,
+ * type: hunter_daily). Hata fırlatmaz; admin yoksa ya da tablo yazılamazsa false.
+ */
+async function notifyHunterAdmins(args: {
+  day: string;
+  scanned: number;
+  newCount: number;
+  emailed: number;
+  ready: number;
+  target: number;
+  targetReached: boolean;
+}): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: admins, error } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    if (error) return false;
+    const ids = [
+      ...new Set(
+        ((admins ?? []) as { user_id?: string }[])
+          .map((a) => a.user_id)
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    if (ids.length === 0) return false;
+    const title = args.targetReached
+      ? `Müşteri Avcısı: ${args.newCount} yeni aday (hedef ${args.target} doldu)`
+      : `Müşteri Avcısı: bugün ${args.newCount}/${args.target} aday`;
+    const body = `${args.scanned} paylaşım tarandı; ${args.newCount} yeni aday seçildi, ${args.emailed} adaya otomatik e-posta gitti, ${args.ready} aday yanıt bekliyor.`;
+    const { error: insertError } = await supabaseAdmin.from("notifications").insert(
+      ids.map((id) => ({
+        user_id: id,
+        type: "hunter_daily",
+        title,
+        body,
+        data: {
+          day: args.day,
+          newCount: args.newCount,
+          target: args.target,
+          emailed: args.emailed,
+          ready: args.ready,
+          targetReached: args.targetReached,
+        },
+      })) as never,
+    );
+    return !insertError;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Günlük müşteri avcısı işi. Gün boyunca birden çok kez çağrılabilir: günlük
+ * hedefe (varsayılan 95 yeni aday) ulaşılana kadar keşif sürer. Hedef dolduysa,
+ * özet gönderildiyse ve takip bekleyen yoksa (force yokken) hiçbir şey yapmaz.
+ */
+export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<HunterRunResult> {
+  const env = opts.env ?? process.env;
+  const now = opts.now ?? Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const baseUrl =
+    (opts.baseUrl ?? defaultBaseUrl(env)).trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const sendEmail =
+    opts.sendEmail ??
+    (async (args: SendEmailArgs) => {
+      const { trySendEmail } = await import("@/lib/email-service");
+      return trySendEmail(args);
+    });
+  const recipient = hunterRecipient(env);
+  const dailyLimit = hunterDailyEmailLimit(env);
+  const outreachEnabled = hunterOutreachEnabled(env);
+  const senderName = hunterSenderName(env);
+  // Otomatik e-postalar giriş/makbuz e-postalarından AYRI gönderen adresiyle gider.
+  const outreachFrom = hunterFromEmail(env, senderName);
+  const emailConfigured = localEmailConfigured(env);
+  const secret = unsubscribeSecret(env);
+  const target = hunterDailyTarget(env);
+  const digestMode = opts.digest ?? "auto";
+  const budgetMs = Math.max(5_000, opts.timeBudgetMs ?? DEFAULT_RUN_BUDGET_MS);
+  const deadline = Date.now() + budgetMs;
+
+  const notes: string[] = [];
+  const result: HunterRunResult = {
+    ok: false,
+    day,
+    alreadyRanToday: false,
+    found: 0,
+    newCount: 0,
+    emailed: 0,
+    followups: 0,
+    ready: 0,
+    digestSent: false,
+    notes,
+    note: null,
+    dayCount: 0,
+    target,
+    targetReached: false,
+    rounds: 0,
+  };
+
+  let dayState: HunterDayState = {
+    day,
+    scanned: 0,
+    newCount: 0,
+    emailed: 0,
+    followups: 0,
+    rounds: 0,
+    digestSent: false,
+    notified: false,
+  };
+
+  const persistLastRun = async (): Promise<void> => {
+    result.note = notes.length > 0 ? notes.join(" ").slice(0, 400) : null;
+    const payload = {
+      ok: result.ok,
+      day,
+      found: result.found,
+      newCount: result.newCount,
+      emailed: result.emailed,
+      followups: result.followups,
+      ready: result.ready,
+      digestSent: result.digestSent,
+      note: result.note,
+      ranAt: new Date(now).toISOString(),
+      dayCount: dayState.newCount,
+      target,
+    };
+    try {
+      await writeGrowthState(HUNTER_LAST_RUN_KEY, payload);
+    } catch {
+      /* teşhis kaydı yazılamazsa iş sonucu değişmez */
+    }
+  };
+  const persistDay = async (): Promise<void> => {
+    try {
+      await writeGrowthState(HUNTER_DAY_KEY, dayState);
+    } catch {
+      /* günlük ilerleme yazılamazsa gün kilidi sonraki koşuda yeniden okunur */
+    }
+  };
+
+  // 0) Durum, çıkış listesi, günlük ilerleme (sırayla: aynı tablodan kısa okumalar).
+  const stateRaw = await readGrowthState<unknown>(HUNTER_STATE_KEY);
+  const optOutRaw = await readGrowthState<unknown>(HUNTER_OPTOUT_KEY);
+  const dayRaw = await readGrowthState<unknown>(HUNTER_DAY_KEY);
+  const last = parseHunterLastRun(await readGrowthState<unknown>(HUNTER_LAST_RUN_KEY));
+  let nextState = parseHunterState(stateRaw);
+  const optOuts = new Set(parseOptOutHashes(optOutRaw));
+  dayState = parseHunterDayState(dayRaw, day);
+  result.dayCount = dayState.newCount;
+  result.targetReached = dayState.newCount >= target;
+
+  const hourUtc = new Date(now).getUTCHours();
+  const digestTimeReached = digestMode === "always" || (digestMode === "auto" && hourUtc >= 22);
+  const needsDiscovery = dayState.newCount < target;
+  const needsDigest =
+    emailConfigured &&
+    digestMode !== "never" &&
+    !dayState.digestSent &&
+    (digestTimeReached || result.targetReached || opts.force === true);
+  const maybeFollowups = nextState.prospects.some(
+    (p) =>
+      p.status === "emailed" &&
+      Boolean(p.emailTo) &&
+      Boolean(p.followupDueAt) &&
+      Date.parse(p.followupDueAt!) <= now,
+  );
+
+  if (
+    !opts.force &&
+    last &&
+    last.day === day &&
+    !needsDiscovery &&
+    !needsDigest &&
+    !maybeFollowups
+  ) {
+    result.ok = last.ok;
+    result.alreadyRanToday = true;
+    result.found = last.found;
+    result.newCount = last.newCount;
+    result.emailed = last.emailed;
+    result.followups = last.followups;
+    result.ready = last.ready;
+    result.digestSent = last.digestSent;
+    result.note = last.note;
+    return result;
+  }
+
+  // 0b) Koşu kilidi: aynı anda iki koşu (ana iş + ayrı cron) çakışırsa biri çıkar.
+  const lockToken = `${now}:${Math.random().toString(36).slice(2, 10)}`;
+  let lockAcquired = false;
+  try {
+    await writeGrowthState(HUNTER_LOCK_KEY, { token: lockToken, until: now + LOCK_TTL_MS });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const seen = await readGrowthState<{ token?: string; until?: number }>(HUNTER_LOCK_KEY);
+    const until = Number(seen?.until ?? 0);
+    lockAcquired = seen?.token === lockToken || !(until > now);
+  } catch {
+    lockAcquired = true;
+  }
+  if (!lockAcquired) {
+    result.busy = true;
+    result.ok = last?.ok ?? false;
+    result.note = "Başka bir Müşteri Avcısı koşusu sürüyor; bu koşu atlandı.";
+    return result;
+  }
+
+  try {
+    // 1) Keşif: hedefe ulaşana ya da tur/süre bitene kadar turlar.
+    let okResponsesTotal = 0;
+    const failNotes = new Set<string>();
+    let rounds = 0;
+
+    for (let round = 0; round < HUNTER_MAX_ROUNDS; round += 1) {
+      if (dayState.newCount >= target) break;
+      const remainingBudget = deadline - Date.now();
+      if (remainingBudget < 6_000) break;
+      const requests = buildHunterRequests(round);
+      const discoveryDeadline =
+        Date.now() + Math.min(DISCOVERY_BUDGET_MS, Math.max(2_000, remainingBudget - 2_000));
+      const settled = await Promise.allSettled(
+        requests.map(async (req) => {
+          const remaining = discoveryDeadline - Date.now();
+          if (remaining < 500) throw new Error("timeout");
+          const json = await fetchJson(fetchImpl, req, remaining);
+          return { req, items: parseHunterPayload(req.source, json) };
+        }),
+      );
+
+      const rawAll: RawProspect[] = [];
+      let okResponses = 0;
+      const failures: Record<HunterSource, string[]> = {
+        reddit: [],
+        hackernews: [],
+        bluesky: [],
+      };
+      for (let i = 0; i < settled.length; i += 1) {
+        const req = requests[i]!;
+        const s = settled[i]!;
+        if (s.status === "fulfilled") {
+          okResponses += 1;
+          rawAll.push(...s.value.items);
+        } else {
+          failures[req.source].push(short(s.reason, 60));
+        }
+      }
+      okResponsesTotal += okResponses;
+      for (const source of ["reddit", "hackernews", "bluesky"] as HunterSource[]) {
+        const errs = failures[source];
+        if (errs.length === 0) continue;
+        const unique = Array.from(new Set(errs)).slice(0, 2).join(", ");
+        failNotes.add(
+          `${HUNTER_SOURCE_LABEL[source]}: ${errs.length} istek başarısız (${unique}).`,
+        );
+      }
+      result.found += rawAll.length;
+      dayState.scanned += rawAll.length;
+      dayState.rounds += 1;
+      rounds += 1;
+
+      if (okResponses === 0) {
+        if (round === 0) break;
+        continue;
+      }
+
+      const remainingTarget = Math.max(0, target - dayState.newCount);
+      const selected = selectNewProspects(rawAll, nextState, now, remainingTarget);
+      if (selected.length > 0) {
+        const contacts = await enrichContacts(selected, fetchImpl);
+        const fresh: Prospect[] = selected.map((raw) => {
+          const contact = contacts.get(raw.id) ?? { email: null, source: null, site: null };
+          const prospect = buildProspect(
+            raw,
+            { score: raw.score, signals: raw.signals, angle: raw.angle, language: raw.language },
+            contact,
+            day,
+          );
+          prospect.status = "ready";
+          return prospect;
+        });
+        nextState = trimHunterState({
+          prospects: [...fresh, ...nextState.prospects],
+          contactedEmails: nextState.contactedEmails,
+        });
+        dayState.newCount += fresh.length;
+        result.newCount += fresh.length;
+        result.dayCount = dayState.newCount;
+        result.targetReached = dayState.newCount >= target;
+        const saved = await writeGrowthState(HUNTER_STATE_KEY, nextState);
+        if (!saved) {
+          notes.push(
+            "Aday kuyruğu yazılamadı (growth_state tablosu yok ya da Supabase yapılandırılmadı); gönderim yapılmadı.",
+          );
+          await persistDay();
+          await persistLastRun();
+          return result;
+        }
+        await persistDay();
+      }
+
+      if (round === 0 && rawAll.length === 0) break;
+      if (Date.now() > deadline - 4_000) break;
+    }
+
+    result.rounds = rounds;
+    result.dayCount = dayState.newCount;
+    result.targetReached = dayState.newCount >= target;
+    for (const n of failNotes) notes.push(n);
+    if (okResponsesTotal === 0) {
+      notes.push("Hiçbir kaynaktan yanıt alınamadı; sonraki koşuda tekrar denenecek.");
+    }
+
+    const updateProspect = (id: string, patch: Partial<Prospect>): void => {
+      nextState = {
+        ...nextState,
+        prospects: nextState.prospects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      };
+    };
+
+    const tokenFor = async (email: string): Promise<string | null> => {
+      if (!secret) return null;
+      try {
+        return await signUnsubscribeToken(email, secret);
+      } catch {
+        return null;
+      }
+    };
+    const unsubscribeFor = async (email: string, token: string): Promise<string> =>
+      unsubscribeUrl(baseUrl, email, token);
+
+    // 2) Otomatik ilk e-postalar (bugünün yüksek puanlı, iletişimi bulunan adayları).
+    const contactedHashes = new Set(nextState.contactedEmails.map((c) => c.hash));
+    const sentTodayBefore = nextState.contactedEmails.filter(
+      (c) => c.at.slice(0, 10) === day,
+    ).length;
+    const capacity = Math.max(0, dailyLimit - sentTodayBefore);
+    if (!outreachEnabled) {
+      notes.push(
+        "Otomatik gönderim kapalı (HUNTER_OUTREACH=off): adaylar yalnız özet e-postasında hazır.",
+      );
+    } else if (!emailConfigured) {
+      notes.push(
+        "E-posta sağlayıcısı tanımlı değil (RESEND_API_KEY / AWS SES): otomatik gönderim ve özet e-postası yapılamadı.",
+      );
+    } else if (!secret) {
+      notes.push(
+        "Çıkış bağlantısı imzalanamıyor (UNSUBSCRIBE_SECRET / CRON_SECRET yok): otomatik gönderim yapılmadı.",
+      );
+    }
+
+    if (outreachEnabled && emailConfigured && secret && capacity > 0) {
+      const eligible: Prospect[] = [];
+      for (const p of nextState.prospects) {
+        if (eligible.length >= capacity) break;
+        if (p.status !== "ready" || !p.contactEmail) continue;
+        if (p.foundDay !== day) continue;
+        if (p.score < HUNTER_AUTO_EMAIL_MIN_SCORE) continue;
+        const hash = await hashEmail(p.contactEmail);
+        if (optOuts.has(hash) || contactedHashes.has(hash)) continue;
+        eligible.push(p);
+      }
+
+      await Promise.all(
+        eligible.map(async (p) => {
+          const email = p.contactEmail!;
+          const token = await tokenFor(email);
+          if (!token) return;
+          const unsub = await unsubscribeFor(email, token);
+          const message = composeOutreach(p, {
+            baseUrl,
+            senderName,
+            forEmail: true,
+            unsubscribeUrl: unsub,
+          });
+          const mail = buildProspectEmail(message);
+          const res = await sendWithTimeout(sendEmail, {
+            to: email,
+            from: outreachFrom,
+            subject: mail.subject,
+            html: mail.html,
+            text: mail.text,
+          });
+          const hash = await hashEmail(email);
+          if (res.sent) {
+            const at = new Date(now).toISOString();
+            updateProspect(p.id, {
+              status: "emailed",
+              emailedAt: at,
+              emailTo: email,
+              followupDueAt: new Date(now + HUNTER_FOLLOWUP_DAYS * 86_400_000).toISOString(),
+              note: null,
+            });
+            nextState = {
+              ...nextState,
+              contactedEmails: [...nextState.contactedEmails, { hash, at }],
+            };
+            contactedHashes.add(hash);
+            result.emailed += 1;
+          } else {
+            updateProspect(p.id, {
+              note: `Otomatik e-posta gönderilemedi (${res.reason ?? "bilinmeyen hata"}).`,
+            });
+          }
+        }),
+      );
+      dayState.emailed += result.emailed;
+    }
+
+    // 3) Takipler (otomatik e-posta almış, 4 günü dolmuş, çıkış yapmamış adaylar).
+    if (emailConfigured && secret && outreachEnabled) {
+      const dueList: Prospect[] = [];
+      for (const p of nextState.prospects) {
+        if (dueList.length >= FOLLOWUP_LIMIT) break;
+        if (p.status !== "emailed" || !p.emailTo) continue;
+        const hash = await hashEmail(p.emailTo);
+        if (!isFollowupDue(p, now, optOuts, hash)) continue;
+        dueList.push(p);
+      }
+      await Promise.all(
+        dueList.map(async (p) => {
+          const email = p.emailTo!;
+          const token = await tokenFor(email);
+          if (!token) return;
+          const unsub = await unsubscribeFor(email, token);
+          const message = composeFollowup(p, {
+            baseUrl,
+            senderName,
+            forEmail: true,
+            unsubscribeUrl: unsub,
+          });
+          const mail = buildProspectEmail(message);
+          const res = await sendWithTimeout(sendEmail, {
+            to: email,
+            from: outreachFrom,
+            subject: mail.subject,
+            html: mail.html,
+            text: mail.text,
+          });
+          if (res.sent) {
+            updateProspect(p.id, {
+              status: "followup_sent",
+              followupSentAt: new Date(now).toISOString(),
+            });
+            result.followups += 1;
+          } else {
+            updateProspect(p.id, {
+              note: `Takip e-postası gönderilemedi (${res.reason ?? "bilinmeyen hata"}).`,
+            });
+          }
+        }),
+      );
+      dayState.followups += result.followups;
+    }
+
+    const savedAfter = await writeGrowthState(HUNTER_STATE_KEY, nextState);
+    if (!savedAfter) notes.push("Gönderim sonrası aday durumu kaydedilemedi; tekrar riski var.");
+
+    result.ready = nextState.prospects.filter(
+      (p) => p.foundDay === day && (p.status === "ready" || p.status === "new"),
+    ).length;
+
+    // 4) Sahibe günlük özet e-postası: günde EN FAZLA BİR KEZ (hedef/gün sonu).
+    const digestWanted =
+      emailConfigured &&
+      digestMode !== "never" &&
+      !dayState.digestSent &&
+      (digestTimeReached || result.targetReached || opts.force === true);
+    if (digestWanted) {
+      const todayProspects = nextState.prospects
+        .filter((p) => p.foundDay === day)
+        .sort((a, b) => b.score - a.score);
+      const items: HunterDigestItem[] = [];
+      for (const p of todayProspects.slice(0, HUNTER_DIGEST_LIMIT)) {
+        const email = p.contactEmail;
+        let message: HunterMessage;
+        let mailtoUrl: string | null = null;
+        if (email && secret) {
+          const token = await tokenFor(email);
+          const unsub = token ? await unsubscribeFor(email, token) : undefined;
+          message = composeOutreach(p, {
+            baseUrl,
+            senderName,
+            forEmail: true,
+            unsubscribeUrl: unsub,
+          });
+          if (p.status === "ready") mailtoUrl = buildMailtoUrl(email, message);
+        } else {
+          message = composeOutreach(p, { baseUrl, senderName });
+        }
+        items.push({ prospect: p, message, mailtoUrl });
+      }
+      const followupsSent = nextState.prospects
+        .filter((p) => p.followupSentAt && p.followupSentAt.slice(0, 10) === day)
+        .map((p) => ({ title: p.title, email: p.emailTo ?? p.contactEmail ?? "", url: p.url }));
+      const digest = buildHunterDigestEmail({
+        day,
+        baseUrl,
+        found: dayState.scanned,
+        newCount: dayState.newCount,
+        emailed: dayState.emailed,
+        followups: dayState.followups,
+        ready: result.ready,
+        items,
+        followupsSent,
+        notes: [...notes],
+        dailyLimit,
+        outreachEnabled,
+      });
+      const sent = await sendWithTimeout(sendEmail, {
+        to: recipient,
+        subject: digest.subject,
+        html: digest.html,
+        text: digest.text,
+      });
+      if (sent.sent) {
+        result.digestSent = true;
+        dayState.digestSent = true;
+      } else {
+        notes.push(`Günlük özet e-postası gönderilemedi (${sent.reason ?? "bilinmeyen hata"}).`);
+      }
+    } else if (!emailConfigured && digestMode !== "never") {
+      notes.push("E-posta sağlayıcısı tanımlı değil: günlük özet e-postası gönderilemedi.");
+    }
+
+    // 5) Admin paneline günlük bildirim (günde en fazla bir kez; e-posta gerekmez).
+    const notifyWanted =
+      !dayState.notified &&
+      (result.targetReached || result.digestSent || digestTimeReached || opts.force === true);
+    if (notifyWanted) {
+      const notified = await notifyHunterAdmins({
+        day,
+        scanned: dayState.scanned,
+        newCount: dayState.newCount,
+        emailed: dayState.emailed,
+        ready: result.ready,
+        target,
+        targetReached: result.targetReached,
+      });
+      if (notified) dayState.notified = true;
+    }
+
+    result.ok = okResponsesTotal > 0 && emailConfigured && (!digestWanted || result.digestSent);
+    await persistDay();
+    await persistLastRun();
+    return result;
+  } finally {
+    try {
+      await writeGrowthState(HUNTER_LOCK_KEY, { token: "", until: 0 });
+    } catch {
+      /* kilit temizlenemezse TTL sonunda düşer */
+    }
+  }
+}
+
+/**
+ * Çıkış (unsubscribe) kaydı: e-postanın yalnız SHA-256 özeti saklanır.
+ * `/api/unsubscribe` çağırır; hata fırlatmaz.
+ */
+export async function recordHunterOptOut(email: string): Promise<boolean> {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return false;
+  try {
+    const hash = await hashEmail(normalized);
+    const hashes = parseOptOutHashes(await readGrowthState<unknown>(HUNTER_OPTOUT_KEY));
+    if (hashes.includes(hash)) return true;
+    return await writeGrowthState(HUNTER_OPTOUT_KEY, { hashes: [...hashes, hash].slice(-2000) });
+  } catch {
+    return false;
+  }
+}

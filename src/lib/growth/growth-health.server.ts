@@ -36,6 +36,12 @@
  *                          (lastRun: gün, gönderim oldu mu, AI kullanıldı mı).
  *                          Mail gelmediyse neden `note` alanında yazar; notdaki
  *                          e-posta adresleri ve sır değerleri maskelenir.
+ *  - hunter              : Müşteri Avcısı (günlük müşteri adayı bulma): bugünkü
+ *                          ve toplam aday sayısı (prospectsToday/prospectsTotal),
+ *                          bugün otomatik e-posta giden aday sayısı (emailedToday),
+ *                          elle yanıt bekleyen aday sayısı (readyToday) ve son
+ *                          koşunun özeti (bulunan, seçilen, gönderilen, takip,
+ *                          özet e-postası gitti mi). E-posta yoksa neden `note`.
  *
  * Hata fırlatmaz. Tablo/sütun yoksa (migration bekliyor) veya Supabase yoksa
  * `ok: false` + `note` döner; /health yine 200 verir, neden ADIYLA yazılır.
@@ -62,6 +68,12 @@ import {
   parseDailyProductLastRun,
   sentToday,
 } from "./daily-product";
+import {
+  HUNTER_LAST_RUN_KEY,
+  HUNTER_STATE_KEY,
+  parseHunterLastRun,
+  parseHunterState,
+} from "./hunter";
 import {
   INSTAGRAM_TOKEN_ISSUED_AT_ENV,
   INSTAGRAM_TOKEN_STATE_KEY,
@@ -183,6 +195,30 @@ export type GrowthHealth = {
       ranAt: string | null;
     } | null;
     /** Mail gelmediyse neden (son koşunun notu) ya da durum okuma hatası. */
+    note: string | null;
+  };
+  hunter: {
+    ok: boolean;
+    /** Bugün bulunan aday sayısı. */
+    prospectsToday: number | null;
+    /** Kuyruktaki toplam aday sayısı. */
+    prospectsTotal: number | null;
+    /** Bugün otomatik e-posta gönderilen aday sayısı. */
+    emailedToday: number | null;
+    /** Bugün bulunup elle yanıt bekleyen aday sayısı. */
+    readyToday: number | null;
+    /** Son koşu özeti. */
+    lastRun: {
+      day: string;
+      found: number;
+      newCount: number;
+      emailed: number;
+      followups: number;
+      ready: number;
+      digestSent: boolean;
+      ranAt: string | null;
+    } | null;
+    /** Özet gönderilemediyse ya da durum okuma hatası varsa nedeni. */
     note: string | null;
   };
   note: string | null;
@@ -395,6 +431,15 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       lastRun: null,
       note: null,
     },
+    hunter: {
+      ok: false,
+      prospectsToday: null,
+      prospectsTotal: null,
+      emailedToday: null,
+      readyToday: null,
+      lastRun: null,
+      note: null,
+    },
     note: null,
   };
   out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
@@ -414,6 +459,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     out.note = `Supabase istemcisi kurulamadı: ${short(err)}`;
     socialReadNote = `Supabase istemcisi kurulamadığı için sosyal durum okunamadı: ${short(err)}`;
     out.dailyProduct.note = `Supabase istemcisi kurulamadığı için günlük ürün durumu okunamadı: ${short(err)}`;
+    out.hunter.note = `Supabase istemcisi kurulamadığı için Müşteri Avcısı durumu okunamadı: ${short(err)}`;
     syncSocialNote();
     return out;
   }
@@ -426,6 +472,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     out.seo.note = out.seo.searchConsole.note ?? out.seo.indexNow.note;
     socialReadNote = "Supabase yapılandırılmadığı için sosyal durum okunamadı.";
     out.dailyProduct.note = "Supabase yapılandırılmadığı için günlük ürün durumu okunamadı.";
+    out.hunter.note = "Supabase yapılandırılmadığı için Müşteri Avcısı durumu okunamadı.";
     syncSocialNote();
     return out;
   }
@@ -493,6 +540,8 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
           INSTAGRAM_TOKEN_STATE_KEY,
           DAILY_PRODUCT_STATE_KEY,
           DAILY_PRODUCT_LAST_RUN_KEY,
+          HUNTER_STATE_KEY,
+          HUNTER_LAST_RUN_KEY,
         ]),
     ]);
 
@@ -502,6 +551,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       if (out.seo.indexNow.configured) out.seo.indexNow.note = seoNote;
       socialReadNote = `Sosyal durum okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
       out.dailyProduct.note = `Günlük ürün durumu okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
+      out.hunter.note = `Müşteri Avcısı durumu okunamadı (growth_state migration uygulandı mı?): ${short(seoRows.error.message)}`;
     } else {
       const byKey = new Map<string, unknown>();
       for (const row of (seoRows.data ?? []) as { key: string | null; payload: unknown }[]) {
@@ -575,6 +625,42 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
         out.dailyProduct.ok = true;
         out.dailyProduct.note = null;
       }
+
+      // Müşteri Avcısı: bugünkü adaylar, bugün gönderilenler ve son koşu özeti.
+      const hunterState = parseHunterState(byKey.get(HUNTER_STATE_KEY));
+      const hunterLast = parseHunterLastRun(byKey.get(HUNTER_LAST_RUN_KEY));
+      out.hunter.prospectsTotal = hunterState.prospects.length;
+      out.hunter.prospectsToday = hunterState.prospects.filter((p) => p.foundDay === today).length;
+      out.hunter.emailedToday = hunterState.prospects.filter(
+        (p) => (p.emailedAt ?? "").slice(0, 10) === today,
+      ).length;
+      out.hunter.readyToday = hunterState.prospects.filter(
+        (p) => p.foundDay === today && (p.status === "ready" || p.status === "new"),
+      ).length;
+      out.hunter.lastRun = hunterLast
+        ? {
+            day: hunterLast.day,
+            found: hunterLast.found,
+            newCount: hunterLast.newCount,
+            emailed: hunterLast.emailed,
+            followups: hunterLast.followups,
+            ready: hunterLast.ready,
+            digestSent: hunterLast.digestSent,
+            ranAt: hunterLast.ranAt,
+          }
+        : null;
+      if (hunterLast) {
+        out.hunter.ok = hunterLast.ok;
+        out.hunter.note = hunterLast.note
+          ? safeDailyNote(hunterLast.note, env)
+          : hunterLast.ok
+            ? null
+            : "Son koşuda Müşteri Avcısı özeti tamamlanamadı; neden kaydedilmedi.";
+      } else {
+        out.hunter.ok = true;
+        out.hunter.note =
+          "Henüz Müşteri Avcısı işi çalışmadı; sonuç ilk koşudan sonra burada görünür.";
+      }
     }
 
     if (radar.error) {
@@ -596,6 +682,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     out.note = `Büyüme motoru durumu okunamadı: ${short(err)}`;
     socialReadNote = `Sosyal durum okunamadı: ${short(err)}`;
     out.dailyProduct.note = `Günlük ürün durumu okunamadı: ${short(err)}`;
+    out.hunter.note = `Müşteri Avcısı durumu okunamadı: ${short(err)}`;
     syncSocialNote();
     return out;
   }
@@ -608,6 +695,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
     out.radar.note === null &&
     out.seo.ok &&
     out.social.ok &&
-    out.dailyProduct.ok;
+    out.dailyProduct.ok &&
+    out.hunter.ok;
   return out;
 }

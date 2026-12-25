@@ -31,6 +31,8 @@ export type SendEmailArgs = {
   html: string;
   text?: string;
   replyTo?: string;
+  /** Gönderen adresi; verilmezse varsayılan gönderen (giriş/makbuz) kullanılır. */
+  from?: string;
 };
 
 export type SendEmailResult = { sent: boolean; reason?: string; messageId?: string };
@@ -117,7 +119,7 @@ async function sendViaResend(args: SendEmailArgs): Promise<SendEmailResult> {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: JSON.stringify({
-          from,
+          from: args.from || from,
           to,
           subject: args.subject,
           html: args.html,
@@ -205,7 +207,7 @@ async function sendViaSes(args: SendEmailArgs): Promise<SendEmailResult> {
   const host = `email.${region}.amazonaws.com`;
   const path = "/v2/email/outbound-emails";
   const payload = JSON.stringify({
-    FromEmailAddress: from,
+    FromEmailAddress: args.from || from,
     Destination: { ToAddresses: to },
     ...(args.replyTo ? { ReplyToAddresses: [args.replyTo] } : {}),
     Content: {
