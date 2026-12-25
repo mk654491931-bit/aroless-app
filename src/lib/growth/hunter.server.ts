@@ -7,8 +7,9 @@
  * için: `GET /api/cron/radar-refresh?job=hunter` (force=1 gün kilidini atlar).
  *
  * AKIŞ:
- *  1. Herkese açık iki kaynaktan (Hacker News, Bluesky) yeni paylaşımlar
- *     paralel çekilir; turlar sayfa/sıralama çeşitlendirir, hepsi tek zaman
+ *  1. Herkese açık kaynaklardan (Hacker News, Bluesky, Mastodon, web araması,
+ *     YouTube, Gumroad) yeni paylaşımlar/mağaza sayfaları paralel çekilir;
+ *     turlar sayfa/sıralama çeşitlendirir, hepsi tek zaman
  *     bütçesiyle sınırlıdır. Günlük ilerleme `growth:hunter:day:v1` içinde
  *     tutulur; hedefe ulaşılmadıysa sonraki koşu kaldığı yerden sürer.
  *  2. Paylaşımlar niyet puanına göre süzülür ( `hunter.ts` ), bilinen adaylar
@@ -216,6 +217,29 @@ async function sendWithTimeout(
 
 /* --------------------------------------------------------- Kaynak çekimi */
 
+async function fetchText(
+  fetchImpl: typeof fetch,
+  req: HunterRequest,
+  timeoutMs: number,
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
+  try {
+    const res = await fetchImpl(req.url, {
+      method: "GET",
+      headers: { Accept: "text/html, text/plain;q=0.9", ...(req.headers ?? {}) },
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw new Error("timeout");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchJson(
   fetchImpl: typeof fetch,
   req: HunterRequest,
@@ -300,7 +324,10 @@ async function fetchSafePage(
   fetchImpl: typeof fetch,
   start: URL,
   timeoutMs: number,
+  limits?: { maxChars?: number; maxBytes?: number },
 ): Promise<SafePage | null> {
+  const maxChars = limits?.maxChars ?? PAGE_MAX_CHARS;
+  const maxBytes = limits?.maxBytes ?? PAGE_MAX_BYTES;
   let current = start;
   for (let hop = 0; hop < 4; hop += 1) {
     if (!(await isPublicHttpUrl(current))) return null;
@@ -330,10 +357,10 @@ async function fetchSafePage(
         return { status: res.status, text: "", finalUrl: current.toString() };
       }
       const len = Number(res.headers.get("content-length") ?? "");
-      if (Number.isFinite(len) && len > PAGE_MAX_BYTES) {
+      if (Number.isFinite(len) && len > maxBytes) {
         return { status: res.status, text: "", finalUrl: current.toString() };
       }
-      const text = (await res.text()).slice(0, PAGE_MAX_CHARS);
+      const text = (await res.text()).slice(0, maxChars);
       return { status: res.status, text, finalUrl: current.toString() };
     } catch {
       return null;
@@ -424,12 +451,123 @@ type Contact = {
   site: string | null;
 };
 
-async function enrichContacts(
+/** Platform sayfasında (Gumroad ürün sayfası vb.) satıcının yazdığı adres. */
+function extractPublishedEmails(raw: string, skipDomains: readonly string[]): string[] {
+  const matches = String(raw ?? "").match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}/gi) ?? [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const m of matches) {
+    const email = normalizeEmail(m);
+    if (!email || seen.has(email)) continue;
+    if (extractEmailFromText(email) !== email) continue;
+    const domain = email.split("@")[1] ?? "";
+    if (skipDomains.some((d) => domain === d || domain.endsWith(`.${d}`))) continue;
+    seen.add(email);
+    out.push(email);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
+/** YouTube izleme sayfasındaki açıklama metni (JSON kaçışları çözülür). */
+function htmlYouTubeDescription(html: string): string {
+  const match =
+    html.match(/"attributedDescription":\{"content":"((?:[^"\\]|\\.)*)"/) ??
+    html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
+  const raw = match?.[1] ?? "";
+  if (!raw) return "";
+  try {
+    return JSON.parse(`"${raw}"`);
+  } catch {
+    return raw.replace(/\\n/g, "\n").replace(/\\"/g, '"');
+  }
+}
+
+/**
+ * YouTube videosunda satıcı iletişimi: önce açıklamadaki e-posta, yoksa
+ * açıklamadaki kendi mağaza bağlantısının iletişim sayfası taranır.
+ */
+async function findYouTubeContact(
+  fetchImpl: typeof fetch,
+  videoUrl: string,
+  timeoutMs: number,
+): Promise<{ email: string; site: string } | null> {
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  let url: URL;
+  try {
+    url = new URL(videoUrl);
+  } catch {
+    return null;
+  }
+  const page = await fetchSafePage(fetchImpl, url, Math.min(6000, timeoutMs), {
+    maxChars: 1_900_000,
+    maxBytes: 2_600_000,
+  });
+  if (!page || page.status < 200 || page.status >= 300) return null;
+  const desc = htmlYouTubeDescription(page.text);
+  if (!desc) return null;
+  const direct = extractEmailFromText(desc);
+  if (direct) return { email: direct, site: videoUrl };
+  const link = extractExternalLinks(desc)[0];
+  if (!link) return null;
+  const remaining = deadline - Date.now();
+  if (remaining < 800) return null;
+  const emails = await fetchPageBusinessEmails(fetchImpl, link, Math.min(6000, remaining));
+  return emails[0] ? { email: emails[0], site: link } : null;
+}
+
+/**
+ * Gumroad ürün sayfasında satıcı iletişimi: sayfadaki rol adresi ya da satıcının
+ * ürün açıklamasında yazdığı adres (Gumroad'ın kendi adresleri hariç). Yoksa
+ * satıcının profil sayfası taranır.
+ */
+async function findGumroadContact(
+  fetchImpl: typeof fetch,
+  productUrl: string,
+  timeoutMs: number,
+): Promise<{ email: string; site: string } | null> {
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  let url: URL;
+  try {
+    url = new URL(productUrl);
+  } catch {
+    return null;
+  }
+  const page = await fetchSafePage(fetchImpl, url, Math.min(6000, timeoutMs));
+  if (page && page.status >= 200 && page.status < 300) {
+    const role = extractBusinessEmails(page.text);
+    if (role[0]) return { email: role[0], site: productUrl };
+    const published = extractPublishedEmails(page.text, ["gumroad.com", "gumroad.org"]);
+    if (published[0]) return { email: published[0], site: productUrl };
+  }
+  const remaining = deadline - Date.now();
+  if (remaining < 800) return null;
+  const profile = await fetchSafePage(
+    fetchImpl,
+    new URL("/", url),
+    Math.min(4000, remaining),
+  );
+  if (!profile || profile.status < 200 || profile.status >= 300) return null;
+  const role = extractBusinessEmails(profile.text);
+  if (role[0]) return { email: role[0], site: url.origin };
+  const published = extractPublishedEmails(profile.text, ["gumroad.com", "gumroad.org"]);
+  if (published[0]) return { email: published[0], site: url.origin };
+  return null;
+}
+
+type EnrichTask = {
+  id: string;
+  kind: "site" | "gumroad" | "youtube";
+  target: string;
+};
+
+/** Adayların iletişim adresini bulur (paylaşım metni, mağaza/iletişim sayfası, video). */
+export async function enrichContacts(
   candidates: readonly (RawProspect & { score: number })[],
   fetchImpl: typeof fetch,
 ): Promise<Map<string, Contact>> {
   const out = new Map<string, Contact>();
-  const tasks: { id: string; site: string }[] = [];
+  const tasks: EnrichTask[] = [];
   for (const c of candidates) {
     const direct = extractEmailFromText(`${c.title}\n${c.text}`);
     if (direct) {
@@ -437,21 +575,37 @@ async function enrichContacts(
       continue;
     }
     out.set(c.id, { email: null, source: null, site: null });
+    if (tasks.length >= ENRICH_MAX_SITES) continue;
+    if (c.source === "web") {
+      tasks.push({ id: c.id, kind: "site", target: c.url });
+      continue;
+    }
+    if (c.source === "gumroad" || c.source === "youtube") {
+      tasks.push({ id: c.id, kind: c.source, target: c.url });
+      continue;
+    }
     const link = extractExternalLinks(c.text)[0];
-    if (link && tasks.length < ENRICH_MAX_SITES) tasks.push({ id: c.id, site: link });
+    if (link) tasks.push({ id: c.id, kind: "site", target: link });
   }
   if (tasks.length === 0) return out;
   const deadline = Date.now() + ENRICH_BUDGET_MS;
   await Promise.all(
-    tasks.map(async ({ id, site }) => {
+    tasks.map(async ({ id, kind, target }) => {
       const remaining = deadline - Date.now();
       if (remaining < 800) return;
-      const emails = await fetchPageBusinessEmails(
-        fetchImpl,
-        site,
-        Math.min(ENRICH_PER_SITE_MS, remaining),
-      );
-      if (emails.length > 0) out.set(id, { email: emails[0]!, source: "site", site });
+      const timeout = Math.min(ENRICH_PER_SITE_MS, remaining);
+      if (kind === "gumroad") {
+        const found = await findGumroadContact(fetchImpl, target, timeout);
+        if (found) out.set(id, { email: found.email, source: "site", site: found.site });
+        return;
+      }
+      if (kind === "youtube") {
+        const found = await findYouTubeContact(fetchImpl, target, timeout);
+        if (found) out.set(id, { email: found.email, source: "site", site: found.site });
+        return;
+      }
+      const emails = await fetchPageBusinessEmails(fetchImpl, target, timeout);
+      if (emails.length > 0) out.set(id, { email: emails[0]!, source: "site", site: target });
     }),
   );
   return out;
@@ -687,8 +841,11 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         requests.map(async (req) => {
           const remaining = discoveryDeadline - Date.now();
           if (remaining < 500) throw new Error("timeout");
-          const json = await fetchJson(fetchImpl, req, remaining);
-          return { req, items: parseHunterPayload(req.source, json) };
+          const payload =
+            req.format === "html"
+              ? await fetchText(fetchImpl, req, remaining)
+              : await fetchJson(fetchImpl, req, remaining);
+          return { req, items: parseHunterPayload(req.source, payload) };
         }),
       );
 
@@ -699,6 +856,9 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         hackernews: [],
         bluesky: [],
         mastodon: [],
+        web: [],
+        youtube: [],
+        gumroad: [],
       };
       for (let i = 0; i < settled.length; i += 1) {
         const req = requests[i]!;
@@ -716,6 +876,9 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         "hackernews",
         "bluesky",
         "mastodon",
+        "web",
+        "youtube",
+        "gumroad",
       ] as HunterSource[]) {
         const errs = failures[source];
         if (errs.length === 0) continue;

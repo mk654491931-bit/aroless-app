@@ -30,12 +30,15 @@ import {
   hunterRecipient,
   isFollowupDue,
   parseBluesky,
+  parseGumroadDiscover,
   parseHackerNews,
   parseHunterLastRun,
   parseHunterPayload,
   parseHunterState,
   parseOptOutHashes,
   parseRedditListing,
+  parseWebSearch,
+  parseYouTubeSearch,
   scoreProspect,
   selectNewProspects,
   trimHunterState,
@@ -157,7 +160,24 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
   it("iki kaynağı da tekrarlamadan kurar; turlar farklı pencere/sıralama dener", () => {
     const reqs = buildHunterRequests();
     const sources = new Set(reqs.map((r) => r.source));
-    expect(sources).toEqual(new Set(["hackernews", "bluesky", "mastodon"]));
+    expect(sources).toEqual(
+      new Set(["hackernews", "bluesky", "mastodon", "web", "youtube", "gumroad"]),
+    );
+    // Web araması, YouTube ve Gumroad istekleri HTML döndürür ve turlar arasında değişir.
+    expect(reqs.filter((r) => r.source === "web").every((r) => r.format === "html")).toBe(true);
+    expect(reqs.some((r) => r.source === "web" && r.url.includes("search.seznam.cz"))).toBe(
+      true,
+    );
+    expect(
+      reqs.some((r) => r.source === "youtube" && r.url.includes("youtube.com/results")),
+    ).toBe(true);
+    expect(reqs.some((r) => r.source === "gumroad" && r.url.includes("gumroad.com/discover"))).toBe(
+      true,
+    );
+    expect(reqs.filter((r) => r.source === "gumroad").length).toBeGreaterThanOrEqual(4);
+    expect(buildHunterRequests(1).some((r) => r.source === "web" && r.url.includes("from=10"))).toBe(
+      true,
+    );
     expect(reqs.filter((r) => r.source === "mastodon").length).toBeGreaterThanOrEqual(20);
     expect(
       reqs
@@ -235,6 +255,77 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
     expect(parseHunterPayload("reddit", null)).toEqual([]);
     expect(parseHunterPayload("hackernews", { hits: "x" })).toEqual([]);
     expect(parseHunterPayload("bluesky", {})).toEqual([]);
+    expect(parseHunterPayload("web", {})).toEqual([]);
+    expect(parseHunterPayload("youtube", "")).toEqual([]);
+    expect(parseHunterPayload("gumroad", null)).toEqual([]);
+  });
+
+  it("web araması: yalnız mağaza/iletişim sayfaları; platform sayfaları ve tekrar atlanır", () => {
+    const html = `
+      <a href="https://shopone.myshopify.com/pages/contact">Contact – Shop One</a>
+      <a href="https://shopone.myshopify.com/pages/about">About Shop One</a>
+      <a href="https://payhip.com/JesDavidson/contact">Contact – Jes</a>
+      <a href="https://payhip.com/features/sell-digital-downloads">Payhip features</a>
+      <a href="https://help.shopify.com/en/manual/x">Shopify Help</a>
+      <a href="https://www.etsy.com/shop/Someone">Etsy shop</a>
+    `;
+    const items = parseWebSearch(html, NOW);
+    expect(items.map((i) => i.url)).toEqual([
+      "https://shopone.myshopify.com/pages/contact",
+      "https://payhip.com/JesDavidson/contact",
+    ]);
+    expect(items[0]).toMatchObject({ source: "web", author: "shopone.myshopify.com" });
+    expect(items[0]!.text).toContain("https://shopone.myshopify.com/pages/contact");
+  });
+
+  it("YouTube: video başlığı, kanal ve yayın yaşı adaya çevrilir", () => {
+    const data = {
+      contents: {
+        items: [
+          {
+            videoRenderer: {
+              videoId: "abc123XYZ00",
+              title: { runs: [{ text: "Why I closed my Etsy shop" }] },
+              ownerText: { runs: [{ text: "Milly" }] },
+              publishedTimeText: { simpleText: "2 days ago" },
+              detailedMetadataSnippets: [
+                { snippetText: { runs: [{ text: "Lessons from my small shop" }] } },
+              ],
+            },
+          },
+          { videoRenderer: { videoId: "", title: { simpleText: "" } } },
+        ],
+      },
+    };
+    const html = `<script>var ytInitialData = ${JSON.stringify(data)};</script>`;
+    const items = parseYouTubeSearch(html, NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "youtube:abc123XYZ00",
+      source: "youtube",
+      author: "Milly",
+      url: "https://www.youtube.com/watch?v=abc123XYZ00",
+    });
+    expect(items[0]!.text).toContain("Lessons from my small shop");
+    expect(Date.parse(items[0]!.createdAt)).toBe(NOW - 2 * 86_400_000);
+  });
+
+  it("Gumroad: ürün adı ve satıcı adı alınır; sınav cevabı/kurs ürünü atlanır", () => {
+    const html = `
+      <a href="https://patternco.gumroad.com/l/dress">Dress Sewing Pattern PDF</a>
+      <a href="https://patternco.gumroad.com/l/dress">Dress Sewing Pattern PDF</a>
+      <a href="https://examco.gumroad.com/l/answers">Google UX Certificate Answers</a>
+      <a href="https://artist.gumroad.com/l/prints">Watercolor Art Prints</a>
+    `;
+    const items = parseGumroadDiscover(html, NOW);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      source: "gumroad",
+      author: "patternco",
+      title: "Dress Sewing Pattern PDF",
+      url: "https://patternco.gumroad.com/l/dress",
+    });
+    expect(items[0]!.text).toContain("Gumroad");
   });
 });
 

@@ -37,6 +37,9 @@ const SOURCE_LABEL: Record<string, string> = {
   mastodon: "Mastodon",
   hackernews: "Hacker News",
   bluesky: "Bluesky",
+  web: "Web araması",
+  youtube: "YouTube",
+  gumroad: "Gumroad",
 };
 
 function fmt(iso: string | null | undefined): string {

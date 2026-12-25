@@ -132,6 +132,66 @@ function fakeFetch(now: number, withThird = false): typeof fetch {
         { status: 200, headers: { "Content-Type": "text/html" } },
       );
     }
+    if (
+      url.startsWith("https://search.seznam.cz/") ||
+      url.startsWith("https://www.youtube.com/results") ||
+      url.startsWith("https://gumroad.com/discover")
+    ) {
+      return new Response("<html></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      });
+    }
+    return new Response("not found", { status: 404 });
+  }) as typeof fetch;
+}
+
+/** Yeni kaynaklar (web araması + Gumroad) aday ve e-posta getirir; diğer kaynaklar boş. */
+function newSourcesFetch(): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const url = String(
+      typeof input === "string" ? input : input instanceof URL ? input : input.url,
+    );
+    if (url.startsWith("https://search.seznam.cz/")) {
+      if (decodeURIComponent(url).includes("myshopify")) {
+        return new Response(
+          '<a href="https://shopone.myshopify.com/pages/contact">Contact – Shop One</a>',
+          { status: 200, headers: { "Content-Type": "text/html" } },
+        );
+      }
+      return new Response("<html></html>", { status: 200 });
+    }
+    if (url.startsWith("https://www.youtube.com/results")) {
+      return new Response("<html></html>", { status: 200 });
+    }
+    if (url.startsWith("https://gumroad.com/discover")) {
+      if (decodeURIComponent(url).includes("sewing")) {
+        return new Response(
+          '<a href="https://patternco.gumroad.com/l/dress">Dress Sewing Pattern PDF</a>',
+          { status: 200, headers: { "Content-Type": "text/html" } },
+        );
+      }
+      return new Response("<html></html>", { status: 200 });
+    }
+    if (
+      url.startsWith("https://api.bsky.app/") ||
+      url.includes("/api/v1/timelines/tag/") ||
+      url.startsWith("https://hn.algolia.com/")
+    ) {
+      return new Response(JSON.stringify({ posts: [], hits: [] }), { status: 200 });
+    }
+    if (url.startsWith("https://shopone.myshopify.com/pages/contact")) {
+      return new Response('<html><body><a href="mailto:info@shopone.com">Contact</a></body></html>', {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      });
+    }
+    if (url.startsWith("https://patternco.gumroad.com/l/dress")) {
+      return new Response("<html><body><p>Contact patternco@gmail.com for questions.</p></body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      });
+    }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
 }
@@ -166,6 +226,23 @@ beforeEach(() => {
 });
 
 describe("runCustomerHunter — günlük müşteri avı", () => {
+  it("yeni kaynaklar (web araması, Gumroad) aday ve e-posta getirir", async () => {
+    const calls: SentMail[] = [];
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "2", HUNTER_DAILY_MAX: "2" };
+    const res = await runCustomerHunter({
+      now: NOW,
+      env,
+      fetchImpl: newSourcesFetch(),
+      sendEmail: fakeSender(calls),
+      digest: "never",
+    });
+    expect(res.newCount).toBe(2);
+    const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
+    const bySource = new Map(state.prospects.map((p) => [p.source, p]));
+    expect(bySource.get("web")?.contactEmail).toBe("info@shopone.com");
+    expect(bySource.get("gumroad")?.contactEmail).toBe("patternco@gmail.com");
+  });
+
   it("aday bulur, iletişim adresini bulur, ayrı gönderenle e-posta + özet gönderir; hedef dolunca tekrar yazmaz", async () => {
     const calls: SentMail[] = [];
     const env = { ...ENV, HUNTER_DAILY_TARGET: "2", HUNTER_DAILY_MAX: "2" };

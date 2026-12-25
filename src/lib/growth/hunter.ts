@@ -61,13 +61,23 @@ export const HUNTER_LOOKBACK_HOURS = 168;
 /** Özet e-postada gösterilen en fazla aday. */
 export const HUNTER_DIGEST_LIMIT = 12;
 
-export type HunterSource = "reddit" | "hackernews" | "bluesky" | "mastodon";
+export type HunterSource =
+  | "reddit"
+  | "hackernews"
+  | "bluesky"
+  | "mastodon"
+  | "web"
+  | "youtube"
+  | "gumroad";
 
 export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   reddit: "Reddit",
   hackernews: "Hacker News",
   bluesky: "Bluesky",
   mastodon: "Mastodon",
+  web: "Web araması",
+  youtube: "YouTube",
+  gumroad: "Gumroad",
 };
 
 export type HunterLanguage = "tr" | "en";
@@ -198,6 +208,8 @@ export type HunterRequest = {
   key: string;
   url: string;
   headers?: Record<string, string>;
+  /** Yanıt JSON değil HTML ise "html". */
+  format?: "html";
 };
 
 /* --------------------------------------------------------------- İstekler */
@@ -292,6 +304,94 @@ const MASTODON_CORE_TAGS = [
   "commissions",
   "smallbiz",
   "shopsmall",
+];
+
+/**
+ * Web araması (Seznam, anahtarsız): mağaza iletişim sayfaları. `site:` sorguları
+ * gerçek mağazaları getirir; her turda sonraki sonuç sayfası okunur (~10 sonuç).
+ * Etsy, Shopify, Payhip gibi platformların kendi sayfaları ayrıştırıcıda elenir.
+ */
+const WEB_QUERIES = [
+  'site:myshopify.com "contact"',
+  'site:myshopify.com/pages/contact',
+  'site:myshopify.com "contact us" email',
+  'site:payhip.com "contact"',
+  'site:square.site "contact"',
+  'site:bigcartel.com "contact"',
+  'site:mybigcommerce.com "contact"',
+  'site:ecwid.com "contact"',
+];
+
+/**
+ * YouTube: her tur 6 sorgu; yükleme tarihine göre en yeni videolar (son 7 gün).
+ * Küçük satıcılar "my etsy shop", "my shopify store" videolarında mağaza
+ * bağlantısını ve iletişim adresini açıklamaya yazar.
+ */
+const YOUTUBE_QUERY_ROUNDS: string[][] = [
+  [
+    "my etsy shop",
+    "opening my etsy shop",
+    "my shopify store",
+    "new etsy shop",
+    "etsy shop tour",
+    "shopify store tour",
+  ],
+  [
+    "my online store",
+    "starting my etsy shop",
+    "my etsy store",
+    "launching my shopify store",
+    "handmade shop launch",
+    "small business shop update",
+  ],
+  [
+    "my etsy shop update",
+    "new shopify store",
+    "small shop owner",
+    "etsy seller vlog",
+    "shopify small business",
+    "handmade business shop",
+  ],
+  [
+    "my etsy shop launch",
+    "shop my new collection",
+    "opened my online store",
+    "etsy shop prep",
+    "my small shop",
+    "digital products shopify",
+  ],
+];
+
+/**
+ * Gumroad keşfi: dijital ürün satıcıları (dikiş kalıbı, planner, sanat baskı,
+ * presets...). Kurs/şablon satan "para kazanma" ürünleri puanlamada elenir.
+ */
+const GUMROAD_QUERY_ROUNDS: string[][] = [
+  [
+    "sewing pattern",
+    "digital planner",
+    "crochet pattern",
+    "lightroom presets",
+    "printable art",
+    "sticker sheet",
+  ],
+  [
+    "art print",
+    "embroidery pattern",
+    "svg cut file",
+    "knitting pattern",
+    "procreate brushes",
+    "coloring page",
+  ],
+  [
+    "jewelry design",
+    "clipart",
+    "wall art",
+    "font",
+    "texture pack",
+    "watercolor",
+  ],
+  ["animation", "canvas", "worksheet", "presets", "planner", "patterns"],
 ];
 
 const HN_QUERIES = [
@@ -539,6 +639,35 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
       }
     }
   }
+  // Web araması (Seznam, anahtarsız): her turda sonraki sonuç sayfası.
+  for (const q of WEB_QUERIES) {
+    out.push({
+      source: "web",
+      key: `web:r${r}:${q}`,
+      url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+      format: "html",
+    });
+  }
+  // YouTube: yükleme tarihine göre en yeni videolar (son 7 gün).
+  for (const q of YOUTUBE_QUERY_ROUNDS[r] ?? []) {
+    out.push({
+      source: "youtube",
+      key: `youtube:r${r}:${q}`,
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAISBAgCEAE%3D&hl=en&gl=US`,
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+      format: "html",
+    });
+  }
+  // Gumroad keşfi: dijital ürün satıcıları.
+  for (const q of GUMROAD_QUERY_ROUNDS[r] ?? []) {
+    out.push({
+      source: "gumroad",
+      key: `gumroad:r${r}:${q}`,
+      url: `https://gumroad.com/discover?query=${encodeURIComponent(q)}`,
+      format: "html",
+    });
+  }
   return out;
 }
 
@@ -748,11 +877,288 @@ export function parseMastodonStatuses(json: unknown): RawProspect[] {
   return out;
 }
 
+/** Web araması sonucu platformun kendi sayfaları: reklam, yardım, pazaryeri kökü. */
+const WEB_SKIP_HOSTS = [
+  "seznam.cz",
+  "szn.cz",
+  "google.com",
+  "bing.com",
+  "facebook.com",
+  "instagram.com",
+  "pinterest.com",
+  "youtube.com",
+  "youtu.be",
+  "twitter.com",
+  "x.com",
+  "linkedin.com",
+  "reddit.com",
+  "wikipedia.org",
+  "amazon.com",
+  "etsy.com",
+  "ebay.com",
+  "apple.com",
+  "shopify.com",
+  "help.payhip.com",
+  "www.squarespace.com",
+  "domains.squarespace.com",
+  "wix.com",
+  "godaddy.com",
+  "weebly.com",
+  "medium.com",
+  "quora.com",
+  "trustpilot.com",
+  "yelp.com",
+  "tiktok.com",
+  "threads.net",
+  "doubleclick.net",
+];
+
+/** Payhip'te mağaza olmayan yollar (kök, üyelik, blog, yardım...). */
+const PAYHIP_RESERVED = new Set([
+  "auth",
+  "features",
+  "blog",
+  "privacy",
+  "terms",
+  "about",
+  "pricing",
+  "help",
+  "login",
+  "register",
+  "payhip-reviews",
+  "marketplace",
+  "discover",
+  "b",
+  "search",
+  "signup",
+  "affiliates",
+  "contact",
+]);
+
+/** Web araması sonucu mağaza/iletişim sayfası mı? */
+function webResultAllowed(url: URL): boolean {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (!host || url.username || url.password) return false;
+  if (WEB_SKIP_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  if (host === "payhip.com") {
+    const seg = url.pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "";
+    return Boolean(seg && !PAYHIP_RESERVED.has(seg));
+  }
+  if (
+    host.endsWith(".myshopify.com") ||
+    host.endsWith(".square.site") ||
+    host.endsWith(".bigcartel.com") ||
+    host.endsWith(".squarespace.com") ||
+    host.endsWith(".mybigcommerce.com") ||
+    host.endsWith(".ecwid.com")
+  ) {
+    return true;
+  }
+  if (
+    host === "square.site" ||
+    host === "bigcartel.com" ||
+    host === "squarespace.com" ||
+    host === "mybigcommerce.com" ||
+    host === "ecwid.com"
+  ) {
+    return false;
+  }
+  // Genel site: yalnız mağaza/iletişim sayfası.
+  return /\/(contact|contact-us|pages|shop|store|about|products?|collections?)(\/|$)/i.test(
+    url.pathname,
+  );
+}
+
+/**
+ * Web araması HTML'i (Seznam) → ham adaylar. Yalnız mağaza/iletişim
+ * sayfaları alınır; bir siteden en fazla bir aday çıkar. Metin başlık + URL'dir;
+ * puanlama mağaza bağlantısını (myshopify, payhip...) buradan görür.
+ */
+export function parseWebSearch(html: unknown, now = Date.now()): RawProspect[] {
+  const source = typeof html === "string" ? html : "";
+  if (!source) return [];
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  const seenHosts = new Set<string>();
+  const re = /<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) && out.length < 30) {
+    const href = m[1]!.replace(/&amp;/g, "&");
+    let url: URL;
+    try {
+      url = new URL(href);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    if (!webResultAllowed(url)) continue;
+    const title = stripHtml(clean(m[2] ?? "", 300));
+    if (title.length < 4) continue;
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (seenHosts.has(host)) continue;
+    const id = `web:${url.origin}${url.pathname}`.replace(/\/+$/, "");
+    if (seen.has(id)) continue;
+    seen.add(id);
+    seenHosts.add(host);
+    out.push({
+      id,
+      source: "web",
+      url: url.toString(),
+      author: host,
+      community: "Web",
+      title,
+      text: `${title} \u2014 ${url.toString()}`,
+      createdAt: new Date(now).toISOString(),
+      engagement: 0,
+    });
+  }
+  return out;
+}
+
+function runsText(value: unknown): string {
+  const rec = asRecord(value);
+  if (!rec) return typeof value === "string" ? value : "";
+  if (typeof rec["simpleText"] === "string") return rec["simpleText"];
+  const runs = Array.isArray(rec["runs"]) ? rec["runs"] : [];
+  return runs.map((r) => String(asRecord(r)?.["text"] ?? "")).join("");
+}
+
+/** "2 days ago" / "4 hours ago" → ISO tarih; çözülemezse boş. */
+function relativeTimeToIso(text: string, now: number): string {
+  const m = /(\d+)\s*(second|minute|hour|day|week|month|year)s?\s+ago/i.exec(text);
+  if (!m) return "";
+  const unit = m[2]!.toLowerCase();
+  const ms: Record<string, number> = {
+    second: 1_000,
+    minute: 60_000,
+    hour: 3_600_000,
+    day: 86_400_000,
+    week: 7 * 86_400_000,
+    month: 30 * 86_400_000,
+    year: 365 * 86_400_000,
+  };
+  const age = Number(m[1]) * (ms[unit] ?? 0);
+  if (!age) return "";
+  return new Date(now - age).toISOString();
+}
+
+function collectVideoRenderers(node: unknown, out: Record<string, unknown>[]): void {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectVideoRenderers(item, out);
+    return;
+  }
+  const rec = node as Record<string, unknown>;
+  const vr = asRecord(rec["videoRenderer"]);
+  if (vr) out.push(vr);
+  for (const key of Object.keys(rec)) {
+    if (key === "videoRenderer") continue;
+    collectVideoRenderers(rec[key], out);
+  }
+}
+
+/**
+ * YouTube arama sayfası → ham adaylar. Video başlığı + açıklama özeti aday
+ * metnidir; yayın yaşı "2 days ago" gibi yazıdan hesaplanır (eski videolar
+ * puanlamada elenir).
+ */
+export function parseYouTubeSearch(html: unknown, now = Date.now()): RawProspect[] {
+  const source = typeof html === "string" ? html : "";
+  if (!source) return [];
+  const raw = source.match(/var ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+  if (!raw) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw[1] ?? "");
+  } catch {
+    return [];
+  }
+  const renderers: Record<string, unknown>[] = [];
+  collectVideoRenderers(data, renderers);
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  for (const v of renderers) {
+    if (out.length >= 40) break;
+    const videoId = clean(v["videoId"], 32);
+    const title = clean(runsText(v["title"]), 300);
+    const channel = clean(runsText(v["ownerText"]) || runsText(v["longBylineText"]), 100);
+    if (!videoId || !title || !channel) continue;
+    if (seen.has(videoId)) continue;
+    seen.add(videoId);
+    const metas = Array.isArray(v["detailedMetadataSnippets"])
+      ? v["detailedMetadataSnippets"]
+      : [];
+    const meta = asRecord(metas[0]);
+    const snippet = clean(runsText(meta?.["snippetText"]) || runsText(v["descriptionSnippet"]), 1000);
+    const published = runsText(v["publishedTimeText"]);
+    out.push({
+      id: `youtube:${videoId}`,
+      source: "youtube",
+      url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+      author: channel,
+      community: "YouTube",
+      title,
+      text: snippet ? `${title}. ${snippet}` : title,
+      createdAt: relativeTimeToIso(published, now),
+      engagement: 0,
+    });
+  }
+  return out;
+}
+
+/** Gumroad'da satıcı olmayan/spam ürün başlıkları (sınav cevabı, kurs, hazır kod). */
+const GUMROAD_SKIP_TITLE_RE =
+  /\b(answers?|exam|certificate|interview questions?|leetcode|cheat ?sheet|prompts?|boilerplate|source code|coursera|udemy|certification)\b/i;
+
+/**
+ * Gumroad keşif sayfası → ham adaylar. Her ürün bağlantısı
+ * `https://{creator}.gumroad.com/l/{slug}` biçimindedir; satıcı adı alan adından
+ * gelir. Ürün başlığı aday metnidir; aynı ürün bir kez eklenir.
+ */
+export function parseGumroadDiscover(html: unknown, now = Date.now()): RawProspect[] {
+  const source = typeof html === "string" ? html : "";
+  if (!source) return [];
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  const re = /<a[^>]+href="(https:\/\/[a-z0-9-]+\.gumroad\.com\/l\/[^"?#]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) && out.length < 60) {
+    const url = m[1]!.replace(/&amp;/g, "&");
+    const title = stripHtml(clean(m[2] ?? "", 240));
+    if (title.length < 4) continue;
+    if (GUMROAD_SKIP_TITLE_RE.test(title)) continue;
+    let creator = "";
+    try {
+      creator = new URL(url).hostname.toLowerCase().split(".")[0] ?? "";
+    } catch {
+      continue;
+    }
+    if (!creator) continue;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push({
+      id: `gumroad:${url}`,
+      source: "gumroad",
+      url,
+      author: creator,
+      community: "Gumroad",
+      title,
+      text: `${title} \u2014 Gumroad digital product by ${creator}: ${url}`,
+      createdAt: new Date(now).toISOString(),
+      engagement: 0,
+    });
+  }
+  return out;
+}
+
 export function parseHunterPayload(source: HunterSource, json: unknown): RawProspect[] {
   if (source === "reddit") return parseRedditListing(json);
   if (source === "hackernews") return parseHackerNews(json);
   if (source === "bluesky") return parseBluesky(json);
   if (source === "mastodon") return parseMastodonStatuses(json);
+  if (source === "web") return typeof json === "string" ? parseWebSearch(json) : [];
+  if (source === "youtube") return typeof json === "string" ? parseYouTubeSearch(json) : [];
+  if (source === "gumroad") return typeof json === "string" ? parseGumroadDiscover(json) : [];
   return [];
 }
 
@@ -2124,16 +2530,8 @@ function parseProspect(raw: unknown): Prospect | null {
   const r = asRecord(raw);
   if (!r) return null;
   const id = asString(r["id"], 300);
-  const source = asString(r["source"], 20);
-  if (
-    !id ||
-    (source !== "reddit" &&
-      source !== "hackernews" &&
-      source !== "bluesky" &&
-      source !== "mastodon")
-  ) {
-    return null;
-  }
+  const source = asString(r["source"], 20) as HunterSource;
+  if (!id || !HUNTER_SOURCE_LABEL[source]) return null;
   const status = asString(r["status"], 20);
   const angle = asString(r["angle"], 30) as HunterAngle;
   const language = asString(r["language"], 4) === "tr" ? "tr" : "en";
