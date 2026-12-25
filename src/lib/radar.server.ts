@@ -35,14 +35,21 @@ export type RadarEvidence = {
 
 export const RADAR_COUNTRIES = ["US", "TR", "DE", "GB", "AE", "FR"] as const;
 
-export function radarPrompt(country: string, count = 10): string {
+export function radarPrompt(country: string, count = 10, excludeTitles: string[] = []): string {
   const today = new Date().toISOString().slice(0, 10);
+  const avoid = excludeTitles
+    .map((t) => String(t ?? "").trim())
+    .filter(Boolean)
+    .slice(0, 40);
+  const avoidLine = avoid.length
+    ? `\n- Do NOT list any of these already-found products (or close variants): ${avoid.join("; ")}.`
+    : "";
   return `You are a senior e-commerce trend analyst. Today is ${today}.
 List ${count} products that are GAINING momentum RIGHT NOW for online sellers targeting ${country}.
 
 Hard rules:
 - Real, currently sellable physical products (no vague categories, no "smart gadget").
-- Every product must be UNIQUE: no two items may share the same or a near-identical name.
+- Every product must be UNIQUE: no two items may share the same or a near-identical name.${avoidLine}
 - Avoid saturated evergreen items (phone cases, generic LED strips, basic resistance bands).
 - Prefer products with a clear problem/benefit, light shipping and a healthy price band.
 - Prices in USD, realistic retail (not cost).

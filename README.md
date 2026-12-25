@@ -836,6 +836,36 @@ takip serisine girer: gün 0 e-postası hemen denenir, sonrakiler günlük cron 
 gün 2, 5 ve 8'de gider. Aynı adres tekrar kaydolursa seri sıfırlanmaz; çıkış yapmış
 adrese e-posta gitmez. Hata durumunda kayıt çökmez, `{ ok: false }` döner.
 
+### Büyüme motoru — günün yükselen ve kârlı ürünü (günlük e-posta)
+
+Günlük cron (`/api/cron/radar-refresh`) radar tazelemeden sonra bu işi de koşar;
+her sabah tek bir ürün e-postası gider. Elle denemek için:
+`GET /api/cron/radar-refresh?job=daily-product` (`CRON_SECRET` ile); yanıt
+`dailyProduct` alanında ürünü, gönderim sonucunu ve `note` alanını taşır.
+
+- **Seçim:** son 14 günün `radar_items` satırlarından talebi **ölçülmüş**
+  (`google-trends` / `wikipedia-views`) ve 30 günlük değişimi **pozitif** olan,
+  tahmini marjı **%35 ve üstünde** (politika eşiği, ölçüm değil) olan ürünler
+  aday olur. Sıra: ölçülmüş talep artışı yüksek olan önce; eşitlikte tahmini
+  marj, kazanan puanı ve yeni ölçüm günü. Tahmini (`estimated`) satırlar aday
+  olamaz.
+- **Tekrar yok:** gönderilen her ürünün başlığı ve arama kelimesi
+  `growth_state` / `growth:daily-product:history:v1` altına yazılır; aynı ürün
+  (ya da aynı arama kelimesi) bir daha gönderilmez. Gün başına en fazla bir
+  e-posta gider: aynı gün ikinci koşu ürün göndermez (`alreadySentToday`).
+- **Havuz tükenince:** o güne kadar uygun ürünlerin hepsi gönderildiyse ve AI
+  anahtarı varsa AI'dan yeni adaylar istenir (`radarPrompt`), talepleri Google
+  Trends / Wikipedia ile ölçülür; yalnız ölçülenler `radar_items`'a yazılır ve
+  havuzdan yeni ürün seçilir. AI anahtarı yoksa ya da hiçbir aday ölçülemezse
+  e-posta gitmez, `note` nedeni yazar.
+- **E-posta:** talep yüzdesi "ölçülmüş" olarak, fiyat bandı / marj / kazanan
+  puanı "tahmini" etiketiyle yazılır. Analiz bağlantısı eşleşen niş sayfasına
+  (`/kazanan-urun/<slug>`), eşleşme yoksa `/radar` sayfasına gider.
+- **Alıcı:** `DAILY_PRODUCT_EMAIL` → `SOCIAL_APPROVAL_EMAIL` →
+  `LEADS_NOTIFICATION_EMAIL` → `destek@aroless.tech`. Gönderim başarısızsa
+  ürün geçmişe yazılmaz (sonraki koşu aynı ürünü yeniden dener) ve `email.note`
+  hata kodunu ve adresi yazar.
+
 ### Büyüme motoru — Instagram Reels videoları (Instagram ya da elle paylaşım)
 
 Günlük cron (`/api/cron/radar-refresh`) en son bu işi de koşar; elle denemek

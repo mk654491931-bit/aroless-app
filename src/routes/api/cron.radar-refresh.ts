@@ -7,6 +7,10 @@
  *   1b. Büyüme motoru: hesaplayıcı kayıtlarının takip e-postaları gönderilir
  *      (zamanı gelen adım, en fazla 40 kayıt; gönderim başarısızsa ertesi gün
  *      yeniden denenir). `?job=followups` yalnız bu işi koşar.
+ *   1c. Günün yükselen ve kârlı ürünü (radar tazelemeden SONRA): talebi
+ *      ÖLÇÜLMÜŞ ve artan, tahmini marjı eşiğin üstündeki ürünlerden daha önce
+ *      gönderilmemiş TEK ürün e-posta ile gider; her ürün en fazla bir kez.
+ *      `?job=daily-product` yalnız bu işi koşar.
  *   2. Radar günde bir kez tazelenir ve `trend_alert` açık kullanıcılara TEK
  *      özet bildirim yazar (kota koruması).
  *   3. SEO büyümesi (radar tazelemeden SONRA): Search Console'dan gerçek arama
@@ -108,6 +112,7 @@ async function run(request: Request): Promise<Response> {
   const onlyFollowups = url.searchParams.get("job") === "followups";
   const onlySeoGrowth = url.searchParams.get("job") === "seo-growth";
   const onlySocial = url.searchParams.get("job") === "social";
+  const onlyDailyProduct = url.searchParams.get("job") === "daily-product";
   const onlyVideoReport = url.searchParams.get("job") === "video-report";
   let followups: Record<string, unknown> | null = null;
   try {
@@ -176,6 +181,29 @@ async function run(request: Request): Promise<Response> {
     });
   }
 
+  // --- 3bd) Günün yükselen ve kârlı ürünü (günlük e-posta; radar/resimden bağımsız) --
+  const runDailyProductJob = async (): Promise<Record<string, unknown>> => {
+    try {
+      const { runDailyProduct } = await import("@/lib/growth/daily-product.server");
+      return { ...(await runDailyProduct()) };
+    } catch (err) {
+      console.warn(
+        "[cron] Günün ürünü işi işlenemedi:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return { ok: false, error: "daily_product_failed" };
+    }
+  };
+
+  if (onlyDailyProduct) {
+    return json({
+      ok: true,
+      dailyProduct: await runDailyProductJob(),
+      secrets: cronSecretNames(process.env),
+      ms: Date.now() - started,
+    });
+  }
+
   // --- 3c) Haftalık video karnesi (pazartesi; elle test için force) ----------
   const runVideoReport = async (force: boolean): Promise<Record<string, unknown>> => {
     try {
@@ -204,6 +232,8 @@ async function run(request: Request): Promise<Response> {
     const result = await runRadarRefresh({ countries: requested.length ? requested : undefined });
     // Radar yazıldıktan SONRA: yeni ölçülmüş günün sayfaları değiştiyse IndexNow bilir.
     const seoGrowth = await runSeo();
+    // Radar yazıldıktan SONRA: bugünün ölçülmüş satırlarından yeni ürün seçilir.
+    const dailyProduct = await runDailyProductJob();
     // En son: iki video render'ı bekleme bütçesi (fonksiyon tavanı 300 sn).
     const social = await runSocial();
     // Haftalık karne yalnız pazartesi gönderilir; diğer günlerde iş yapmaz.
@@ -213,6 +243,7 @@ async function run(request: Request): Promise<Response> {
       metaCapi,
       followups,
       seoGrowth,
+      dailyProduct,
       social,
       videoReport,
       secrets: cronSecretNames(process.env),
