@@ -263,12 +263,16 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
 
   // 4) Video hazır olan, henüz e-postası gitmemiş taslaklar için tek e-posta.
   //    Instagram bağlıysa onay e-postası, değilse elle paylaşım e-postası.
+  //    Alıcı adresi değiştiyse daha önce gönderilmiş hazır taslaklar yeni
+  //    adrese bir kez daha gider.
+  const recipient = socialEmailRecipient(env);
   const toNotify = queue.drafts.filter(
     (d) =>
-      (d.status === "pending" || d.status === "manual") && d.videoUrl && !d.approvalEmailSentAt,
+      (d.status === "pending" || d.status === "manual") &&
+      d.videoUrl &&
+      (!d.approvalEmailSentAt || (d.approvalEmailTo ?? null) !== recipient),
   );
   if (toNotify.length > 0) {
-    const recipient = socialEmailRecipient(env);
     let mail: { subject: string; html: string; text: string } | null = null;
     if (manualMode) {
       mail = buildSocialManualEmail({ day, drafts: toNotify, baseUrl });
@@ -304,12 +308,13 @@ export async function runSocialDrafts(opts: SocialRunOptions = {}): Promise<Soci
         for (const draft of toNotify) {
           queue = updateSocialDraft(queue, draft.id, {
             approvalEmailSentAt: at,
+            approvalEmailTo: recipient,
             ...(manualMode ? { status: "manual" as const } : {}),
           });
         }
         await writeGrowthState(SOCIAL_STATE_KEY, queue);
       } else {
-        result.email.note = `${emailKind} gönderilemedi: e-posta servisi (RESEND_API_KEY / SES) yapılandırılmadı ya da hata verdi.`;
+        result.email.note = `${emailKind} gönderilemedi (${sent.reason ?? "bilinmeyen hata"}): ${recipient} adresine ulaşmadı. RESEND_API_KEY / SES ayarını ve gönderen adresinin doğrulanmış olduğunu kontrol et.`;
       }
     } catch {
       result.email.note = `${emailKind} gönderilirken beklenmeyen hata oluştu.`;

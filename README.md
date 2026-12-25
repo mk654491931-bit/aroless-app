@@ -888,4 +888,6 @@ için: `GET /api/cron/radar-refresh?job=social` (`CRON_SECRET` ile).
   `INSTAGRAM_GRAPH_HOST` (varsayılan `graph.instagram.com`),
   `SOCIAL_APPROVAL_SECRET` (yoksa `CRON_SECRET`). Eksikler `social` çıktısındaki
   `missing` ve `note` alanlarında adıyla yazılır. E-posta için e-posta servisi
-  (`RESEND_API_KEY` vb.) gerekir.
+  (`RESEND_API_KEY` vb.) gerekir. Alıcı adresi değişince hazır videolar
+  (`pending` / `manual`) yeni adrese bir kez daha gönderilir; gönderilemezse
+  `email.note` hata kodunu ve adresi yazar.

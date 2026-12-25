@@ -1130,6 +1130,30 @@ describe("elle paylaşım modu (Instagram bağlı değil)", () => {
     expect(mail.sent).toHaveLength(1);
   });
 
+  it("alıcı adresi değişince hazır videolar yeni adrese bir kez daha gönderilir", async () => {
+    stubNoInstagram();
+    vi.stubEnv("SOCIAL_APPROVAL_EMAIL", "eski@ornek.test");
+    await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe("eski@ornek.test");
+
+    // Adres değişince aynı koşu yeniden üretmez, yalnız e-postayı yeni adrese yollar.
+    vi.stubEnv("SOCIAL_APPROVAL_EMAIL", "yeni@ornek.test");
+    const res = await runSocialDrafts({ now: NOW + 3_600_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(res.created).toEqual([]);
+    expect(res.email.sent).toBe(true);
+    expect(mail.sent).toHaveLength(2);
+    expect(mail.sent[1]!.to).toBe("yeni@ornek.test");
+    expect(mail.sent[1]!.html).toContain("https://cdn.test/PRJ20261221tr.mp4");
+    const stored = h.state.store.get(SOCIAL_STATE_KEY) as { drafts: SocialDraft[] };
+    expect(stored.drafts.every((d) => d.approvalEmailTo === "yeni@ornek.test")).toBe(true);
+
+    // Yeni adrese ikinci kez gönderilmez.
+    const again = await runSocialDrafts({ now: NOW + 7_200_000, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });
+    expect(again.email.sent).toBe(false);
+    expect(mail.sent).toHaveLength(2);
+  });
+
   it("manual taslak Instagram'a yayınlanmaz; reddedilebilir; reddedilen elle taslak yeniden işlenmez", async () => {
     stubNoInstagram();
     await runSocialDrafts({ now: NOW, baseUrl: BASE, fetchImpl: h.fetchImpl, ...fastOpts });

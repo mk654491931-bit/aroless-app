@@ -92,6 +92,8 @@ export type SocialDraft = {
   instagramMediaId: string | null;
   /** Onay e-postası gönderildiyse zamanı; ikinci kez gönderilmez. */
   approvalEmailSentAt: string | null;
+  /** E-postanın gönderildiği alıcı; adres değişince yeni adrese bir kez daha gider. */
+  approvalEmailTo?: string | null;
   note: string | null;
 };
 
@@ -451,6 +453,7 @@ export function buildSocialDraft(
     publishedAt: null,
     instagramMediaId: null,
     approvalEmailSentAt: null,
+    approvalEmailTo: null,
     note: null,
   };
 }
@@ -1235,6 +1238,7 @@ export function parseSocialQueue(value: unknown): SocialQueue {
         ? d.narration.filter((v): v is string => typeof v === "string")
         : [],
       movieVersion: Number.isFinite(Number(d.movieVersion)) ? Number(d.movieVersion) : 1,
+      approvalEmailTo: typeof d.approvalEmailTo === "string" ? d.approvalEmailTo : null,
     })),
   };
 }
