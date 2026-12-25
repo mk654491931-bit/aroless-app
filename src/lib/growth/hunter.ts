@@ -41,6 +41,11 @@ export const HUNTER_MAX_PROSPECTS = 800;
 export const HUNTER_DAILY_PROSPECT_LIMIT = 120;
 /** Günlük hedef: her gün bulunması gereken en az yeni müşteri adayı. */
 export const HUNTER_DAILY_TARGET = 95;
+/**
+ * Günlük üst sınır: hedef dolduktan sonra gün boyu ek aday toplama devam eder
+ * (varsayılan 160; HUNTER_DAILY_MAX ile değişir). Amaç: bol yedek aday havuzu.
+ */
+export const HUNTER_DAILY_MAX = 160;
 /** Aday sayılması için gereken en düşük niyet puanı (düşük kuyruk; yüksek puan önce gelir). */
 export const HUNTER_MIN_SCORE = 22;
 /** Koşuda denenecek keşif turu sayısı (sayfa/ sıralama çeşitlemesi). */
@@ -85,6 +90,7 @@ export type HunterSignalId =
   | "question"
   | "first-person"
   | "contact"
+  | "own-shop"
   | "fresh"
   | "engaged"
   | "self-promo"
@@ -101,6 +107,7 @@ export const HUNTER_SIGNAL_LABEL: Record<HunterSignalId, string> = {
   question: "soru soruyor",
   "first-person": "kendi mağazası",
   contact: "iletişim var",
+  "own-shop": "kendi mağaza sitesi var",
   fresh: "taze paylaşım",
   engaged: "etkileşim var",
   "self-promo": "kendini tanıtıyor",
@@ -257,6 +264,35 @@ const MASTODON_TAGS = [
 
 /** Mastodon sunucuları: herkese açık etiket zaman tünelleri (kimlik doğrulamasız). */
 const MASTODON_INSTANCES = ["mastodon.social", "mastodon.online"];
+/** Ek sunucularda yalnız yüksek verimli çekirdek etiketler taranır. */
+const MASTODON_EXTRA_INSTANCES = [
+  "mastodon.world",
+  "fosstodon.org",
+  "mas.to",
+  "mastodonapp.uk",
+];
+const MASTODON_CORE_TAGS = [
+  "etsy",
+  "shopify",
+  "handmade",
+  "smallbusiness",
+  "ecommerce",
+  "printondemand",
+  "smallshop",
+  "shopupdate",
+  "newlisting",
+  "gumroad",
+  "redbubble",
+  "digitalproducts",
+  "onlineshop",
+  "artshop",
+  "shoplink",
+  "mastoart",
+  "artforsale",
+  "commissions",
+  "smallbiz",
+  "shopsmall",
+];
 
 const HN_QUERIES = [
   "dropshipping",
@@ -435,6 +471,18 @@ const BLUESKY_QUERIES = [
   '"etsy"',
   '"digital download"',
   '"small business"',
+  '"new drop"',
+  '"limited edition"',
+  '"pre-order"',
+  '"preorder"',
+  '"free shipping"',
+  '"discount code"',
+  '"my new product"',
+  '"just launched"',
+  '"now available"',
+  '"commissions open"',
+  '"commission open"',
+  '"custom orders"',
 ];
 
 /**
@@ -443,7 +491,7 @@ const BLUESKY_QUERIES = [
  *  - 1: son 7 gün, en çok etkileşim alanlar (top) — farklı paylaşımlar
  *  - 2: son 24 saat, en yeni
  *  - 3: son 24 saat, en çok etkileşim alanlar (top)
- * Her tur 152 Bluesky + 32 Hacker News isteği atar.
+ * İlk tur ayrıca Mastodon etiket zaman tünellerini de çağırır (2 tam + 4 çekirdek sunucu).
  */
 export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[] {
   const r = Math.max(0, Math.min(HUNTER_MAX_ROUNDS - 1, Math.floor(round)));
@@ -474,6 +522,15 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
   if (r === 0) {
     for (const host of MASTODON_INSTANCES) {
       for (const tag of MASTODON_TAGS) {
+        out.push({
+          source: "mastodon",
+          key: `mastodon:r0:${host}:${tag}`,
+          url: `https://${host}/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40`,
+        });
+      }
+    }
+    for (const host of MASTODON_EXTRA_INSTANCES) {
+      for (const tag of MASTODON_CORE_TAGS) {
         out.push({
           source: "mastodon",
           key: `mastodon:r0:${host}:${tag}`,
@@ -876,6 +933,16 @@ const SKIP_LINK_HOSTS = [
   "spreadshirt.com",
   "shopify.com",
   "linktr.ee",
+  "patreon.com",
+  "mastodon.social",
+  "mastodon.online",
+  "mastodon.world",
+  "mastodon.art",
+  "fosstodon.org",
+  "mas.to",
+  "mastodonapp.uk",
+  "techhub.social",
+  "mastodon.cloud",
   "telegram.me",
   "t.me",
   "wa.me",
@@ -1647,6 +1714,13 @@ export function scoreProspect(raw: RawProspect, now = Date.now()): HunterScore {
     signals.push("contact");
   }
 
+  // Kendi alan adındaki mağaza sitesi (pazar yeri değil): iletişim sayfasından
+  // iş e-postası bulma ve otomatik e-posta şansı yüksek olduğu için ek puan.
+  if (extractExternalLinks(raw.text).length > 0) {
+    score += 10;
+    signals.push("own-shop");
+  }
+
   // Gerçek satıcı/ürün niyeti: yalnız platform adı geçen haber/sohbet aday olmaz.
   const asks = signals.includes("question") || signals.includes("contact");
   const personal = signals.includes("first-person");
@@ -2212,6 +2286,19 @@ export function hunterDailyTarget(env: Record<string, string | undefined> = proc
   const n = Number(String(env["HUNTER_DAILY_TARGET"] ?? "").trim());
   if (!Number.isFinite(n) || n < 1) return HUNTER_DAILY_TARGET;
   return Math.min(500, Math.round(n));
+}
+
+/**
+ * Günlük üst sınır: hedef dolduktan sonra da gün boyu ek aday toplanır
+ * (varsayılan 160; HUNTER_DAILY_MAX ile değişir, hedefin altına inemez).
+ */
+export function hunterDailyMax(
+  env: Record<string, string | undefined> = process.env,
+  target = hunterDailyTarget(env),
+): number {
+  const n = Number(String(env["HUNTER_DAILY_MAX"] ?? "").trim());
+  const base = Number.isFinite(n) && n >= 1 ? Math.min(500, Math.round(n)) : Math.max(target, HUNTER_DAILY_MAX);
+  return Math.max(target, base);
 }
 
 /**

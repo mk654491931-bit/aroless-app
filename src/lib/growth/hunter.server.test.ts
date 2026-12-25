@@ -168,7 +168,7 @@ beforeEach(() => {
 describe("runCustomerHunter — günlük müşteri avı", () => {
   it("aday bulur, iletişim adresini bulur, ayrı gönderenle e-posta + özet gönderir; hedef dolunca tekrar yazmaz", async () => {
     const calls: SentMail[] = [];
-    const env = { ...ENV, HUNTER_DAILY_TARGET: "2" };
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "2", HUNTER_DAILY_MAX: "2" };
     const first = await runCustomerHunter({
       now: NOW,
       env,
@@ -245,7 +245,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
 
   it("hedef dolmadıysa aynı gün sonraki koşu keşfi sürdürür; hedefe ulaşınca özet bir kez gider", async () => {
     const calls: SentMail[] = [];
-    const env = { ...ENV, HUNTER_DAILY_TARGET: "3" };
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "3", HUNTER_DAILY_MAX: "3" };
     const first = await runCustomerHunter({
       now: NOW,
       env,
@@ -391,5 +391,45 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(calls[0]!.to).toBe("owner@aroless.tech");
     expect(calls[0]!.html).toContain("E-posta taslağını aç");
     expect(calls[0]!.html).toContain("mailto:hello@myshop.com?subject=");
+  });
+
+  it("hedef dolsa da günlük üst sınıra kadar ek aday toplar; üst sınır dolunca susar", async () => {
+    const calls: SentMail[] = [];
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "2", HUNTER_DAILY_MAX: "3" };
+    const first = await runCustomerHunter({
+      now: NOW,
+      env,
+      fetchImpl: fakeFetch(NOW),
+      sendEmail: fakeSender(calls),
+    });
+    // Hedef (2) doldu, özet gitti; üst sınır (3) dolmadığı için keşif açık kalır.
+    expect(first.targetReached).toBe(true);
+    expect(first.dayCount).toBe(2);
+    expect(first.digestSent).toBe(true);
+    expect(calls).toHaveLength(3);
+
+    const second = await runCustomerHunter({
+      now: NOW + 3_600_000,
+      env,
+      fetchImpl: fakeFetch(NOW, true),
+      sendEmail: fakeSender(calls),
+    });
+    expect(second.alreadyRanToday).toBe(false);
+    expect(second.newCount).toBe(1);
+    expect(second.dayCount).toBe(3);
+    expect(second.targetReached).toBe(true);
+    expect(second.emailed).toBe(1);
+    expect(second.digestSent).toBe(false);
+    expect(recipients(calls.slice(3))).toEqual(["hello@shopthree.com"]);
+
+    // Üst sınır doldu: sonraki saat koşusu hiçbir şey yapmaz.
+    const third = await runCustomerHunter({
+      now: NOW + 2 * 3_600_000,
+      env,
+      fetchImpl: fakeFetch(NOW, true),
+      sendEmail: fakeSender(calls),
+    });
+    expect(third.alreadyRanToday).toBe(true);
+    expect(calls).toHaveLength(4);
   });
 });

@@ -58,6 +58,7 @@ import {
   extractExternalLinks,
   hashEmail,
   hunterDailyEmailLimit,
+  hunterDailyMax,
   hunterDailyTarget,
   hunterFromEmail,
   hunterOutreachEnabled,
@@ -93,17 +94,29 @@ import {
 } from "./unsubscribe";
 
 /** Tek keşif turu için toplam süre bütçesi (paralel koşarlar). */
-const DISCOVERY_BUDGET_MS = 25_000;
+const DISCOVERY_BUDGET_MS = 30_000;
 /** İletişim sayfası okumaları için toplam bütçe. */
-const ENRICH_BUDGET_MS = 25_000;
-/** Tek site okuması için süre sınırı (ana sayfa + iletişim sayfası). */
-const ENRICH_PER_SITE_MS = 6_000;
+const ENRICH_BUDGET_MS = 30_000;
+/** Tek site okuması için süre sınırı (ana sayfa + iletişim/hakkında sayfası). */
+const ENRICH_PER_SITE_MS = 8_000;
 /** Ana sayfada e-posta yoksa denenecek iletişim sayfası yolları. */
-const CONTACT_PATHS = ["/pages/contact", "/pages/contact-us", "/contact", "/contact-us", "/about"];
+const CONTACT_PATHS = [
+  "/pages/contact",
+  "/pages/contact-us",
+  "/contact",
+  "/contact-us",
+  "/about",
+  "/pages/about",
+  "/about-us",
+  "/support",
+  "/pages/faq",
+  "/faq",
+  "/imprint",
+];
 /** Site taramasıyla bulunan iletişim adresi için otomatik e-posta alt puanı. */
 const SITE_CONTACT_MIN_SCORE = 40;
 /** Bir turda okunacak en fazla herkese açık site. */
-const ENRICH_MAX_SITES = 40;
+const ENRICH_MAX_SITES = 50;
 /** Koşu kilidinin ömrü: bu süre içinde ikinci koşu beklemeden çıkar. */
 const LOCK_TTL_MS = 6 * 60_000;
 /** Ayrı cron koşusunun varsayılan toplam süre bütçesi (Vercel tavanı 300 sn). */
@@ -111,7 +124,7 @@ const DEFAULT_RUN_BUDGET_MS = 240_000;
 /** Tek e-posta gönderimi için bekleme sınırı (email-service içinde 10 sn var). */
 const SEND_TIMEOUT_MS = 12_000;
 /** Bir koşuda gönderilecek en fazla takip. */
-const FOLLOWUP_LIMIT = 10;
+const FOLLOWUP_LIMIT = 20;
 /** Okunacak en fazla site boyutu (karakter). */
 const PAGE_MAX_CHARS = 400_000;
 const PAGE_MAX_BYTES = 1_000_000;
@@ -277,34 +290,90 @@ export async function isPublicHttpUrl(url: URL): Promise<boolean> {
   }
 }
 
-async function fetchOnePageEmails(
+type SafePage = { status: number; text: string; finalUrl: string };
+
+/**
+ * Güvenli sayfa okuma: her yönlendirme adımında SSRF kontrolü yeniden yapılır
+ * (en fazla 4 adım). 3xx yanıtı boş sayılmaz; hedef herkese açıksa izlenir.
+ */
+async function fetchSafePage(
   fetchImpl: typeof fetch,
-  url: URL,
+  start: URL,
   timeoutMs: number,
-): Promise<string[]> {
-  if (!(await isPublicHttpUrl(url))) return [];
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
-  try {
-    const res = await fetchImpl(url.toString(), {
-      method: "GET",
-      redirect: "manual",
-      headers: { "User-Agent": USER_AGENT, Accept: "text/html, text/plain;q=0.8" },
-      signal: controller.signal,
-    });
-    if (res.status < 200 || res.status >= 300) return [];
-    const len = Number(res.headers.get("content-length") ?? "");
-    if (Number.isFinite(len) && len > PAGE_MAX_BYTES) return [];
-    const text = (await res.text()).slice(0, PAGE_MAX_CHARS);
-    return extractBusinessEmails(text).slice(0, 2);
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
+): Promise<SafePage | null> {
+  let current = start;
+  for (let hop = 0; hop < 4; hop += 1) {
+    if (!(await isPublicHttpUrl(current))) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(500, timeoutMs));
+    try {
+      const res = await fetchImpl(current.toString(), {
+        method: "GET",
+        redirect: "manual",
+        headers: { "User-Agent": USER_AGENT, Accept: "text/html, text/plain;q=0.8" },
+        signal: controller.signal,
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get("location");
+        if (!loc) return { status: res.status, text: "", finalUrl: current.toString() };
+        let next: URL;
+        try {
+          next = new URL(loc, current);
+        } catch {
+          return null;
+        }
+        if (next.protocol !== "https:" && next.protocol !== "http:") return null;
+        current = next;
+        continue;
+      }
+      if (res.status < 200 || res.status >= 300) {
+        return { status: res.status, text: "", finalUrl: current.toString() };
+      }
+      const len = Number(res.headers.get("content-length") ?? "");
+      if (Number.isFinite(len) && len > PAGE_MAX_BYTES) {
+        return { status: res.status, text: "", finalUrl: current.toString() };
+      }
+      const text = (await res.text()).slice(0, PAGE_MAX_CHARS);
+      return { status: res.status, text, finalUrl: current.toString() };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return null;
 }
 
-/** Ana sayfa + iletişim/hakkında sayfalarında iş e-postası arar. */
+/** Sayfa HTML'inden iletişim/hakkında bağlantılarını çıkarır (en fazla 4). */
+function htmlContactLinks(html: string, base: URL): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const re = /href\s*=\s*["']([^"'#]+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < 4) {
+    const href = m[1] ?? "";
+    if (!/contact|about|destek|ileti[sş]im|support|help|faq|imprint|impressum/i.test(href)) continue;
+    if (/^(mailto:|tel:|javascript:)/i.test(href)) continue;
+    let u: URL;
+    try {
+      u = new URL(href, base);
+    } catch {
+      continue;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+    const key = `${u.origin}${u.pathname}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+
+/**
+ * Ana sayfa + iletişim/hakkında sayfalarında iş e-postası arar. Ana sayfada
+ * bulunan iletişim bağlantıları sabit yollardan önce denenir; yönlendirmeler
+ * güvenli biçimde izlenir; bir sitede en fazla 6 sayfa okunur.
+ */
 async function fetchPageBusinessEmails(
   fetchImpl: typeof fetch,
   rawUrl: string,
@@ -316,16 +385,33 @@ async function fetchPageBusinessEmails(
   } catch {
     return [];
   }
-  const targets = [base.toString()];
-  for (const path of CONTACT_PATHS) {
-    targets.push(new URL(path, base.origin).toString());
-  }
   const deadline = Date.now() + Math.max(500, timeoutMs);
-  for (const target of targets) {
+  const queue: string[] = [base.toString()];
+  for (const path of CONTACT_PATHS) queue.push(new URL(path, base.origin).toString());
+  const seen = new Set<string>();
+  let tried = 0;
+  while (queue.length > 0 && tried < 6) {
     const remaining = deadline - Date.now();
     if (remaining < 300) break;
-    const emails = await fetchOnePageEmails(fetchImpl, new URL(target), Math.min(3000, remaining));
+    const target = queue.shift()!;
+    let url: URL;
+    try {
+      url = new URL(target);
+    } catch {
+      continue;
+    }
+    const key = `${url.origin}${url.pathname}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tried += 1;
+    const page = await fetchSafePage(fetchImpl, url, Math.min(3000, remaining));
+    if (!page) continue;
+    const emails = extractBusinessEmails(page.text).slice(0, 2);
     if (emails.length > 0) return emails;
+    if (tried === 1 && page.text) {
+      const extra = htmlContactLinks(page.text, new URL(page.finalUrl));
+      for (const link of extra.reverse()) queue.unshift(link);
+    }
   }
   return [];
 }
@@ -452,6 +538,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
   const emailConfigured = localEmailConfigured(env);
   const secret = unsubscribeSecret(env);
   const target = hunterDailyTarget(env);
+  const dailyMax = hunterDailyMax(env, target);
   const digestMode = opts.digest ?? "auto";
   const budgetMs = Math.max(5_000, opts.timeBudgetMs ?? DEFAULT_RUN_BUDGET_MS);
   const deadline = Date.now() + budgetMs;
@@ -529,7 +616,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
 
   const hourUtc = new Date(now).getUTCHours();
   const digestTimeReached = digestMode === "always" || (digestMode === "auto" && hourUtc >= 22);
-  const needsDiscovery = dayState.newCount < target;
+  // Hedef (95) en az; günlük üst sınıra (varsayılan 160) kadar ek aday toplanır.
+  const needsDiscovery = dayState.newCount < dailyMax;
   const needsDigest =
     emailConfigured &&
     digestMode !== "never" &&
@@ -589,7 +677,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     let rounds = 0;
 
     for (let round = 0; round < HUNTER_MAX_ROUNDS; round += 1) {
-      if (dayState.newCount >= target) break;
+      if (dayState.newCount >= dailyMax) break;
       const remainingBudget = deadline - Date.now();
       if (remainingBudget < 6_000) break;
       const requests = buildHunterRequests(round);
@@ -646,7 +734,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         continue;
       }
 
-      const remainingTarget = Math.max(0, target - dayState.newCount);
+      const remainingTarget = Math.max(0, dailyMax - dayState.newCount);
       const selected = selectNewProspects(rawAll, nextState, now, remainingTarget);
       if (selected.length > 0) {
         const contacts = await enrichContacts(selected, fetchImpl);

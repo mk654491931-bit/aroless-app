@@ -23,6 +23,7 @@ import {
   extractExternalLinks,
   hashEmail,
   hunterDailyEmailLimit,
+  hunterDailyMax,
   hunterDailyTarget,
   hunterFromEmail,
   hunterOutreachEnabled,
@@ -493,6 +494,12 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "40" })).toBe(40);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "9999" })).toBe(500);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "abc" })).toBe(95);
+    expect(hunterDailyMax({})).toBe(160);
+    expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "40" })).toBe(160);
+    expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "40", HUNTER_DAILY_MAX: "120" })).toBe(120);
+    expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "120", HUNTER_DAILY_MAX: "80" })).toBe(120);
+    expect(hunterDailyMax({ HUNTER_DAILY_MAX: "9999" })).toBe(500);
+    expect(hunterDailyMax({ HUNTER_DAILY_MAX: "abc" })).toBe(160);
 
     // Gönderen adresi giriş/makbuz göndereninden AYRIDIR.
     expect(hunterFromEmail({})).toBe("Aroless <merhaba@aroless.tech>");

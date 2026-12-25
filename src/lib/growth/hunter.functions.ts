@@ -7,6 +7,7 @@ import {
   HUNTER_OPTOUT_KEY,
   HUNTER_STATE_KEY,
   hunterDailyEmailLimit,
+  hunterDailyMax,
   hunterDailyTarget,
   hunterFromEmail,
   hunterOutreachEnabled,
@@ -69,6 +70,7 @@ export type AdminHunterPanel = {
   day: string;
   newCount: number;
   target: number;
+  dailyMax: number;
   targetReached: boolean;
   scanned: number;
   emailedToday: number;
@@ -138,6 +140,7 @@ export const getAdminHunterPanel = createServerFn({ method: "GET" })
     const lastRun = parseHunterLastRun(lastRaw);
     const optOuts = parseOptOutHashes(optOutRaw);
     const target = hunterDailyTarget(env);
+    const dailyMax = hunterDailyMax(env, target);
 
     const todayProspects = state.prospects.filter((p) => p.foundDay === day);
     const prospects = [...state.prospects]
@@ -174,6 +177,7 @@ export const getAdminHunterPanel = createServerFn({ method: "GET" })
       day,
       newCount: dayState.newCount,
       target,
+      dailyMax,
       targetReached: dayState.newCount >= target,
       scanned: dayState.scanned,
       emailedToday: todayProspects.filter((p) => (p.emailedAt ?? "").slice(0, 10) === day).length,

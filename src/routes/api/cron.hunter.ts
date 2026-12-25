@@ -1,10 +1,10 @@
 /**
  * GET /api/cron/hunter — MÜŞTERİ AVCISI (gün boyu koşu, Vercel cron).
  *
- * Amaç: her gün en az 95 yeni müşteri adayı bulmak. Günlük cron yalnız bir kez
- * koştuğu için bu uç gün içinde birden çok zamanlamayla çağrılır (vercel.json).
- * Her koşu `growth:hunter:day:v1` ilerlemesine bakar; hedef dolduysa hemen
- * çıkar, dolmadıysa elindeki süre bütçesi (240 sn) kadar keşfi sürdürür.
+ * Amaç: her gün en az 95 (üst sınır 160) yeni müşteri adayı bulmak, 7/24.
+ * Bu uç gün içinde her saat başı çağrılır (vercel.json, 24 zamanlama).
+ * Her koşu `growth:hunter:day:v1` ilerlemesine bakar; günlük üst sınır dolduysa
+ * hemen çıkar, dolmadıysa elindeki süre bütçesi (240 sn) kadar keşfi sürdürür.
  * Günlük özet e-postası günde en fazla bir kez gider (hedefe ulaşılınca ya da
  * 22:00 UTC sonrası koşuda).
  *

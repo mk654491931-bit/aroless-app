@@ -72,8 +72,9 @@ export function AdminHunter(): React.JSX.Element {
 
   const p = q.data;
   const target = p?.target ?? 95;
+  const dailyMax = p?.dailyMax ?? 160;
   const count = p?.newCount ?? 0;
-  const pct = Math.min(100, Math.round((count / Math.max(1, target)) * 100));
+  const pct = Math.min(100, Math.round((count / Math.max(1, dailyMax)) * 100));
   const today = p?.day ?? new Date().toISOString().slice(0, 10);
   const prospects: AdminHunterProspect[] = (p?.prospects ?? []).filter((x) =>
     filter === "today" ? x.foundDay === today : true,
@@ -88,8 +89,9 @@ export function AdminHunter(): React.JSX.Element {
             <Crosshair size={16} className="text-brand" /> Müşteri Avcısı
           </h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Her gün kendine müşteri arar: adayları bulur, puanlar, uygun adaylara ayrı gönderen
-            adresiyle e-posta yazar. Günlük hedef en az {target} yeni adaydır.
+            Gün boyu ve gece de çalışır (her saat başı): adayları bulur, puanlar, uygun adaylara ayrı
+            gönderen adresiyle e-posta yazar. Günlük hedef en az {target}, günlük üst sınır {dailyMax}
+            yeni adaydır.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -130,7 +132,10 @@ export function AdminHunter(): React.JSX.Element {
               </div>
               <div className="text-sm tabular-nums">
                 <b className="text-foreground">{count}</b>
-                <span className="text-muted-foreground"> / {target} yeni aday</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  / {target} hedef · üst sınır {dailyMax}
+                </span>
                 <span
                   className={`ml-2 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                     p.targetReached
@@ -138,7 +143,11 @@ export function AdminHunter(): React.JSX.Element {
                       : "border-amber-400/40 bg-amber-400/10 text-amber-200"
                   }`}
                 >
-                  {p.targetReached ? "Hedef doldu" : `%${pct} · gün boyu sürüyor`}
+                  {count >= dailyMax
+                    ? "Üst sınır doldu"
+                    : p.targetReached
+                      ? "Hedef doldu · ek toplama sürüyor"
+                      : `%${pct} · gün boyu sürüyor`}
                 </span>
               </div>
             </div>
@@ -149,9 +158,9 @@ export function AdminHunter(): React.JSX.Element {
               />
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Bugün {p.scanned.toLocaleString("tr-TR")} paylaşım tarandı. Hedef dolmadıysa cron gün
-              boyunca 2 saatte bir kez devam eder. Günlük özet e-postası hedef dolmasa da günde bir
-              kez gider.
+              Bugün {p.scanned.toLocaleString("tr-TR")} paylaşım tarandı. Cron her saat başı koşar;
+              hedef dolunca üst sınıra kadar ek aday toplamayı sürdürür (7/24). Günlük özet e-postası
+              hedef dolmasa da günde bir kez gider.
             </p>
           </div>
 
@@ -183,7 +192,7 @@ export function AdminHunter(): React.JSX.Element {
 
           {/* KPI */}
           <div className="grid gap-3 border-b border-white/10 p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Bugün bulunan" value={count} sub={`Hedef ${target}`} />
+            <Kpi label="Bugün bulunan" value={count} sub={`Hedef ${target} · üst sınır ${dailyMax}`} />
             <Kpi
               label="Bugün e-posta giden"
               value={p.emailedToday}
