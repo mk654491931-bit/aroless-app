@@ -52,8 +52,8 @@ export const HUNTER_MIN_SCORE = 22;
 export const HUNTER_MAX_ROUNDS = 4;
 /** Otomatik e-posta için gereken en düşük puan. */
 export const HUNTER_AUTO_EMAIL_MIN_SCORE = 55;
-/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir). */
-export const HUNTER_DEFAULT_EMAIL_LIMIT = 8;
+/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 25). */
+export const HUNTER_DEFAULT_EMAIL_LIMIT = 25;
 /** Otomatik e-postadan sonra tek takip günü. */
 export const HUNTER_FOLLOWUP_DAYS = 4;
 /** Bu yaştan eski paylaşımlar aday olmaz (saat). */

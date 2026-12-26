@@ -20,7 +20,7 @@
  *     korumalıdır (yalnız http/https, özel IP yasak, yönlendirme takip edilmez,
  *     boyut ve süre sınırlı).
  *  4. E-posta sağlayıcısı açıksa uygun adaylara kişiye özel kısa e-posta
- *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 8;
+ *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 25;
  *     otomatik gönderim varsayılan AÇIK). Bu e-postalar giriş/makbuz
  *     e-postalarından AYRI gönderen adresiyle gider (`HUNTER_FROM_EMAIL`,
  *     varsayılan `merhaba@aroless.tech`). Her e-postada imzalı çıkış bağlantısı
@@ -114,8 +114,8 @@ const CONTACT_PATHS = [
   "/faq",
   "/imprint",
 ];
-/** Site taramasıyla bulunan iletişim adresi için otomatik e-posta alt puanı. */
-const SITE_CONTACT_MIN_SCORE = 40;
+/** Site/ürün/video sayfasında bulunan iletişim adresi için otomatik e-posta alt puanı. */
+const SITE_CONTACT_MIN_SCORE = 30;
 /** Bir turda okunacak en fazla herkese açık site. */
 const ENRICH_MAX_SITES = 50;
 /** Koşu kilidinin ömrü: bu süre içinde ikinci koşu beklemeden çıkar. */

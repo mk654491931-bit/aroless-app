@@ -568,10 +568,10 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(HUNTER_STATE_KEY).toBe("growth:hunter:v1");
     expect(HUNTER_OPTOUT_KEY).toBe("growth:hunter:optout:v1");
     expect(HUNTER_AUTO_EMAIL_MIN_SCORE).toBeGreaterThanOrEqual(50);
-    expect(hunterDailyEmailLimit({})).toBe(8);
+    expect(hunterDailyEmailLimit({})).toBe(25);
     expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "3" })).toBe(3);
     expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(25);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(8);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(25);
     expect(hunterOutreachEnabled({})).toBe(true);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "off" })).toBe(false);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "on" })).toBe(true);
