@@ -6,6 +6,7 @@ import {
   HUNTER_LAST_RUN_KEY,
   HUNTER_OPTOUT_KEY,
   HUNTER_STATE_KEY,
+  composeOutreach,
   hunterDailyEmailLimit,
   hunterDailyMax,
   hunterDailyTarget,
@@ -16,8 +17,11 @@ import {
   parseHunterLastRun,
   parseHunterState,
   parseOptOutHashes,
+  type HunterMessage,
   type Prospect,
 } from "./hunter";
+import { buildMailtoUrl } from "./hunter-email";
+import { signUnsubscribeToken, unsubscribeSecret, unsubscribeUrl } from "./unsubscribe";
 
 async function assertAdmin(context: { supabase: any; userId: string }) {
   const { data, error } = await context.supabase.rpc("has_role", {
@@ -51,6 +55,13 @@ export type AdminHunterProspect = {
   contactEmail: string | null;
   contactSource: string | null;
   contactSite: string | null;
+  /** Mesajın gideceği bağlantı: iletişim sayfası varsa orası, yoksa paylaşım/video/ürün. */
+  contactLink: string;
+  /** Hazır mesaj taslağı (kopyala-yapıştır). */
+  draftSubject: string;
+  draftBody: string;
+  /** E-posta varsa tek tıkla taslaklı mail bağlantısı. */
+  mailtoUrl: string | null;
   status: string;
   emailedAt: string | null;
   followupDueAt: string | null;
@@ -97,7 +108,18 @@ export type AdminHunterPanel = {
   notifications: AdminHunterNotification[];
 };
 
-function toAdminProspect(p: Prospect): AdminHunterProspect {
+function panelBaseUrl(env: Record<string, string | undefined>): string {
+  const raw = (env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://aroless.tech")
+    .trim()
+    .replace(/\/+$/, "");
+  return raw || "https://aroless.tech";
+}
+
+function toAdminProspect(
+  p: Prospect,
+  draft: HunterMessage,
+  mailtoUrl: string | null,
+): AdminHunterProspect {
   return {
     id: p.id,
     source: p.source,
@@ -113,6 +135,10 @@ function toAdminProspect(p: Prospect): AdminHunterProspect {
     contactEmail: p.contactEmail,
     contactSource: p.contactSource,
     contactSite: p.contactSite,
+    contactLink: p.contactSite || p.url,
+    draftSubject: draft.subject,
+    draftBody: draft.body,
+    mailtoUrl,
     status: p.status,
     emailedAt: p.emailedAt ?? null,
     followupDueAt: p.followupDueAt ?? null,
@@ -143,14 +169,41 @@ export const getAdminHunterPanel = createServerFn({ method: "GET" })
     const dailyMax = hunterDailyMax(env, target);
 
     const todayProspects = state.prospects.filter((p) => p.foundDay === day);
-    const prospects = [...state.prospects]
+    const senderName = hunterSenderName(env);
+    const baseUrl = panelBaseUrl(env);
+    const secret = unsubscribeSecret(env);
+    const sorted = [...state.prospects]
       .sort((a, b) => {
         if (a.foundDay !== b.foundDay) return (b.foundDay || "").localeCompare(a.foundDay || "");
         if (b.score !== a.score) return b.score - a.score;
         return (b.createdAt || "").localeCompare(a.createdAt || "");
       })
-      .slice(0, 120)
-      .map(toAdminProspect);
+      .slice(0, 120);
+    // Her aday için kopyala-yapıştır hazır mesaj taslağı. E-postası olan ve henüz
+    // yazılmamış adaylara çıkış bağlantısı eklenir; tek tıkla mail bağlantısı da verilir.
+    const prospects: AdminHunterProspect[] = await Promise.all(
+      sorted.map(async (p) => {
+        const needsEmail = p.status !== "emailed" && p.status !== "followup_sent";
+        let unsub: string | undefined;
+        if (p.contactEmail && needsEmail && secret) {
+          try {
+            const token = await signUnsubscribeToken(p.contactEmail, secret);
+            unsub = unsubscribeUrl(baseUrl, p.contactEmail, token);
+          } catch {
+            /* imza atılamazsa taslak yine kopyalanabilir */
+          }
+        }
+        const forEmail = Boolean(p.contactEmail && needsEmail);
+        const message = composeOutreach(p, {
+          baseUrl,
+          senderName,
+          forEmail: forEmail && Boolean(unsub),
+          unsubscribeUrl: unsub,
+        });
+        const mailtoUrl = forEmail && p.contactEmail ? buildMailtoUrl(p.contactEmail, message) : null;
+        return toAdminProspect(p, message, mailtoUrl);
+      }),
+    );
 
     let notifications: AdminHunterNotification[] = [];
     try {

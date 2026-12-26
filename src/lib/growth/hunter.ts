@@ -52,8 +52,8 @@ export const HUNTER_MIN_SCORE = 22;
 export const HUNTER_MAX_ROUNDS = 4;
 /** Otomatik e-posta için gereken en düşük puan. */
 export const HUNTER_AUTO_EMAIL_MIN_SCORE = 55;
-/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 25). */
-export const HUNTER_DEFAULT_EMAIL_LIMIT = 25;
+/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 50). */
+export const HUNTER_DEFAULT_EMAIL_LIMIT = 50;
 /** Otomatik e-postadan sonra tek takip günü. */
 export const HUNTER_FOLLOWUP_DAYS = 4;
 /** Bu yaştan eski paylaşımlar aday olmaz (saat). */
@@ -2721,13 +2721,13 @@ export function hunterFromEmail(
   return raw;
 }
 
-/** Günlük otomatik e-posta tavanı (1..25). */
+/** Günlük otomatik e-posta tavanı (1..50). */
 export function hunterDailyEmailLimit(
   env: Record<string, string | undefined> = process.env,
 ): number {
   const n = Number(String(env["HUNTER_DAILY_EMAIL_LIMIT"] ?? "").trim());
   if (!Number.isFinite(n) || n < 1) return HUNTER_DEFAULT_EMAIL_LIMIT;
-  return Math.min(25, Math.round(n));
+  return Math.min(50, Math.round(n));
 }
 
 /** Otomatik gönderim açık mı? (Varsayılan açık; HUNTER_OUTREACH=off kapatır.) */

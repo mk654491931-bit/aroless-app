@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Bell,
+  Check,
+  Copy,
   Crosshair,
   ExternalLink,
   Loader2,
@@ -55,6 +57,19 @@ export function AdminHunter(): React.JSX.Element {
   const panelFn = useServerFn(getAdminHunterPanel);
   const runFn = useServerFn(runAdminHunterNow);
   const [filter, setFilter] = useState<"today" | "all">("today");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyDraft = async (x: AdminHunterProspect) => {
+    const text = x.mailtoUrl ? `${x.draftSubject}\n\n${x.draftBody}` : x.draftBody;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(x.id);
+      toast.success(x.mailtoUrl ? "E-posta taslağı kopyalandı." : "Mesaj taslağı kopyalandı.");
+      setTimeout(() => setCopiedId((cur) => (cur === x.id ? null : cur)), 2000);
+    } catch {
+      toast.error("Kopyalanamadı; taslağı seçip elle kopyala.");
+    }
+  };
 
   const q = useQuery({
     queryKey: ["admin-hunter"],
@@ -255,7 +270,7 @@ export function AdminHunter(): React.JSX.Element {
                   <th className="px-5 py-3 text-left font-medium">İletişim</th>
                   <th className="px-5 py-3 text-left font-medium">Durum</th>
                   <th className="px-5 py-3 text-left font-medium">Bulundu</th>
-                  <th className="px-5 py-3 text-left font-medium" />
+                  <th className="px-5 py-3 text-left font-medium">Taslak / İşlem</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,13 +307,29 @@ export function AdminHunter(): React.JSX.Element {
                       <td className="max-w-[240px] px-5 py-3">
                         {x.contactEmail ? (
                           <a
-                            href={`mailto:${x.contactEmail}`}
+                            href={x.mailtoUrl ?? `mailto:${x.contactEmail}`}
                             className="inline-flex items-center gap-1.5 text-xs text-brand hover:underline"
+                            title={
+                              x.mailtoUrl
+                                ? "E-posta taslağını mail uygulamanda aç"
+                                : x.contactEmail
+                            }
                           >
                             <Mail size={12} /> <span className="truncate">{x.contactEmail}</span>
                           </a>
                         ) : (
                           <span className="text-xs text-muted-foreground">bulunamadı</span>
+                        )}
+                        {x.contactSite && (
+                          <a
+                            href={x.contactSite}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="mt-1 block truncate text-[10px] text-muted-foreground hover:text-foreground hover:underline"
+                            title={x.contactSite}
+                          >
+                            İletişim sayfası
+                          </a>
                         )}
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
@@ -312,15 +343,40 @@ export function AdminHunter(): React.JSX.Element {
                         {x.foundDay}
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <a
-                          href={x.url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          aria-label="Paylaşımı aç"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
-                        >
-                          <ExternalLink size={13} />
-                        </a>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void copyDraft(x)}
+                            title={
+                              x.mailtoUrl
+                                ? `Konu: ${x.draftSubject}\n\n${x.draftBody}`
+                                : x.draftBody
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/20"
+                          >
+                            {copiedId === x.id ? <Check size={12} /> : <Copy size={12} />}
+                            {copiedId === x.id ? "Kopyalandı" : "Taslağı kopyala"}
+                          </button>
+                          {x.mailtoUrl && (
+                            <a
+                              href={x.mailtoUrl}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                              title="E-posta taslağını mail uygulamanda aç"
+                            >
+                              <Mail size={12} /> E-posta aç
+                            </a>
+                          )}
+                          <a
+                            href={x.contactLink}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                            title={x.contactLink}
+                          >
+                            {x.contactSite ? "Siteyi aç" : "Paylaşımı aç"}
+                            <ExternalLink size={12} />
+                          </a>
+                        </div>
                       </td>
                     </tr>
                   );

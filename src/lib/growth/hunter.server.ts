@@ -20,7 +20,7 @@
  *     korumalıdır (yalnız http/https, özel IP yasak, yönlendirme takip edilmez,
  *     boyut ve süre sınırlı).
  *  4. E-posta sağlayıcısı açıksa uygun adaylara kişiye özel kısa e-posta
- *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 25;
+ *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 50;
  *     otomatik gönderim varsayılan AÇIK). Bu e-postalar giriş/makbuz
  *     e-postalarından AYRI gönderen adresiyle gider (`HUNTER_FROM_EMAIL`,
  *     varsayılan `merhaba@aroless.tech`). Her e-postada imzalı çıkış bağlantısı
