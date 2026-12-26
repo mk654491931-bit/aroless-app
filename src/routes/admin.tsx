@@ -43,6 +43,7 @@ import { AdminAffiliateCodeReport } from "@/components/admin-affiliate-code-repo
 import { AdminAffiliatePayoutSummary } from "@/components/admin-affiliate-payout-summary";
 import { AdminCreditLedger } from "@/components/admin-credit-ledger";
 import { AdminHunter } from "@/components/admin-hunter";
+import { AdminSignupTracking } from "@/components/admin-signup-tracking";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -145,7 +146,9 @@ function AdminPage() {
     void qc.invalidateQueries({ queryKey: ["admin-users"] });
     void qc.invalidateQueries({ queryKey: ["admin-tx"] });
     void qc.invalidateQueries({ queryKey: ["admin-credit-usage"] });
+    void qc.invalidateQueries({ queryKey: ["admin-signup-tracking"] });
     void qc.invalidateQueries({ queryKey: ["admin-hunter"] });
+    void qc.invalidateQueries({ queryKey: ["admin-signup-tracking"] });
   };
 
   const filteredUsers = useMemo(() => {
@@ -320,6 +323,7 @@ function AdminPage() {
             >
               {[
                 ["#admin-overview", "Genel bakış"],
+                ["#admin-signups", "Kayıt takibi"],
                 ["#admin-users", "Kullanıcılar"],
                 ["#admin-payments", "Ödemeler"],
                 ["#admin-credit-ledger", "Jeton defteri"],
@@ -734,6 +738,7 @@ function AdminPage() {
             </div>
           </div>
 
+          <AdminSignupTracking />
           <AdminHunter />
           <AdminPlanAssign />
           <AdminCreditLedger />

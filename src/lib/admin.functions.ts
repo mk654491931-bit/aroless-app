@@ -604,3 +604,79 @@ export const listAbuseAlerts = createServerFn({ method: "GET" })
     });
     return { rows, high: rows.filter((r) => r.severity === "high").length };
   });
+
+/** Günlük kayıt takibi: son 14 günün gerçek kayıt sayısı ve 150 hedefine uzaklık. */
+export type SignupDay = {
+  day: string;
+  count: number;
+  pct: number;
+  met: boolean;
+};
+
+export type AdminSignupTracking = {
+  target: number;
+  today: string;
+  todayCount: number;
+  gapToday: number;
+  days: SignupDay[];
+  total14: number;
+  avg7: number;
+  daysMet14: number;
+  lastSignupAt: string | null;
+};
+
+export const getAdminSignupTracking = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminSignupTracking> => {
+    await assertAdmin(context);
+    const { SIGNUP_DAILY_TARGET } = await import("@/lib/growth/hunter");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const target = SIGNUP_DAILY_TARGET;
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const DAYS = 14;
+    const dayKeys: string[] = [];
+    for (let i = DAYS - 1; i >= 0; i -= 1) {
+      dayKeys.push(new Date(now.getTime() - i * 86_400_000).toISOString().slice(0, 10));
+    }
+    const sinceIso = `${dayKeys[0]}T00:00:00.000Z`;
+    const { data, error } = await supabaseAdmin
+      .from("profiles")
+      .select("created_at")
+      .gte("created_at", sinceIso)
+      .order("created_at", { ascending: false })
+      .limit(20000);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { created_at: string | null }[];
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const d = (r.created_at ?? "").slice(0, 10);
+      if (!d) continue;
+      counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+    const days: SignupDay[] = dayKeys.map((day) => {
+      const count = counts.get(day) ?? 0;
+      return {
+        day,
+        count,
+        pct: Math.min(100, Math.round((count / Math.max(1, target)) * 100)),
+        met: count >= target,
+      };
+    });
+    const todayCount = counts.get(today) ?? 0;
+    const last7 = days.slice(-7);
+    const total14 = days.reduce((s, d) => s + d.count, 0);
+    const avg7 = Math.round((last7.reduce((s, d) => s + d.count, 0) / 7) * 10) / 10;
+    const lastSignupAt = rows[0]?.created_at ?? null;
+    return {
+      target,
+      today,
+      todayCount,
+      gapToday: Math.max(0, target - todayCount),
+      days,
+      total14,
+      avg7,
+      daysMet14: days.filter((d) => d.met).length,
+      lastSignupAt,
+    };
+  });
