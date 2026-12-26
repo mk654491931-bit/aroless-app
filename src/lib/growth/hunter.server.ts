@@ -20,7 +20,7 @@
  *     korumalıdır (yalnız http/https, özel IP yasak, yönlendirme takip edilmez,
  *     boyut ve süre sınırlı).
  *  4. E-posta sağlayıcısı açıksa uygun adaylara kişiye özel kısa e-posta
- *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 50;
+ *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 75;
  *     otomatik gönderim varsayılan AÇIK). Bu e-postalar giriş/makbuz
  *     e-postalarından AYRI gönderen adresiyle gider (`HUNTER_FROM_EMAIL`,
  *     varsayılan `merhaba@aroless.tech`). Her e-postada imzalı çıkış bağlantısı
@@ -555,9 +555,106 @@ async function findGumroadContact(
   return null;
 }
 
+/** HTML'deki dış bağlantılardan mağaza/kişisel site adaylarını süzer. */
+function htmlOwnSiteLinks(html: string, skipHostPattern: RegExp): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const re = /href="(https?:\/\/[^"#]+)"/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < 5) {
+    const raw = m[1]!.replace(/&amp;/g, "&");
+    let host = "";
+    try {
+      host = new URL(raw).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+    if (skipHostPattern.test(host)) continue;
+    const ext = extractExternalLinks(raw)[0];
+    if (!ext || seen.has(ext)) continue;
+    seen.add(ext);
+    out.push(ext);
+  }
+  return out;
+}
+
+/**
+ * Shopify Forumu konusu (Discourse JSON): ilk gönderideki e-posta ya da
+ * satıcının mağaza bağlantısı taranır.
+ */
+async function findShopifyForumContact(
+  fetchImpl: typeof fetch,
+  topicUrl: string,
+  timeoutMs: number,
+): Promise<{ email: string; site: string } | null> {
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  let url: URL;
+  try {
+    url = new URL(topicUrl);
+  } catch {
+    return null;
+  }
+  const jsonUrl = new URL(url.pathname.replace(/\/+$/, "") + ".json", url);
+  const page = await fetchSafePage(fetchImpl, jsonUrl, Math.min(6000, timeoutMs));
+  if (!page || page.status < 200 || page.status >= 300) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(page.text);
+  } catch {
+    return null;
+  }
+  const root = data as Record<string, unknown>;
+  const stream = root["post_stream"] as Record<string, unknown> | undefined;
+  const posts = Array.isArray(stream?.["posts"]) ? (stream!["posts"] as unknown[]) : [];
+  const first = posts[0] as Record<string, unknown> | undefined;
+  const cooked = typeof first?.["cooked"] === "string" ? (first["cooked"] as string) : "";
+  if (!cooked) return null;
+  const direct = extractEmailFromText(cooked.replace(/<[^>]+>/g, " "));
+  if (direct) return { email: direct, site: topicUrl };
+  const link = extractExternalLinks(cooked)[0];
+  if (!link) return null;
+  const remaining = deadline - Date.now();
+  if (remaining < 800) return null;
+  const emails = await fetchPageBusinessEmails(fetchImpl, link, Math.min(6000, remaining));
+  return emails[0] ? { email: emails[0], site: link } : null;
+}
+
+/** Etsy Forumu konusu: satıcının konuda verdiği mağaza/dış site bağlantısı taranır. */
+async function findEtsyForumContact(
+  fetchImpl: typeof fetch,
+  topicUrl: string,
+  timeoutMs: number,
+): Promise<{ email: string; site: string } | null> {
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  let url: URL;
+  try {
+    url = new URL(topicUrl);
+  } catch {
+    return null;
+  }
+  const page = await fetchSafePage(fetchImpl, url, Math.min(6000, timeoutMs));
+  if (!page || page.status < 200 || page.status >= 300) return null;
+  const direct = extractPublishedEmails(page.text, [
+    "etsy.com",
+    "etsystatic.com",
+    "bevylabs.com",
+    "cloudinary.com",
+  ]);
+  if (direct[0]) return { email: direct[0], site: topicUrl };
+  const link = htmlOwnSiteLinks(
+    page.text,
+    /etsy\.com|etsystatic|bevy|cloudinary|posthog|google|gstatic|googleapis|cloudflare|schema\.org|w3\.org|facebook|twitter|instagram|pinterest|youtube|tiktok|linkedin/i,
+  )[0];
+  if (!link) return null;
+  const remaining = deadline - Date.now();
+  if (remaining < 800) return null;
+  const emails = await fetchPageBusinessEmails(fetchImpl, link, Math.min(6000, remaining));
+  return emails[0] ? { email: emails[0], site: link } : null;
+}
+
 type EnrichTask = {
   id: string;
-  kind: "site" | "gumroad" | "youtube";
+  kind: "site" | "gumroad" | "youtube" | "etsyforum" | "shopifyforum";
   target: string;
 };
 
@@ -580,7 +677,12 @@ export async function enrichContacts(
       tasks.push({ id: c.id, kind: "site", target: c.url });
       continue;
     }
-    if (c.source === "gumroad" || c.source === "youtube") {
+    if (
+      c.source === "gumroad" ||
+      c.source === "youtube" ||
+      c.source === "etsyforum" ||
+      c.source === "shopifyforum"
+    ) {
       tasks.push({ id: c.id, kind: c.source, target: c.url });
       continue;
     }
@@ -601,6 +703,16 @@ export async function enrichContacts(
       }
       if (kind === "youtube") {
         const found = await findYouTubeContact(fetchImpl, target, timeout);
+        if (found) out.set(id, { email: found.email, source: "site", site: found.site });
+        return;
+      }
+      if (kind === "etsyforum") {
+        const found = await findEtsyForumContact(fetchImpl, target, timeout);
+        if (found) out.set(id, { email: found.email, source: "site", site: found.site });
+        return;
+      }
+      if (kind === "shopifyforum") {
+        const found = await findShopifyForumContact(fetchImpl, target, timeout);
         if (found) out.set(id, { email: found.email, source: "site", site: found.site });
         return;
       }
@@ -665,9 +777,33 @@ async function notifyHunterAdmins(args: {
   }
 }
 
+/** Sınırlı paralellikle iş çalıştırır; sonuçlar giriş sırasıyla döner. */
+async function runPooled<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const run = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      try {
+        results[i] = { status: "fulfilled", value: await worker(items[i]!) };
+      } catch (reason) {
+        results[i] = { status: "rejected", reason };
+      }
+    }
+  };
+  const size = Math.max(1, Math.min(limit, items.length));
+  await Promise.all(Array.from({ length: size }, () => run()));
+  return results;
+}
+
 /**
  * Günlük müşteri avcısı işi. Gün boyunca birden çok kez çağrılabilir: günlük
- * hedefe (varsayılan 95 yeni aday) ulaşılana kadar keşif sürer. Hedef dolduysa,
+ * hedefe (varsayılan 150 yeni aday) ulaşılana kadar keşif sürer. Hedef dolduysa,
  * özet gönderildiyse ve takip bekleyen yoksa (force yokken) hiçbir şey yapmaz.
  */
 export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<HunterRunResult> {
@@ -837,8 +973,12 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
       const requests = buildHunterRequests(round);
       const discoveryDeadline =
         Date.now() + Math.min(DISCOVERY_BUDGET_MS, Math.max(2_000, remainingBudget - 2_000));
-      const settled = await Promise.allSettled(
-        requests.map(async (req) => {
+      // Kaynaklar toplu istekte 429 (hız sınırı) verir: web/forum istekleri az
+      // paralellikle ve 429'da kısa bekleme + tek tekrar ile çekilir.
+      const isSeznam = (req: HunterRequest): boolean => req.url.includes("search.seznam.cz");
+      const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const runOne = async (req: HunterRequest) => {
+        const attempt = async () => {
           const remaining = discoveryDeadline - Date.now();
           if (remaining < 500) throw new Error("timeout");
           const payload =
@@ -846,8 +986,51 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
               ? await fetchText(fetchImpl, req, remaining)
               : await fetchJson(fetchImpl, req, remaining);
           return { req, items: parseHunterPayload(req.source, payload) };
-        }),
+        };
+        let lastErr: unknown;
+        for (let tryNo = 0; tryNo < 3; tryNo += 1) {
+          try {
+            const res = await attempt();
+            if (isSeznam(req)) await pause(120);
+            return res;
+          } catch (err) {
+            lastErr = err;
+            if (isSeznam(req)) await pause(120);
+            if (err instanceof Error && err.message.includes("HTTP 429") && tryNo < 2) {
+              await pause(1500 * (tryNo + 1));
+              continue;
+            }
+            throw err;
+          }
+        }
+        throw lastErr instanceof Error ? lastErr : new Error("timeout");
+      };
+      type Settled = PromiseSettledResult<{ req: HunterRequest; items: RawProspect[] }>;
+      const settled: Settled[] = new Array(requests.length);
+      const fastIdx: number[] = [];
+      const webIdx: number[] = [];
+      const forumIdx: number[] = [];
+      requests.forEach((req, idx) => {
+        if (req.source === "web" || req.source === "etsyforum") webIdx.push(idx);
+        else if (req.source === "shopifyforum") forumIdx.push(idx);
+        else fastIdx.push(idx);
+      });
+      const fastSettled = await Promise.allSettled(
+        fastIdx.map((idx) => runOne(requests[idx]!)),
       );
+      fastIdx.forEach((idx, k) => {
+        settled[idx] = fastSettled[k]!;
+      });
+      const [webSettled, forumSettled] = await Promise.all([
+        runPooled(webIdx, 2, (idx) => runOne(requests[idx]!) as Promise<{ req: HunterRequest; items: RawProspect[] }>),
+        runPooled(forumIdx, 2, (idx) => runOne(requests[idx]!) as Promise<{ req: HunterRequest; items: RawProspect[] }>),
+      ]);
+      webIdx.forEach((idx, k) => {
+        settled[idx] = webSettled[k]!;
+      });
+      forumIdx.forEach((idx, k) => {
+        settled[idx] = forumSettled[k]!;
+      });
 
       const rawAll: RawProspect[] = [];
       let okResponses = 0;
@@ -859,6 +1042,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         web: [],
         youtube: [],
         gumroad: [],
+        etsyforum: [],
+        shopifyforum: [],
       };
       for (let i = 0; i < settled.length; i += 1) {
         const req = requests[i]!;
@@ -879,6 +1064,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         "web",
         "youtube",
         "gumroad",
+        "etsyforum",
+        "shopifyforum",
       ] as HunterSource[]) {
         const errs = failures[source];
         if (errs.length === 0) continue;

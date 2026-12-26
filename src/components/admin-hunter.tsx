@@ -42,6 +42,8 @@ const SOURCE_LABEL: Record<string, string> = {
   web: "Web araması",
   youtube: "YouTube",
   gumroad: "Gumroad",
+  etsyforum: "Etsy Forumu",
+  shopifyforum: "Shopify Forumu",
 };
 
 function fmt(iso: string | null | undefined): string {
@@ -89,8 +91,8 @@ export function AdminHunter(): React.JSX.Element {
   });
 
   const p = q.data;
-  const target = p?.target ?? 95;
-  const dailyMax = p?.dailyMax ?? 160;
+  const target = p?.target ?? 150;
+  const dailyMax = p?.dailyMax ?? 200;
   const count = p?.newCount ?? 0;
   const pct = Math.min(100, Math.round((count / Math.max(1, dailyMax)) * 100));
   const today = p?.day ?? new Date().toISOString().slice(0, 10);

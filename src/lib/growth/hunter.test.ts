@@ -30,6 +30,7 @@ import {
   hunterRecipient,
   isFollowupDue,
   parseBluesky,
+  parseEtsyForumSearch,
   parseGumroadDiscover,
   parseHackerNews,
   parseHunterLastRun,
@@ -37,6 +38,7 @@ import {
   parseHunterState,
   parseOptOutHashes,
   parseRedditListing,
+  parseShopifyForumSearch,
   parseWebSearch,
   parseYouTubeSearch,
   scoreProspect,
@@ -161,8 +163,28 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
     const reqs = buildHunterRequests();
     const sources = new Set(reqs.map((r) => r.source));
     expect(sources).toEqual(
-      new Set(["hackernews", "bluesky", "mastodon", "web", "youtube", "gumroad"]),
+      new Set([
+        "hackernews",
+        "bluesky",
+        "mastodon",
+        "web",
+        "youtube",
+        "gumroad",
+        "etsyforum",
+        "shopifyforum",
+      ]),
     );
+    // Etsy Forumu ana sayfası yalnız ilk turda; Shopify Forumu araması son 7 gün.
+    expect(reqs.filter((r) => r.source === "etsyforum").some((r) => r.url === "https://community.etsy.com/")).toBe(
+      true,
+    );
+    expect(buildHunterRequests(1).some((r) => r.key === "etsyforum:r0:home")).toBe(false);
+    const shopify = reqs.filter((r) => r.source === "shopifyforum");
+    expect(shopify.length).toBeGreaterThanOrEqual(8);
+    expect(shopify.every((r) => r.url.includes("after%3A") && r.url.includes("order%3Alatest"))).toBe(
+      true,
+    );
+    expect(shopify.every((r) => r.url.includes("page=1"))).toBe(true);
     // Web araması, YouTube ve Gumroad istekleri HTML döndürür ve turlar arasında değişir.
     expect(reqs.filter((r) => r.source === "web").every((r) => r.format === "html")).toBe(true);
     expect(reqs.some((r) => r.source === "web" && r.url.includes("search.seznam.cz"))).toBe(
@@ -258,6 +280,8 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
     expect(parseHunterPayload("web", {})).toEqual([]);
     expect(parseHunterPayload("youtube", "")).toEqual([]);
     expect(parseHunterPayload("gumroad", null)).toEqual([]);
+    expect(parseHunterPayload("etsyforum", null)).toEqual([]);
+    expect(parseHunterPayload("shopifyforum", "x")).toEqual([]);
   });
 
   it("web araması: yalnız mağaza/iletişim sayfaları; platform sayfaları ve tekrar atlanır", () => {
@@ -326,6 +350,60 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
       url: "https://patternco.gumroad.com/l/dress",
     });
     expect(items[0]!.text).toContain("Gumroad");
+  });
+
+  it("Shopify Forumu: konu başlığı + ilk gönderi özeti adaya dönüşür; konu linki kurulur", () => {
+    const json = {
+      topics: [
+        {
+          id: 900,
+          title: "New store, zero sales — what do I fix first?",
+          slug: "new-store-zero-sales",
+          created_at: "2026-12-24T09:00:00.000Z",
+          reply_count: 3,
+        },
+        { id: 901, title: "", slug: "bos" },
+      ],
+      posts: [
+        {
+          topic_id: 900,
+          username: "seller1",
+          blurb: "Opened my Shopify store last week but no orders yet.",
+          created_at: "2026-12-24T09:00:00.000Z",
+          post_number: 1,
+        },
+      ],
+    };
+    const items = parseShopifyForumSearch(json);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "shopifyforum:900",
+      source: "shopifyforum",
+      url: "https://community.shopify.com/t/new-store-zero-sales/900",
+      community: "Shopify Community",
+      author: "seller1",
+      engagement: 3,
+    });
+    expect(items[0]!.text).toContain("no orders yet");
+    expect(items[0]!.createdAt).toMatch(/^2026-12-24/);
+  });
+
+  it("Etsy Forumu: satıcı konusu alınır; duyuru, giriş bağlantısı ve tekrar atlanır", () => {
+    const html = `
+      <a href="/forum/shop-critiques-304/topic/how-can-i-get-a-1st-sale-123456/">How can I get a 1st sale</a>
+      <a href="/forum/shop-critiques-304/topic/how-can-i-get-a-1st-sale-123456/">How can I get a 1st sale</a>
+      <a href="/forum/announcements-1/topic/holiday-schedule-999/">Holiday schedule</a>
+      <a href="/accounts/login/?next=/forum/">Sign in</a>
+    `;
+    const items = parseEtsyForumSearch(html, NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      source: "etsyforum",
+      community: "Etsy Community",
+      title: "How can I get a 1st sale",
+      url: "https://community.etsy.com/forum/shop-critiques-304/topic/how-can-i-get-a-1st-sale-123456/",
+    });
+    expect(Date.parse(items[0]!.createdAt)).toBe(NOW);
   });
 });
 
@@ -568,10 +646,10 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(HUNTER_STATE_KEY).toBe("growth:hunter:v1");
     expect(HUNTER_OPTOUT_KEY).toBe("growth:hunter:optout:v1");
     expect(HUNTER_AUTO_EMAIL_MIN_SCORE).toBeGreaterThanOrEqual(50);
-    expect(hunterDailyEmailLimit({})).toBe(50);
+    expect(hunterDailyEmailLimit({})).toBe(75);
     expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "3" })).toBe(3);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(50);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(50);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(75);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(75);
     expect(hunterOutreachEnabled({})).toBe(true);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "off" })).toBe(false);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "on" })).toBe(true);
@@ -579,18 +657,18 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(hunterRecipient({ LEADS_NOTIFICATION_EMAIL: "lead@x.com" })).toBe("lead@x.com");
     expect(hunterRecipient({})).toBe("destek@aroless.tech");
 
-    // Günlük hedef: varsayılan 95, env ile değişir ve 500'de kırpılır.
-    expect(HUNTER_DAILY_TARGET).toBe(95);
-    expect(hunterDailyTarget({})).toBe(95);
+    // Günlük hedef: varsayılan 150, env ile değişir ve 500'de kırpılır.
+    expect(HUNTER_DAILY_TARGET).toBe(150);
+    expect(hunterDailyTarget({})).toBe(150);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "40" })).toBe(40);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "9999" })).toBe(500);
-    expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "abc" })).toBe(95);
-    expect(hunterDailyMax({})).toBe(160);
-    expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "40" })).toBe(160);
+    expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "abc" })).toBe(150);
+    expect(hunterDailyMax({})).toBe(200);
+    expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "40" })).toBe(200);
     expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "40", HUNTER_DAILY_MAX: "120" })).toBe(120);
     expect(hunterDailyMax({ HUNTER_DAILY_TARGET: "120", HUNTER_DAILY_MAX: "80" })).toBe(120);
     expect(hunterDailyMax({ HUNTER_DAILY_MAX: "9999" })).toBe(500);
-    expect(hunterDailyMax({ HUNTER_DAILY_MAX: "abc" })).toBe(160);
+    expect(hunterDailyMax({ HUNTER_DAILY_MAX: "abc" })).toBe(200);
 
     // Gönderen adresi giriş/makbuz göndereninden AYRIDIR.
     expect(hunterFromEmail({})).toBe("Aroless <merhaba@aroless.tech>");

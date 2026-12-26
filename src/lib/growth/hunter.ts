@@ -40,20 +40,20 @@ export const HUNTER_MAX_PROSPECTS = 800;
 /** Tek seçimde eklenecek en fazla aday (günlük hedefin kalanıyla sınırlanır). */
 export const HUNTER_DAILY_PROSPECT_LIMIT = 120;
 /** Günlük hedef: her gün bulunması gereken en az yeni müşteri adayı. */
-export const HUNTER_DAILY_TARGET = 95;
+export const HUNTER_DAILY_TARGET = 150;
 /**
  * Günlük üst sınır: hedef dolduktan sonra gün boyu ek aday toplama devam eder
- * (varsayılan 160; HUNTER_DAILY_MAX ile değişir). Amaç: bol yedek aday havuzu.
+ * (varsayılan 200; HUNTER_DAILY_MAX ile değişir). Amaç: bol yedek aday havuzu.
  */
-export const HUNTER_DAILY_MAX = 160;
+export const HUNTER_DAILY_MAX = 200;
 /** Aday sayılması için gereken en düşük niyet puanı (düşük kuyruk; yüksek puan önce gelir). */
 export const HUNTER_MIN_SCORE = 22;
 /** Koşuda denenecek keşif turu sayısı (sayfa/ sıralama çeşitlemesi). */
 export const HUNTER_MAX_ROUNDS = 4;
 /** Otomatik e-posta için gereken en düşük puan. */
 export const HUNTER_AUTO_EMAIL_MIN_SCORE = 55;
-/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 50). */
-export const HUNTER_DEFAULT_EMAIL_LIMIT = 50;
+/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 75). */
+export const HUNTER_DEFAULT_EMAIL_LIMIT = 75;
 /** Otomatik e-postadan sonra tek takip günü. */
 export const HUNTER_FOLLOWUP_DAYS = 4;
 /** Bu yaştan eski paylaşımlar aday olmaz (saat). */
@@ -68,7 +68,9 @@ export type HunterSource =
   | "mastodon"
   | "web"
   | "youtube"
-  | "gumroad";
+  | "gumroad"
+  | "etsyforum"
+  | "shopifyforum";
 
 export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   reddit: "Reddit",
@@ -78,6 +80,8 @@ export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   web: "Web araması",
   youtube: "YouTube",
   gumroad: "Gumroad",
+  etsyforum: "Etsy Forumu",
+  shopifyforum: "Shopify Forumu",
 };
 
 export type HunterLanguage = "tr" | "en";
@@ -320,6 +324,35 @@ const WEB_QUERIES = [
   'site:bigcartel.com "contact"',
   'site:mybigcommerce.com "contact"',
   'site:ecwid.com "contact"',
+  // Genişletme: diğer mağaza platformları ve iletişim sayfası kalıpları.
+  'site:wixsite.com "contact"',
+  'site:weebly.com "contact"',
+  'site:square.site "shop"',
+  '"powered by squarespace" "contact"',
+  'myshopify.com "contact us" email',
+];
+
+/** Etsy Forumu: ana sayfa öne çıkan konular + Seznam site: sorguları. */
+const ETSY_FORUM_HOME_URL = "https://community.etsy.com/";
+const ETSY_FORUM_QUERIES = [
+  'site:community.etsy.com "etsy shop"',
+  'site:community.etsy.com "no sales"',
+  'site:community.etsy.com "first sale"',
+  'site:community.etsy.com "shop critique"',
+];
+
+/** Shopify Forumu (Discourse JSON araması): son konular, en yeni önce. */
+const SHOPIFY_FORUM_QUERIES = [
+  "no sales",
+  "zero sales",
+  "not selling",
+  "no traffic",
+  "store critique",
+  "first sale",
+  "what to sell",
+  "product research",
+  "low sales",
+  "not getting orders",
 ];
 
 /**
@@ -668,6 +701,35 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
       format: "html",
     });
   }
+  // Etsy Forumu: ilk turda ana sayfa (öne çıkan konular), her turda Seznam sorguları.
+  if (r === 0) {
+    out.push({
+      source: "etsyforum",
+      key: "etsyforum:r0:home",
+      url: ETSY_FORUM_HOME_URL,
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+      format: "html",
+    });
+  }
+  for (const q of ETSY_FORUM_QUERIES) {
+    out.push({
+      source: "etsyforum",
+      key: `etsyforum:r${r}:${q}`,
+      url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+      format: "html",
+    });
+  }
+  // Shopify Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
+  const forumAfter = new Date(now - HUNTER_LOOKBACK_HOURS * 3_600_000).toISOString().slice(0, 10);
+  for (const q of SHOPIFY_FORUM_QUERIES) {
+    out.push({
+      source: "shopifyforum",
+      key: `shopifyforum:r${r}:${q}`,
+      url: `https://community.shopify.com/search.json?q=${encodeURIComponent(`${q} after:${forumAfter} order:latest`)}&page=${r + 1}`,
+      headers: { "Accept-Language": "en-US,en;q=0.9" },
+    });
+  }
   return out;
 }
 
@@ -939,27 +1001,33 @@ const PAYHIP_RESERVED = new Set([
 function webResultAllowed(url: URL): boolean {
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   if (!host || url.username || url.password) return false;
-  if (WEB_SKIP_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
   if (host === "payhip.com") {
     const seg = url.pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "";
     return Boolean(seg && !PAYHIP_RESERVED.has(seg));
   }
+  // Mağaza alt alan adları platformun kendi sayfalarıyla aynı kökü paylaşır;
+  // önce onları kabul et (site:/kök adres kuralı elenmeden önce).
   if (
     host.endsWith(".myshopify.com") ||
     host.endsWith(".square.site") ||
     host.endsWith(".bigcartel.com") ||
-    host.endsWith(".squarespace.com") ||
     host.endsWith(".mybigcommerce.com") ||
-    host.endsWith(".ecwid.com")
+    host.endsWith(".ecwid.com") ||
+    host.endsWith(".weebly.com") ||
+    host.endsWith(".wixsite.com") ||
+    (host.endsWith(".squarespace.com") && host !== "squarespace.com")
   ) {
     return true;
   }
+  if (WEB_SKIP_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
   if (
     host === "square.site" ||
     host === "bigcartel.com" ||
     host === "squarespace.com" ||
     host === "mybigcommerce.com" ||
-    host === "ecwid.com"
+    host === "ecwid.com" ||
+    host === "weebly.com" ||
+    host === "wixsite.com"
   ) {
     return false;
   }
@@ -1151,6 +1219,116 @@ export function parseGumroadDiscover(html: unknown, now = Date.now()): RawProspe
   return out;
 }
 
+/**
+ * Shopify Community (Discourse) arama JSON'u → ham adaylar. Her konu bir adaydır;
+ * başlık + ilk gönderinin özeti metne girer, konu tarihi tazelik için kullanılır.
+ */
+export function parseShopifyForumSearch(json: unknown): RawProspect[] {
+  const root = asRecord(json);
+  const topics = Array.isArray(root?.["topics"]) ? (root!["topics"] as unknown[]) : [];
+  const posts = Array.isArray(root?.["posts"]) ? (root!["posts"] as unknown[]) : [];
+  const postByTopic = new Map<
+    number,
+    { username: string; blurb: string; createdAt: string; postNumber: number }
+  >();
+  for (const raw of posts) {
+    const p = asRecord(raw);
+    if (!p) continue;
+    const topicId = Number(p["topic_id"]);
+    if (!Number.isFinite(topicId) || topicId <= 0) continue;
+    const username = clean(p["username"], 60);
+    const blurb = clean(p["blurb"], 800);
+    const createdAt = isoFromText(p["created_at"]);
+    const postNumber = Number(p["post_number"] ?? 999) || 999;
+    const prev = postByTopic.get(topicId);
+    if (!prev || postNumber < prev.postNumber) {
+      postByTopic.set(topicId, { username, blurb, createdAt, postNumber });
+    }
+  }
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  for (const raw of topics) {
+    if (out.length >= 60) break;
+    const t = asRecord(raw);
+    if (!t) continue;
+    const idNum = Number(t["id"]);
+    if (!Number.isFinite(idNum) || idNum <= 0) continue;
+    const title = clean(t["title"] ?? t["fancy_title"], 300);
+    if (!title) continue;
+    const id = `shopifyforum:${idNum}`;
+    if (seen.has(id)) continue;
+    const slug = clean(t["slug"], 160);
+    const url = slug
+      ? `https://community.shopify.com/t/${encodeURIComponent(slug)}/${idNum}`
+      : `https://community.shopify.com/t/${idNum}`;
+    const post = postByTopic.get(idNum);
+    const excerpt = clean(t["excerpt"] ?? post?.blurb ?? "", 800);
+    const createdAt = isoFromText(t["created_at"]) || post?.createdAt || "";
+    seen.add(id);
+    out.push({
+      id,
+      source: "shopifyforum",
+      url,
+      author: post?.username || clean(t["last_poster_username"], 60) || null,
+      community: "Shopify Community",
+      title,
+      text: excerpt ? `${title}. ${excerpt} — Shopify Community` : `${title} — Shopify Community`,
+      createdAt,
+      engagement: Math.max(0, Number(t["reply_count"] ?? 0) || 0),
+    });
+  }
+  return out;
+}
+
+/**
+ * Etsy Forumu sayfası (ana sayfa ya da Seznam sonucu) → ham adaylar. Yalnız
+ * satıcı konuları alınır; resmi duyuru kategorisi (announcements) atlanır.
+ */
+export function parseEtsyForumSearch(html: unknown, now = Date.now()): RawProspect[] {
+  const source = typeof html === "string" ? html : "";
+  if (!source) return [];
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  const re = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) && out.length < 40) {
+    const href = m[1]!.replace(/&amp;/g, "&");
+    let path = "";
+    if (href.startsWith("/forum/")) {
+      path = href;
+    } else if (/^https?:\/\/community\.etsy\.com\/forum\//i.test(href)) {
+      try {
+        path = new URL(href).pathname;
+      } catch {
+        continue;
+      }
+    } else {
+      continue;
+    }
+    const tm = path.match(/^\/forum\/([a-z0-9-]+)\/topic\/([a-z0-9-]+)/i);
+    if (!tm) continue;
+    if (/^announcements-/i.test(tm[1]!)) continue;
+    const canonicalPath = `/forum/${tm[1]}/topic/${tm[2]}/`;
+    if (seen.has(canonicalPath)) continue;
+    let title = stripHtml(clean(m[2] ?? "", 300));
+    if (title.length < 8) title = tm[2]!.replace(/-[0-9]+$/, "").replace(/-/g, " ");
+    if (title.length < 4) continue;
+    seen.add(canonicalPath);
+    out.push({
+      id: `etsyforum:${canonicalPath}`,
+      source: "etsyforum",
+      url: `https://community.etsy.com${canonicalPath}`,
+      author: null,
+      community: "Etsy Community",
+      title,
+      text: `${title} — Etsy Community seller thread`,
+      createdAt: new Date(now).toISOString(),
+      engagement: 0,
+    });
+  }
+  return out;
+}
+
 export function parseHunterPayload(source: HunterSource, json: unknown): RawProspect[] {
   if (source === "reddit") return parseRedditListing(json);
   if (source === "hackernews") return parseHackerNews(json);
@@ -1159,6 +1337,8 @@ export function parseHunterPayload(source: HunterSource, json: unknown): RawPros
   if (source === "web") return typeof json === "string" ? parseWebSearch(json) : [];
   if (source === "youtube") return typeof json === "string" ? parseYouTubeSearch(json) : [];
   if (source === "gumroad") return typeof json === "string" ? parseGumroadDiscover(json) : [];
+  if (source === "etsyforum") return typeof json === "string" ? parseEtsyForumSearch(json) : [];
+  if (source === "shopifyforum") return json && typeof json === "object" ? parseShopifyForumSearch(json) : [];
   return [];
 }
 
@@ -2721,13 +2901,13 @@ export function hunterFromEmail(
   return raw;
 }
 
-/** Günlük otomatik e-posta tavanı (1..50). */
+/** Günlük otomatik e-posta tavanı (1..75). */
 export function hunterDailyEmailLimit(
   env: Record<string, string | undefined> = process.env,
 ): number {
   const n = Number(String(env["HUNTER_DAILY_EMAIL_LIMIT"] ?? "").trim());
   if (!Number.isFinite(n) || n < 1) return HUNTER_DEFAULT_EMAIL_LIMIT;
-  return Math.min(50, Math.round(n));
+  return Math.min(75, Math.round(n));
 }
 
 /** Otomatik gönderim açık mı? (Varsayılan açık; HUNTER_OUTREACH=off kapatır.) */

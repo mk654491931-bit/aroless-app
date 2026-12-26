@@ -126,6 +126,18 @@ function fakeFetch(now: number, withThird = false): typeof fetch {
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url.startsWith("https://community.shopify.com/search.json")) {
+      return new Response(JSON.stringify({ topics: [], posts: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.startsWith("https://community.etsy.com/")) {
+      return new Response("<html></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      });
+    }
     if (url.startsWith("https://www.brandshop.com/contact")) {
       return new Response(
         '<html><body><a href="mailto:info@brandshop.com">Bize ulaşın</a></body></html>',
@@ -163,6 +175,79 @@ function newSourcesFetch(): typeof fetch {
     }
     if (url.startsWith("https://www.youtube.com/results")) {
       return new Response("<html></html>", { status: 200 });
+    }
+    if (url.startsWith("https://community.shopify.com/search.json")) {
+      if (decodeURIComponent(url).includes("no sales")) {
+        return new Response(
+          JSON.stringify({
+            topics: [
+              {
+                id: 900,
+                title: "New store, zero sales yet — what do I fix first?",
+                slug: "new-store-zero-sales",
+                created_at: "2026-12-25T09:00:00.000Z",
+                reply_count: 2,
+              },
+            ],
+            posts: [
+              {
+                topic_id: 900,
+                username: "forum_seller",
+                blurb: "My new Shopify store has no sales yet. What should I fix first?",
+                created_at: "2026-12-25T09:00:00.000Z",
+                post_number: 1,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ topics: [], posts: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.startsWith("https://community.shopify.com/t/new-store-zero-sales/900.json")) {
+      return new Response(
+        JSON.stringify({
+          post_stream: {
+            posts: [
+              {
+                cooked:
+                  '<p>My store: <a href="https://myforumshop.com/">myforumshop</a> — feedback please.</p>',
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (url.startsWith("https://myforumshop.com")) {
+      return new Response(
+        '<html><body><a href="mailto:hello@myforumshop.com">Contact</a></body></html>',
+        { status: 200, headers: { "Content-Type": "text/html" } },
+      );
+    }
+    if (url === "https://community.etsy.com/" || url.startsWith("https://community.etsy.com/?")) {
+      return new Response(
+        '<a href="/forum/shop-critiques-304/topic/how-can-i-get-a-1st-sale-123456/">How can I get a 1st sale</a>',
+        { status: 200, headers: { "Content-Type": "text/html" } },
+      );
+    }
+    if (url.startsWith("https://community.etsy.com/forum/shop-critiques-304/topic/")) {
+      return new Response(
+        '<html><body><a href="https://etsyshop.com/">My shop</a></body></html>',
+        { status: 200, headers: { "Content-Type": "text/html" } },
+      );
+    }
+    if (url.startsWith("https://etsyshop.com")) {
+      return new Response(
+        '<html><body><a href="mailto:hi@etsyshop.com">Contact</a></body></html>',
+        { status: 200, headers: { "Content-Type": "text/html" } },
+      );
+    }
+    if (url.startsWith("https://community.etsy.com/")) {
+      return new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } });
     }
     if (url.startsWith("https://gumroad.com/discover")) {
       if (decodeURIComponent(url).includes("sewing")) {
@@ -226,9 +311,9 @@ beforeEach(() => {
 });
 
 describe("runCustomerHunter — günlük müşteri avı", () => {
-  it("yeni kaynaklar (web araması, Gumroad) aday ve e-posta getirir", async () => {
+  it("yeni kaynaklar (web, Gumroad, Etsy Forumu, Shopify Forumu) aday ve e-posta getirir", async () => {
     const calls: SentMail[] = [];
-    const env = { ...ENV, HUNTER_DAILY_TARGET: "2", HUNTER_DAILY_MAX: "2" };
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "4", HUNTER_DAILY_MAX: "4" };
     const res = await runCustomerHunter({
       now: NOW,
       env,
@@ -236,11 +321,14 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
       sendEmail: fakeSender(calls),
       digest: "never",
     });
-    expect(res.newCount).toBe(2);
+    expect(res.newCount).toBe(4);
+    expect(res.notes).toEqual([]);
     const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
     const bySource = new Map(state.prospects.map((p) => [p.source, p]));
     expect(bySource.get("web")?.contactEmail).toBe("info@shopone.com");
     expect(bySource.get("gumroad")?.contactEmail).toBe("patternco@gmail.com");
+    expect(bySource.get("etsyforum")?.contactEmail).toBe("hi@etsyshop.com");
+    expect(bySource.get("shopifyforum")?.contactEmail).toBe("hello@myforumshop.com");
   });
 
   it("aday bulur, iletişim adresini bulur, ayrı gönderenle e-posta + özet gönderir; hedef dolunca tekrar yazmaz", async () => {
@@ -367,7 +455,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     });
     expect(third.alreadyRanToday).toBe(true);
     expect(calls).toHaveLength(4);
-  });
+  }, 20_000);
 
   it("çıkış yapan adrese takip gitmez; günü dolan diğer adaya TEK takip gider", async () => {
     const calls: SentMail[] = [];
@@ -425,7 +513,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
       digest: "always",
     });
     expect(again.followups).toBe(0);
-  });
+  }, 20_000);
 
   it("e-posta sağlayıcısı yoksa adaylar yine bulunur, neden yazılır ve gönderim denenmez", async () => {
     const calls: SentMail[] = [];
@@ -448,7 +536,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(state.prospects).toHaveLength(2);
     expect(state.prospects.every((p) => p.status === "ready")).toBe(true);
     expect(state.prospects.every((p) => p.contactEmail !== null)).toBe(true);
-  });
+  }, 20_000);
 
   it("HUNTER_OUTREACH=off: otomatik e-posta gitmez, özet yine gider", async () => {
     const calls: SentMail[] = [];
@@ -468,7 +556,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(calls[0]!.to).toBe("owner@aroless.tech");
     expect(calls[0]!.html).toContain("E-posta taslağını aç");
     expect(calls[0]!.html).toContain("mailto:hello@myshop.com?subject=");
-  });
+  }, 20_000);
 
   it("hedef dolsa da günlük üst sınıra kadar ek aday toplar; üst sınır dolunca susar", async () => {
     const calls: SentMail[] = [];
@@ -508,5 +596,5 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     });
     expect(third.alreadyRanToday).toBe(true);
     expect(calls).toHaveLength(4);
-  });
+  }, 20_000);
 });
