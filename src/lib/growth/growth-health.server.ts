@@ -644,7 +644,20 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       out.hunter.readyToday = hunterState.prospects.filter(
         (p) => p.foundDay === today && (p.status === "ready" || p.status === "new"),
       ).length;
-      out.hunter.signupsToday = hunterLast?.signupsToday ?? null;
+      // Bugünkü kayıt sayısı canlı okunur; okunamazsa son koşu kaydına düşülür.
+      let liveSignups: number | null = null;
+      try {
+        const signupRes = await client
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`);
+        if (!signupRes.error && typeof signupRes.count === "number" && Number.isFinite(signupRes.count)) {
+          liveSignups = Math.max(0, signupRes.count);
+        }
+      } catch {
+        liveSignups = null;
+      }
+      out.hunter.signupsToday = liveSignups ?? hunterLast?.signupsToday ?? null;
       out.hunter.lastRun = hunterLast
         ? {
             day: hunterLast.day,

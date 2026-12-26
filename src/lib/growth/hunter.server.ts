@@ -1029,6 +1029,9 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     result.digestSent = last.digestSent;
     result.note = last.note;
     result.signupsToday = result.signupsToday ?? last.signupsToday ?? null;
+    // Erken çıkışta da son koşu kaydı tazelenir: /health bugünkü kayıt sayısını görsün.
+    if (last.note) notes.push(last.note);
+    await persistLastRun();
     return result;
   }
 
