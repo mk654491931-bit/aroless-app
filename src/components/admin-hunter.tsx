@@ -44,6 +44,8 @@ const SOURCE_LABEL: Record<string, string> = {
   gumroad: "Gumroad",
   etsyforum: "Etsy Forumu",
   shopifyforum: "Shopify Forumu",
+  wixforum: "Wix Forumu",
+  wooforum: "WooCommerce Forumu",
 };
 
 function fmt(iso: string | null | undefined): string {
@@ -211,8 +213,13 @@ export function AdminHunter(): React.JSX.Element {
           )}
 
           {/* KPI */}
-          <div className="grid gap-3 border-b border-white/10 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 border-b border-white/10 p-4 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi label="Bugün bulunan" value={count} sub={`Hedef ${target} · üst sınır ${dailyMax}`} />
+            <Kpi
+              label="Bugün gelen kayıt"
+              value={p.signupsToday === null ? "—" : p.signupsToday}
+              sub={`Hedef ${p.signupTarget}/gün · Aroless'e yeni hesap`}
+            />
             <Kpi
               label="Bugün e-posta giden"
               value={p.emailedToday}
@@ -401,11 +408,13 @@ export function AdminHunter(): React.JSX.Element {
   );
 }
 
-function Kpi({ label, value, sub }: { label: string; value: number; sub: string }) {
+function Kpi({ label, value, sub }: { label: string; value: number | string; sub: string }) {
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-bold tabular-nums">{value.toLocaleString("tr-TR")}</div>
+      <div className="mt-1 text-2xl font-bold tabular-nums">
+        {typeof value === "number" ? value.toLocaleString("tr-TR") : value}
+      </div>
       <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>
     </div>
   );

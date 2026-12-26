@@ -36,6 +36,10 @@ export type HunterDigestInput = {
   notes: string[];
   dailyLimit: number;
   outreachEnabled: boolean;
+  /** Bugün Aroless'e gelen yeni kayıt sayısı (bilinmiyorsa null). */
+  signupsToday?: number | null;
+  /** Günlük kayıt hedefi (varsayılan 150). */
+  signupTarget?: number;
 };
 
 export type HunterEmailContent = { subject: string; html: string; text: string };
@@ -89,6 +93,11 @@ export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailCon
     .filter(Boolean)
     .join(" ");
 
+  const signupTarget = Math.max(1, Math.round(input.signupTarget ?? 150));
+  const signupLine =
+    typeof input.signupsToday === "number" && Number.isFinite(input.signupsToday)
+      ? `Bugün Aroless'e gelen yeni kayıt: ${Math.max(0, Math.round(input.signupsToday))}/${signupTarget} (günlük hedef ${signupTarget}).`
+      : `Günlük kayıt hedefi: ${signupTarget} (kayıt sayısı bu koşuda okunamadı).`;
   const intro = input.outreachEnabled
     ? `Her gün senin için yeni müşteri adayı buluyorum. Bugün ${input.found} paylaşım tarandı; ${input.newCount} yeni aday seçildi. ${input.emailed} adaya otomatik kişiye özel e-posta gitti, ${input.ready} aday elle yanıt için hazır.`
     : `Her gün senin için yeni müşteri adayı buluyorum. Bugün ${input.found} paylaşım tarandı; ${input.newCount} yeni aday seçildi. Otomatik gönderim kapalı (HUNTER_OUTREACH=off): ${input.ready} aday elle yanıt için hazır.`;
@@ -157,6 +166,7 @@ export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailCon
     <tr><td style="padding:10px 4px 0;color:${TEXT};font-size:14px;line-height:1.65;">
       <p style="margin:0 0 8px;font-size:18px;font-weight:800;">${esc(subject)}</p>
       <p style="margin:0 0 4px;">${esc(intro)}</p>
+      <p style="margin:0 0 4px;font-size:12px;color:${MUTED};">${esc(signupLine)}</p>
       <p style="margin:0 0 4px;font-size:12px;color:${MUTED};">Otomatik e-posta günde en fazla ${esc(String(input.dailyLimit))} adayla sınırlıdır; her aday en fazla bir takip alır ve her e-postada çıkış bağlantısı vardır.</p>
       ${input.items.length === 0 ? `<p style="margin:14px 0 0;padding:14px 16px;background:${CARD};border-radius:12px;color:${MUTED};">Bugün eşiği geçen yeni aday çıkmadı. Kaynaklar çalışıyor; yarın tekrar taranacak.</p>` : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table>`}
       ${
@@ -166,7 +176,7 @@ export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailCon
       }
       ${noteList ? `<p style="margin:18px 0 6px;font-size:13px;font-weight:800;color:${TEXT};">Notlar</p><ul style="margin:0;padding-left:18px;">${noteList}</ul>` : ""}
       <p style="margin:18px 0 0;font-size:11px;line-height:1.7;color:${MUTED};">
-        Bu rapor ${esc(base)} yöneticisine gönderildi. Adaylar herkese açık paylaşımlardan bulunur (Reddit, Hacker News, Bluesky); puan niyet sinyallerine dayanır ve satın alma garantisi değildir. E-posta yalnız paylaşımda ya da paylaşımda verilen herkese açık sitede yazılı iş iletişim adresine gider.
+        Bu rapor ${esc(base)} yöneticisine gönderildi. Adaylar herkese açık paylaşımlardan bulunur (Etsy Forumu, Shopify Forumu, Wix Forumu, WooCommerce Forumu, web araması, YouTube); puan niyet sinyallerine dayanır ve satın alma garantisi değildir. E-posta yalnız paylaşımda ya da paylaşımda verilen herkese açık sitede yazılı iş iletişim adresine gider.
       </p>
     </td></tr>
   </table>
@@ -176,6 +186,7 @@ export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailCon
     subject,
     "",
     intro,
+    signupLine,
     `Otomatik e-posta günde en fazla ${input.dailyLimit} adayla sınırlıdır; her aday en fazla bir takip alır.`,
     "",
   ];

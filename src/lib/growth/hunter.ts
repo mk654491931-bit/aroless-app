@@ -41,6 +41,8 @@ export const HUNTER_MAX_PROSPECTS = 800;
 export const HUNTER_DAILY_PROSPECT_LIMIT = 120;
 /** Günlük hedef: her gün bulunması gereken en az yeni müşteri adayı. */
 export const HUNTER_DAILY_TARGET = 150;
+/** Günlük kayıt hedefi (Aroless'e gelen yeni hesap). Rapor ve panel bu hedefe göre ilerleme gösterir. */
+export const SIGNUP_DAILY_TARGET = 150;
 /**
  * Günlük üst sınır: hedef dolduktan sonra gün boyu ek aday toplama devam eder
  * (varsayılan 200; HUNTER_DAILY_MAX ile değişir). Amaç: bol yedek aday havuzu.
@@ -52,8 +54,10 @@ export const HUNTER_MIN_SCORE = 22;
 export const HUNTER_MAX_ROUNDS = 4;
 /** Otomatik e-posta için gereken en düşük puan. */
 export const HUNTER_AUTO_EMAIL_MIN_SCORE = 55;
-/** Günlük otomatik e-posta tavanı (varsayılan; env ile değişir, en çok 75). */
-export const HUNTER_DEFAULT_EMAIL_LIMIT = 75;
+/** Günlük otomatik e-posta tavanı (varsayılan 80; env ile değişir). */
+export const HUNTER_DEFAULT_EMAIL_LIMIT = 80;
+/** Günlük otomatik e-posta üst sınırı (env değeri bunun üstüne çıkamaz). */
+export const HUNTER_MAX_EMAIL_LIMIT = 80;
 /** Otomatik e-postadan sonra tek takip günü. */
 export const HUNTER_FOLLOWUP_DAYS = 4;
 /** Bu yaştan eski paylaşımlar aday olmaz (saat). */
@@ -70,7 +74,9 @@ export type HunterSource =
   | "youtube"
   | "gumroad"
   | "etsyforum"
-  | "shopifyforum";
+  | "shopifyforum"
+  | "wixforum"
+  | "wooforum";
 
 export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   reddit: "Reddit",
@@ -82,7 +88,19 @@ export const HUNTER_SOURCE_LABEL: Record<HunterSource, string> = {
   gumroad: "Gumroad",
   etsyforum: "Etsy Forumu",
   shopifyforum: "Shopify Forumu",
+  wixforum: "Wix Forumu",
+  wooforum: "WooCommerce Forumu",
 };
+
+/** Keşifte kullanılan kaynaklar (düşük değerli sosyal kaynaklar kapalı). */
+export const HUNTER_ACTIVE_SOURCES: HunterSource[] = [
+  "web",
+  "etsyforum",
+  "shopifyforum",
+  "wixforum",
+  "wooforum",
+  "youtube",
+];
 
 export type HunterLanguage = "tr" | "en";
 
@@ -190,6 +208,8 @@ export type HunterLastRun = {
   dayCount?: number;
   /** Bugünkü hedef. */
   target?: number;
+  /** Bugün Aroless'e gelen yeni kayıt sayısı (okunamadıysa null). */
+  signupsToday?: number | null;
 };
 
 /** Günlük keşif ilerlemesi: hedefe ulaşana kadar koşular arasında korunur. */
@@ -203,6 +223,8 @@ export type HunterDayState = {
   digestSent: boolean;
   /** Admin paneline günlük bildirim yazıldı mı? */
   notified: boolean;
+  /** Son okunan günlük kayıt sayısı (Aroless'e gelen yeni hesap). */
+  signups?: number;
 };
 
 export type HunterMessage = { subject: string; body: string };
@@ -339,6 +361,22 @@ const ETSY_FORUM_QUERIES = [
   'site:community.etsy.com "no sales"',
   'site:community.etsy.com "first sale"',
   'site:community.etsy.com "shop critique"',
+];
+
+/** Wix Studio Forumu (Discourse JSON araması): son konular, en yeni önce. */
+const WIX_FORUM_QUERIES = [
+  "no sales",
+  "zero sales",
+  "not selling",
+  "no traffic",
+  "store critique",
+  "first sale",
+  "what to sell",
+  "product research",
+  "low sales",
+  "not getting orders",
+  "online store",
+  "wix store",
 ];
 
 /** Shopify Forumu (Discourse JSON araması): son konular, en yeni önce. */
@@ -630,29 +668,34 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
   const r = Math.max(0, Math.min(HUNTER_MAX_ROUNDS - 1, Math.floor(round)));
   const windowHours = r === 0 ? 72 : r === 1 ? HUNTER_LOOKBACK_HOURS : 24;
   const sinceMs = now - windowHours * 3_600_000;
-  const hnSince = Math.floor(sinceMs / 1000);
-  const bskySince = new Date(sinceMs).toISOString();
-  const bskySort = r === 1 || r === 3 ? "top" : "latest";
+  const active = new Set<HunterSource>(HUNTER_ACTIVE_SOURCES);
   const out: HunterRequest[] = [];
-  for (const q of HN_QUERIES) {
-    for (const tags of ["story", "comment"] as const) {
+  if (active.has("hackernews")) {
+    const hnSince = Math.floor(sinceMs / 1000);
+    for (const q of HN_QUERIES) {
+      for (const tags of ["story", "comment"] as const) {
+        out.push({
+          source: "hackernews",
+          key: `hn:r${r}:${tags}:${q}`,
+          url: `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=${tags}&hitsPerPage=100&page=${r}&numericFilters=created_at_i>${hnSince}`,
+        });
+      }
+    }
+  }
+  if (active.has("bluesky")) {
+    const bskySince = new Date(sinceMs).toISOString();
+    const bskySort = r === 1 || r === 3 ? "top" : "latest";
+    for (const q of BLUESKY_QUERIES) {
       out.push({
-        source: "hackernews",
-        key: `hn:r${r}:${tags}:${q}`,
-        url: `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=${tags}&hitsPerPage=100&page=${r}&numericFilters=created_at_i>${hnSince}`,
+        source: "bluesky",
+        key: `bluesky:r${r}:${q}`,
+        url: `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&limit=100&sort=${bskySort}&since=${encodeURIComponent(bskySince)}`,
       });
     }
   }
-  for (const q of BLUESKY_QUERIES) {
-    out.push({
-      source: "bluesky",
-      key: `bluesky:r${r}:${q}`,
-      url: `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&limit=100&sort=${bskySort}&since=${encodeURIComponent(bskySince)}`,
-    });
-  }
   // Mastodon: herkese açık hashtag zaman tünelleri (kimlik doğrulamasız).
   // İlk turda bir kez çağrılır; her etiket son 40 paylaşımı döndürür.
-  if (r === 0) {
+  if (active.has("mastodon") && r === 0) {
     for (const host of MASTODON_INSTANCES) {
       for (const tag of MASTODON_TAGS) {
         out.push({
@@ -673,61 +716,92 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
     }
   }
   // Web araması (Seznam, anahtarsız): her turda sonraki sonuç sayfası.
-  for (const q of WEB_QUERIES) {
-    out.push({
-      source: "web",
-      key: `web:r${r}:${q}`,
-      url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
-      headers: { "Accept-Language": "en-US,en;q=0.9" },
-      format: "html",
-    });
+  if (active.has("web")) {
+    for (const q of WEB_QUERIES) {
+      out.push({
+        source: "web",
+        key: `web:r${r}:${q}`,
+        url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+        format: "html",
+      });
+    }
   }
   // YouTube: yükleme tarihine göre en yeni videolar (son 7 gün).
-  for (const q of YOUTUBE_QUERY_ROUNDS[r] ?? []) {
-    out.push({
-      source: "youtube",
-      key: `youtube:r${r}:${q}`,
-      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAISBAgCEAE%3D&hl=en&gl=US`,
-      headers: { "Accept-Language": "en-US,en;q=0.9" },
-      format: "html",
-    });
+  if (active.has("youtube")) {
+    for (const q of YOUTUBE_QUERY_ROUNDS[r] ?? []) {
+      out.push({
+        source: "youtube",
+        key: `youtube:r${r}:${q}`,
+        url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAISBAgCEAE%3D&hl=en&gl=US`,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+        format: "html",
+      });
+    }
   }
   // Gumroad keşfi: dijital ürün satıcıları.
-  for (const q of GUMROAD_QUERY_ROUNDS[r] ?? []) {
-    out.push({
-      source: "gumroad",
-      key: `gumroad:r${r}:${q}`,
-      url: `https://gumroad.com/discover?query=${encodeURIComponent(q)}`,
-      format: "html",
-    });
+  if (active.has("gumroad")) {
+    for (const q of GUMROAD_QUERY_ROUNDS[r] ?? []) {
+      out.push({
+        source: "gumroad",
+        key: `gumroad:r${r}:${q}`,
+        url: `https://gumroad.com/discover?query=${encodeURIComponent(q)}`,
+        format: "html",
+      });
+    }
   }
   // Etsy Forumu: ilk turda ana sayfa (öne çıkan konular), her turda Seznam sorguları.
-  if (r === 0) {
-    out.push({
-      source: "etsyforum",
-      key: "etsyforum:r0:home",
-      url: ETSY_FORUM_HOME_URL,
-      headers: { "Accept-Language": "en-US,en;q=0.9" },
-      format: "html",
-    });
+  if (active.has("etsyforum")) {
+    if (r === 0) {
+      out.push({
+        source: "etsyforum",
+        key: "etsyforum:r0:home",
+        url: ETSY_FORUM_HOME_URL,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+        format: "html",
+      });
+    }
+    for (const q of ETSY_FORUM_QUERIES) {
+      out.push({
+        source: "etsyforum",
+        key: `etsyforum:r${r}:${q}`,
+        url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+        format: "html",
+      });
+    }
   }
-  for (const q of ETSY_FORUM_QUERIES) {
-    out.push({
-      source: "etsyforum",
-      key: `etsyforum:r${r}:${q}`,
-      url: `https://search.seznam.cz/?q=${encodeURIComponent(q)}&from=${r * 10}`,
-      headers: { "Accept-Language": "en-US,en;q=0.9" },
-      format: "html",
-    });
-  }
-  // Shopify Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
   const forumAfter = new Date(now - HUNTER_LOOKBACK_HOURS * 3_600_000).toISOString().slice(0, 10);
-  for (const q of SHOPIFY_FORUM_QUERIES) {
+  // Shopify Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
+  if (active.has("shopifyforum")) {
+    for (const q of SHOPIFY_FORUM_QUERIES) {
+      out.push({
+        source: "shopifyforum",
+        key: `shopifyforum:r${r}:${q}`,
+        url: `https://community.shopify.com/search.json?q=${encodeURIComponent(`${q} after:${forumAfter} order:latest`)}&page=${r + 1}`,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+      });
+    }
+  }
+  // Wix Studio Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
+  if (active.has("wixforum")) {
+    for (const q of WIX_FORUM_QUERIES) {
+      out.push({
+        source: "wixforum",
+        key: `wixforum:r${r}:${q}`,
+        url: `https://forum.wixstudio.com/search.json?q=${encodeURIComponent(`${q} after:${forumAfter} order:latest`)}&page=${r + 1}`,
+        headers: { "Accept-Language": "en-US,en;q=0.9" },
+      });
+    }
+  }
+  // WooCommerce Forumu: WordPress.org destek akışı (RSS, son konular).
+  if (active.has("wooforum")) {
     out.push({
-      source: "shopifyforum",
-      key: `shopifyforum:r${r}:${q}`,
-      url: `https://community.shopify.com/search.json?q=${encodeURIComponent(`${q} after:${forumAfter} order:latest`)}&page=${r + 1}`,
+      source: "wooforum",
+      key: `wooforum:r${r}`,
+      url: `https://wordpress.org/support/plugin/woocommerce/feed/?paged=${r + 1}`,
       headers: { "Accept-Language": "en-US,en;q=0.9" },
+      format: "html",
     });
   }
   return out;
@@ -1220,10 +1294,13 @@ export function parseGumroadDiscover(html: unknown, now = Date.now()): RawProspe
 }
 
 /**
- * Shopify Community (Discourse) arama JSON'u → ham adaylar. Her konu bir adaydır;
+ * Discourse (Shopify / Wix) arama JSON'u → ham adaylar. Her konu bir adaydır;
  * başlık + ilk gönderinin özeti metne girer, konu tarihi tazelik için kullanılır.
  */
-export function parseShopifyForumSearch(json: unknown): RawProspect[] {
+function parseDiscourseForumSearch(
+  json: unknown,
+  cfg: { source: HunterSource; community: string; host: string },
+): RawProspect[] {
   const root = asRecord(json);
   const topics = Array.isArray(root?.["topics"]) ? (root!["topics"] as unknown[]) : [];
   const posts = Array.isArray(root?.["posts"]) ? (root!["posts"] as unknown[]) : [];
@@ -1255,26 +1332,99 @@ export function parseShopifyForumSearch(json: unknown): RawProspect[] {
     if (!Number.isFinite(idNum) || idNum <= 0) continue;
     const title = clean(t["title"] ?? t["fancy_title"], 300);
     if (!title) continue;
-    const id = `shopifyforum:${idNum}`;
+    const id = `${cfg.source}:${idNum}`;
     if (seen.has(id)) continue;
     const slug = clean(t["slug"], 160);
     const url = slug
-      ? `https://community.shopify.com/t/${encodeURIComponent(slug)}/${idNum}`
-      : `https://community.shopify.com/t/${idNum}`;
+      ? `${cfg.host}/t/${encodeURIComponent(slug)}/${idNum}`
+      : `${cfg.host}/t/${idNum}`;
     const post = postByTopic.get(idNum);
     const excerpt = clean(t["excerpt"] ?? post?.blurb ?? "", 800);
     const createdAt = isoFromText(t["created_at"]) || post?.createdAt || "";
     seen.add(id);
     out.push({
       id,
-      source: "shopifyforum",
+      source: cfg.source,
       url,
       author: post?.username || clean(t["last_poster_username"], 60) || null,
-      community: "Shopify Community",
+      community: cfg.community,
       title,
-      text: excerpt ? `${title}. ${excerpt} — Shopify Community` : `${title} — Shopify Community`,
+      text: excerpt ? `${title}. ${excerpt} — ${cfg.community}` : `${title} — ${cfg.community}`,
       createdAt,
       engagement: Math.max(0, Number(t["reply_count"] ?? 0) || 0),
+    });
+  }
+  return out;
+}
+
+export function parseShopifyForumSearch(json: unknown): RawProspect[] {
+  return parseDiscourseForumSearch(json, {
+    source: "shopifyforum",
+    community: "Shopify Community",
+    host: "https://community.shopify.com",
+  });
+}
+
+export function parseWixForumSearch(json: unknown): RawProspect[] {
+  return parseDiscourseForumSearch(json, {
+    source: "wixforum",
+    community: "Wix Studio Forum",
+    host: "https://forum.wixstudio.com",
+  });
+}
+
+/** XML varlıklarını çözer (RSS/Atom metni için). */
+function decodeXmlEntities(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[|\]\]>/g, "")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+/**
+ * WooCommerce Forumu (WordPress.org destek RSS akışı) → ham adaylar. Her konu
+ * bir adaydır; başlık, ilk gönderinin metni ve tarih alınır.
+ */
+export function parseWooForumFeed(xml: unknown, now = Date.now()): RawProspect[] {
+  const source = typeof xml === "string" ? xml : "";
+  if (!source) return [];
+  const out: RawProspect[] = [];
+  const seen = new Set<string>();
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = itemRe.exec(source)) && out.length < 40) {
+    const block = m[1] ?? "";
+    const tag = (name: string): string =>
+      block.match(new RegExp(`<${name}>([\\s\\S]*?)<\\/${name}>`, "i"))?.[1] ?? "";
+    const link = decodeXmlEntities(tag("link")).trim();
+    const title = stripHtml(decodeXmlEntities(tag("title")))
+      .replace(/^\[WooCommerce\]\s*/i, "")
+      .trim()
+      .slice(0, 300);
+    if (!link || !title) continue;
+    if (seen.has(link)) continue;
+    const descRaw = tag("description");
+    const bodyText = stripHtml(decodeXmlEntities(descRaw)).replace(/\s+/g, " ").trim();
+    const creator = stripHtml(decodeXmlEntities(tag("dc:creator"))).trim().slice(0, 60) || null;
+    const parsedDate = Date.parse(tag("pubDate").trim());
+    const createdAt = Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : "";
+    seen.add(link);
+    out.push({
+      id: `wooforum:${link}`,
+      source: "wooforum",
+      url: link,
+      author: creator,
+      community: "WooCommerce Forum",
+      title,
+      text: bodyText ? `${title}. ${bodyText}` : title,
+      createdAt: createdAt || new Date(now).toISOString(),
+      engagement: 0,
     });
   }
   return out;
@@ -1339,6 +1489,8 @@ export function parseHunterPayload(source: HunterSource, json: unknown): RawPros
   if (source === "gumroad") return typeof json === "string" ? parseGumroadDiscover(json) : [];
   if (source === "etsyforum") return typeof json === "string" ? parseEtsyForumSearch(json) : [];
   if (source === "shopifyforum") return json && typeof json === "object" ? parseShopifyForumSearch(json) : [];
+  if (source === "wixforum") return json && typeof json === "object" ? parseWixForumSearch(json) : [];
+  if (source === "wooforum") return typeof json === "string" ? parseWooForumFeed(json) : [];
   return [];
 }
 
@@ -2804,6 +2956,10 @@ export function parseHunterDayState(raw: unknown, day: string): HunterDayState {
     rounds: Math.max(0, Number(r?.["rounds"] ?? 0) || 0),
     digestSent: r?.["digestSent"] === true,
     notified: r?.["notified"] === true,
+    signups:
+      typeof r?.["signups"] === "number" && Number.isFinite(r["signups"])
+        ? Math.max(0, Math.round(r["signups"]))
+        : undefined,
   };
 }
 
@@ -2826,6 +2982,10 @@ export function parseHunterLastRun(raw: unknown): HunterLastRun | null {
     ranAt: asString(r["ranAt"], 40) || null,
     dayCount: Math.max(0, Number(r["dayCount"] ?? 0) || 0),
     target: Math.max(0, Number(r["target"] ?? 0) || 0),
+    signupsToday:
+      typeof r["signupsToday"] === "number" && Number.isFinite(r["signupsToday"])
+        ? Math.max(0, Math.round(r["signupsToday"]))
+        : null,
   };
 }
 
@@ -2901,13 +3061,13 @@ export function hunterFromEmail(
   return raw;
 }
 
-/** Günlük otomatik e-posta tavanı (1..75). */
+/** Günlük otomatik e-posta tavanı (1..80). */
 export function hunterDailyEmailLimit(
   env: Record<string, string | undefined> = process.env,
 ): number {
   const n = Number(String(env["HUNTER_DAILY_EMAIL_LIMIT"] ?? "").trim());
   if (!Number.isFinite(n) || n < 1) return HUNTER_DEFAULT_EMAIL_LIMIT;
-  return Math.min(75, Math.round(n));
+  return Math.min(HUNTER_MAX_EMAIL_LIMIT, Math.round(n));
 }
 
 /** Otomatik gönderim açık mı? (Varsayılan açık; HUNTER_OUTREACH=off kapatır.) */

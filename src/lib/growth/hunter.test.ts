@@ -29,6 +29,7 @@ import {
   hunterOutreachEnabled,
   hunterRecipient,
   isFollowupDue,
+  SIGNUP_DAILY_TARGET,
   parseBluesky,
   parseEtsyForumSearch,
   parseGumroadDiscover,
@@ -40,6 +41,8 @@ import {
   parseRedditListing,
   parseShopifyForumSearch,
   parseWebSearch,
+  parseWixForumSearch,
+  parseWooForumFeed,
   parseYouTubeSearch,
   scoreProspect,
   selectNewProspects,
@@ -159,25 +162,19 @@ function raw(overrides: Partial<RawProspect> = {}): RawProspect {
 }
 
 describe("keşif istekleri ve kaynak ayrıştırma", () => {
-  it("iki kaynağı da tekrarlamadan kurar; turlar farklı pencere/sıralama dener", () => {
+  it("aktif kaynakları tekrarlamadan kurar; düşük değerli sosyal kaynaklar kapalıdır", () => {
     const reqs = buildHunterRequests();
     const sources = new Set(reqs.map((r) => r.source));
     expect(sources).toEqual(
-      new Set([
-        "hackernews",
-        "bluesky",
-        "mastodon",
-        "web",
-        "youtube",
-        "gumroad",
-        "etsyforum",
-        "shopifyforum",
-      ]),
+      new Set(["web", "youtube", "etsyforum", "shopifyforum", "wixforum", "wooforum"]),
     );
-    // Etsy Forumu ana sayfası yalnız ilk turda; Shopify Forumu araması son 7 gün.
-    expect(reqs.filter((r) => r.source === "etsyforum").some((r) => r.url === "https://community.etsy.com/")).toBe(
-      true,
-    );
+    for (const off of ["bluesky", "mastodon", "hackernews", "gumroad", "reddit"]) {
+      expect(reqs.some((r) => r.source === (off as never))).toBe(false);
+    }
+    // Etsy Forumu ana sayfası yalnız ilk turda; Shopify/Wix aramaları son 7 gün.
+    expect(
+      reqs.filter((r) => r.source === "etsyforum").some((r) => r.url === "https://community.etsy.com/"),
+    ).toBe(true);
     expect(buildHunterRequests(1).some((r) => r.key === "etsyforum:r0:home")).toBe(false);
     const shopify = reqs.filter((r) => r.source === "shopifyforum");
     expect(shopify.length).toBeGreaterThanOrEqual(8);
@@ -185,7 +182,17 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
       true,
     );
     expect(shopify.every((r) => r.url.includes("page=1"))).toBe(true);
-    // Web araması, YouTube ve Gumroad istekleri HTML döndürür ve turlar arasında değişir.
+    const wix = reqs.filter((r) => r.source === "wixforum");
+    expect(wix.length).toBeGreaterThanOrEqual(8);
+    expect(wix.every((r) => r.url.startsWith("https://forum.wixstudio.com/search.json"))).toBe(true);
+    expect(wix.every((r) => r.url.includes("after%3A") && r.url.includes("order%3Alatest"))).toBe(
+      true,
+    );
+    const woo = reqs.filter((r) => r.source === "wooforum");
+    expect(woo).toHaveLength(1);
+    expect(woo[0]!.url).toContain("wordpress.org/support/plugin/woocommerce/feed/");
+    expect(woo[0]!.format).toBe("html");
+    // Web araması ve YouTube istekleri HTML döndürür ve turlar arasında değişir.
     expect(reqs.filter((r) => r.source === "web").every((r) => r.format === "html")).toBe(true);
     expect(reqs.some((r) => r.source === "web" && r.url.includes("search.seznam.cz"))).toBe(
       true,
@@ -193,45 +200,18 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
     expect(
       reqs.some((r) => r.source === "youtube" && r.url.includes("youtube.com/results")),
     ).toBe(true);
-    expect(reqs.some((r) => r.source === "gumroad" && r.url.includes("gumroad.com/discover"))).toBe(
-      true,
-    );
-    expect(reqs.filter((r) => r.source === "gumroad").length).toBeGreaterThanOrEqual(4);
     expect(buildHunterRequests(1).some((r) => r.source === "web" && r.url.includes("from=10"))).toBe(
       true,
     );
-    expect(reqs.filter((r) => r.source === "mastodon").length).toBeGreaterThanOrEqual(20);
-    expect(
-      reqs
-        .filter((r) => r.source === "mastodon")
-        .every((r) => r.url.includes("/api/v1/timelines/tag/")),
-    ).toBe(true);
-    expect(reqs.some((r) => r.source === "mastodon" && r.url.includes("mastodon.social"))).toBe(
-      true,
-    );
+    expect(reqs.some((r) => r.source === "reddit" as never)).toBe(false);
     expect(new Set(reqs.map((r) => r.key)).size).toBe(reqs.length);
     for (const r of reqs) expect(r.url.startsWith("https://")).toBe(true);
-    expect(reqs.some((r) => decodeURIComponent(r.url).includes("ne satsam"))).toBe(true);
-    // Günlük 95 hedefine ulaşmak için hacim: çok sorgu, 100 sonuç.
-    const bsky = reqs.filter((r) => r.source === "bluesky");
-    const hn = reqs.filter((r) => r.source === "hackernews");
-    expect(bsky.length).toBeGreaterThanOrEqual(80);
-    expect(bsky.every((r) => r.url.startsWith("https://api.bsky.app/"))).toBe(true);
-    expect(bsky.every((r) => r.url.includes("limit=100"))).toBe(true);
-    expect(bsky.every((r) => r.url.includes("since="))).toBe(true);
-    expect(bsky.every((r) => r.url.includes("sort=latest"))).toBe(true);
-    expect(reqs.some((r) => r.url.includes("public.api.bsky.app"))).toBe(false);
-    expect(reqs.some((r) => r.source === "reddit" as never)).toBe(false);
-    expect(hn.length).toBeGreaterThanOrEqual(20);
-    expect(hn.every((r) => r.url.includes("hitsPerPage=100"))).toBe(true);
 
     const next = buildHunterRequests(1);
     expect(new Set(next.map((r) => r.key)).size).toBe(next.length);
-    expect(next.some((r) => r.source === "hackernews" && r.url.includes("page=1"))).toBe(true);
-    // 1. tur: 7 günlük "top" sıralaması (farklı paylaşımlar).
-    const nextBsky = next.filter((r) => r.source === "bluesky");
-    expect(nextBsky.every((r) => r.url.includes("sort=top"))).toBe(true);
-    expect(decodeURIComponent(nextBsky[0]!.url)).toContain("2026-");
+    expect(next.some((r) => r.source === "shopifyforum" && r.url.includes("page=2"))).toBe(true);
+    expect(next.some((r) => r.source === "wixforum" && r.url.includes("page=2"))).toBe(true);
+    expect(next.some((r) => r.source === "wooforum" && r.url.includes("paged=2"))).toBe(true);
     expect(new Set([...reqs, ...next].map((r) => r.key)).size).toBe(reqs.length + next.length);
   });
 
@@ -386,6 +366,69 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
     });
     expect(items[0]!.text).toContain("no orders yet");
     expect(items[0]!.createdAt).toMatch(/^2026-12-24/);
+  });
+
+  it("Wix Forumu: Discourse konusu Wix adresiyle adaya çevrilir", () => {
+    const items = parseWixForumSearch({
+      topics: [
+        {
+          id: 81192,
+          title: "My Wix store has no sales — what should I fix?",
+          slug: "wix-store-no-sales",
+          created_at: "2026-12-24T09:00:00.000Z",
+          reply_count: 4,
+        },
+        { id: 0, title: "bozuk" },
+      ],
+      posts: [
+        {
+          topic_id: 81192,
+          username: "wixseller",
+          blurb: "I sell handmade jewelry on my Wix store. No sales yet. What should I fix first?",
+          created_at: "2026-12-24T09:00:00.000Z",
+          post_number: 1,
+        },
+      ],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "wixforum:81192",
+      source: "wixforum",
+      url: "https://forum.wixstudio.com/t/wix-store-no-sales/81192",
+      community: "Wix Studio Forum",
+      author: "wixseller",
+      engagement: 4,
+    });
+    expect(items[0]!.text).toContain("handmade jewelry");
+    expect(items[0]!.createdAt).toMatch(/^2026-12-24/);
+  });
+
+  it("WooCommerce Forumu: RSS akışı ham adaya çevrilir; bozuk akış boş döner", () => {
+    const xml = `<rss><channel>
+      <item>
+        <title>[WooCommerce] No sales on my WooCommerce store — what to sell?</title>
+        <link>https://wordpress.org/support/topic/no-sales-woo/</link>
+        <pubDate>Fri, 25 Dec 2026 09:00:00 +0000</pubDate>
+        <dc:creator><![CDATA[wooseller]]></dc:creator>
+        <description><![CDATA[<p>My WooCommerce store has no sales. What product should I sell?</p>]]></description>
+      </item>
+      <item><title></title><link></link></item>
+    </channel></rss>`;
+    const items = parseWooForumFeed(xml, NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: "wooforum:https://wordpress.org/support/topic/no-sales-woo/",
+      source: "wooforum",
+      url: "https://wordpress.org/support/topic/no-sales-woo/",
+      community: "WooCommerce Forum",
+      author: "wooseller",
+      title: "No sales on my WooCommerce store — what to sell?",
+    });
+    expect(items[0]!.text).toContain("What product should I sell?");
+    expect(items[0]!.createdAt).toMatch(/^2026-12-25/);
+    expect(parseWooForumFeed("bozuk", NOW)).toEqual([]);
+    expect(parseHunterPayload("wixforum", {}).length).toBe(0);
+    expect(parseHunterPayload("wooforum", "").length).toBe(0);
   });
 
   it("Etsy Forumu: satıcı konusu alınır; duyuru, giriş bağlantısı ve tekrar atlanır", () => {
@@ -646,10 +689,10 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(HUNTER_STATE_KEY).toBe("growth:hunter:v1");
     expect(HUNTER_OPTOUT_KEY).toBe("growth:hunter:optout:v1");
     expect(HUNTER_AUTO_EMAIL_MIN_SCORE).toBeGreaterThanOrEqual(50);
-    expect(hunterDailyEmailLimit({})).toBe(75);
+    expect(hunterDailyEmailLimit({})).toBe(80);
     expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "3" })).toBe(3);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(75);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(75);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(80);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(80);
     expect(hunterOutreachEnabled({})).toBe(true);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "off" })).toBe(false);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "on" })).toBe(true);
@@ -659,6 +702,7 @@ describe("durum, çıkış ve ayarlar", () => {
 
     // Günlük hedef: varsayılan 150, env ile değişir ve 500'de kırpılır.
     expect(HUNTER_DAILY_TARGET).toBe(150);
+    expect(SIGNUP_DAILY_TARGET).toBe(150);
     expect(hunterDailyTarget({})).toBe(150);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "40" })).toBe(40);
     expect(hunterDailyTarget({ HUNTER_DAILY_TARGET: "9999" })).toBe(500);

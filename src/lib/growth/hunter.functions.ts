@@ -6,6 +6,7 @@ import {
   HUNTER_LAST_RUN_KEY,
   HUNTER_OPTOUT_KEY,
   HUNTER_STATE_KEY,
+  SIGNUP_DAILY_TARGET,
   composeOutreach,
   hunterDailyEmailLimit,
   hunterDailyMax,
@@ -92,6 +93,10 @@ export type AdminHunterPanel = {
   outreachEnabled: boolean;
   emailFrom: string;
   dailyEmailLimit: number;
+  /** Bugün Aroless'e gelen yeni kayıt sayısı (okunamadıysa null). */
+  signupsToday: number | null;
+  /** Günlük kayıt hedefi (varsayılan 150). */
+  signupTarget: number;
   lastRun: {
     ok: boolean;
     day: string;
@@ -107,6 +112,21 @@ export type AdminHunterPanel = {
   prospects: AdminHunterProspect[];
   notifications: AdminHunterNotification[];
 };
+
+async function countSignupsToday(now: number): Promise<number | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const day = new Date(now).toISOString().slice(0, 10);
+    const { count, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", `${day}T00:00:00.000Z`);
+    if (error) return null;
+    return typeof count === "number" && Number.isFinite(count) ? Math.max(0, count) : null;
+  } catch {
+    return null;
+  }
+}
 
 function panelBaseUrl(env: Record<string, string | undefined>): string {
   const raw = (env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://aroless.tech")
@@ -167,6 +187,7 @@ export const getAdminHunterPanel = createServerFn({ method: "GET" })
     const optOuts = parseOptOutHashes(optOutRaw);
     const target = hunterDailyTarget(env);
     const dailyMax = hunterDailyMax(env, target);
+    const signupsToday = await countSignupsToday(now);
 
     const todayProspects = state.prospects.filter((p) => p.foundDay === day);
     const senderName = hunterSenderName(env);
@@ -247,6 +268,8 @@ export const getAdminHunterPanel = createServerFn({ method: "GET" })
       outreachEnabled: hunterOutreachEnabled(env),
       emailFrom: hunterFromEmail(env, hunterSenderName(env)),
       dailyEmailLimit: hunterDailyEmailLimit(env),
+      signupsToday,
+      signupTarget: SIGNUP_DAILY_TARGET,
       lastRun: lastRun
         ? {
             ok: lastRun.ok,

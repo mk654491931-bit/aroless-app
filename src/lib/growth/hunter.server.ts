@@ -2,13 +2,13 @@
  * BÜYÜME MOTORU — MÜŞTERİ AVCISI (sunucu işleyicisi).
  *
  * Günlük cron (`/api/cron/radar-refresh`) bu işi HER GÜN koşar; ayrıca gün
- * boyunca `/api/cron/hunter` koşar (her 2 saatte bir, Vercel cron) ve günlük
- * hedefe (varsayılan 95 yeni aday) ulaşana kadar keşfi sürdürür. Elle denemek
+ * boyunca `/api/cron/hunter` koşar (her saat başı, Vercel cron) ve günlük
+ * hedefe (varsayılan 150 yeni aday) ulaşana kadar keşfi sürdürür. Elle denemek
  * için: `GET /api/cron/radar-refresh?job=hunter` (force=1 gün kilidini atlar).
  *
  * AKIŞ:
- *  1. Herkese açık kaynaklardan (Hacker News, Bluesky, Mastodon, web araması,
- *     YouTube, Gumroad) yeni paylaşımlar/mağaza sayfaları paralel çekilir;
+ *  1. Herkese açık kaynaklardan (web araması, YouTube, Etsy Forumu, Shopify
+ *     Forumu, Wix Forumu, WooCommerce Forumu) yeni paylaşımlar/mağaza sayfaları paralel çekilir;
  *     turlar sayfa/sıralama çeşitlendirir, hepsi tek zaman
  *     bütçesiyle sınırlıdır. Günlük ilerleme `growth:hunter:day:v1` içinde
  *     tutulur; hedefe ulaşılmadıysa sonraki koşu kaldığı yerden sürer.
@@ -20,7 +20,7 @@
  *     korumalıdır (yalnız http/https, özel IP yasak, yönlendirme takip edilmez,
  *     boyut ve süre sınırlı).
  *  4. E-posta sağlayıcısı açıksa uygun adaylara kişiye özel kısa e-posta
- *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 75;
+ *     gönderilir (günlük tavan: `HUNTER_DAILY_EMAIL_LIMIT`, varsayılan 80;
  *     otomatik gönderim varsayılan AÇIK). Bu e-postalar giriş/makbuz
  *     e-postalarından AYRI gönderen adresiyle gider (`HUNTER_FROM_EMAIL`,
  *     varsayılan `merhaba@aroless.tech`). Her e-postada imzalı çıkış bağlantısı
@@ -50,6 +50,7 @@ import {
   HUNTER_OPTOUT_KEY,
   HUNTER_SOURCE_LABEL,
   HUNTER_STATE_KEY,
+  SIGNUP_DAILY_TARGET,
   buildHunterRequests,
   buildProspect,
   composeFollowup,
@@ -168,6 +169,10 @@ export type HunterRunResult = {
   rounds: number;
   /** Başka bir koşu sürüyordu, iş yapılmadı. */
   busy?: boolean;
+  /** Bugün Aroless'e gelen yeni kayıt sayısı (okunamadıysa null). */
+  signupsToday: number | null;
+  /** Günlük kayıt hedefi (varsayılan 150). */
+  signupTarget: number;
 };
 
 function defaultBaseUrl(env: Record<string, string | undefined>): string {
@@ -654,9 +659,45 @@ async function findEtsyForumContact(
 
 type EnrichTask = {
   id: string;
-  kind: "site" | "gumroad" | "youtube" | "etsyforum" | "shopifyforum";
+  kind: "site" | "gumroad" | "youtube" | "etsyforum" | "shopifyforum" | "wixforum" | "wooforum";
   target: string;
 };
+
+/**
+ * WooCommerce Forumu konusu (WordPress.org HTML): gönderideki e-posta ya da
+ * satıcının mağaza bağlantısı taranır (WordPress.org bağlantıları atlanır).
+ */
+async function findWooForumContact(
+  fetchImpl: typeof fetch,
+  topicUrl: string,
+  timeoutMs: number,
+): Promise<{ email: string; site: string } | null> {
+  const deadline = Date.now() + Math.max(500, timeoutMs);
+  let url: URL;
+  try {
+    url = new URL(topicUrl);
+  } catch {
+    return null;
+  }
+  const page = await fetchSafePage(fetchImpl, url, Math.min(6000, timeoutMs));
+  if (!page || page.status < 200 || page.status >= 300) return null;
+  const direct = extractPublishedEmails(page.text, [
+    "wordpress.org",
+    "w.org",
+    "gravatar.com",
+    "automattic.com",
+  ]);
+  if (direct[0]) return { email: direct[0], site: topicUrl };
+  const link = htmlOwnSiteLinks(
+    page.text,
+    /wordpress\.org|w\.org|gravatar|automattic|wp\.com|jetpack|google|gstatic|googleapis|cloudflare|schema\.org|w3\.org|facebook|twitter|instagram|pinterest|youtube|tiktok|linkedin/i,
+  )[0];
+  if (!link) return null;
+  const remaining = deadline - Date.now();
+  if (remaining < 800) return null;
+  const emails = await fetchPageBusinessEmails(fetchImpl, link, Math.min(6000, remaining));
+  return emails[0] ? { email: emails[0], site: link } : null;
+}
 
 /** Adayların iletişim adresini bulur (paylaşım metni, mağaza/iletişim sayfası, video). */
 export async function enrichContacts(
@@ -681,7 +722,9 @@ export async function enrichContacts(
       c.source === "gumroad" ||
       c.source === "youtube" ||
       c.source === "etsyforum" ||
-      c.source === "shopifyforum"
+      c.source === "shopifyforum" ||
+      c.source === "wixforum" ||
+      c.source === "wooforum"
     ) {
       tasks.push({ id: c.id, kind: c.source, target: c.url });
       continue;
@@ -711,8 +754,13 @@ export async function enrichContacts(
         if (found) out.set(id, { email: found.email, source: "site", site: found.site });
         return;
       }
-      if (kind === "shopifyforum") {
+      if (kind === "shopifyforum" || kind === "wixforum") {
         const found = await findShopifyForumContact(fetchImpl, target, timeout);
+        if (found) out.set(id, { email: found.email, source: "site", site: found.site });
+        return;
+      }
+      if (kind === "wooforum") {
+        const found = await findWooForumContact(fetchImpl, target, timeout);
         if (found) out.set(id, { email: found.email, source: "site", site: found.site });
         return;
       }
@@ -735,6 +783,8 @@ async function notifyHunterAdmins(args: {
   ready: number;
   target: number;
   targetReached: boolean;
+  signupsToday: number | null;
+  signupTarget: number;
 }): Promise<boolean> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -754,7 +804,11 @@ async function notifyHunterAdmins(args: {
     const title = args.targetReached
       ? `Müşteri Avcısı: ${args.newCount} yeni aday (hedef ${args.target} doldu)`
       : `Müşteri Avcısı: bugün ${args.newCount}/${args.target} aday`;
-    const body = `${args.scanned} paylaşım tarandı; ${args.newCount} yeni aday seçildi, ${args.emailed} adaya otomatik e-posta gitti, ${args.ready} aday yanıt bekliyor.`;
+    const signupLine =
+      args.signupsToday === null
+        ? `Günlük kayıt hedefi ${args.signupTarget}.`
+        : `Bugün Aroless'e gelen yeni kayıt: ${args.signupsToday}/${args.signupTarget}.`;
+    const body = `${args.scanned} paylaşım tarandı; ${args.newCount} yeni aday seçildi, ${args.emailed} adaya otomatik e-posta gitti, ${args.ready} aday yanıt bekliyor. ${signupLine}`;
     const { error: insertError } = await supabaseAdmin.from("notifications").insert(
       ids.map((id) => ({
         user_id: id,
@@ -768,6 +822,8 @@ async function notifyHunterAdmins(args: {
           emailed: args.emailed,
           ready: args.ready,
           targetReached: args.targetReached,
+          signupsToday: args.signupsToday,
+          signupTarget: args.signupTarget,
         },
       })) as never,
     );
@@ -799,6 +855,25 @@ async function runPooled<T, R>(
   const size = Math.max(1, Math.min(limit, items.length));
   await Promise.all(Array.from({ length: size }, () => run()));
   return results;
+}
+
+/**
+ * Bugün Aroless'e gelen yeni kayıt sayısı (`profiles.created_at` bugün, UTC).
+ * Okunamazsa null döner; koşu sonucu bu yüzden değişmez.
+ */
+async function countSignupsToday(now: number): Promise<number | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const day = new Date(now).toISOString().slice(0, 10);
+    const { count, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", `${day}T00:00:00.000Z`);
+    if (error) return null;
+    return typeof count === "number" && Number.isFinite(count) ? Math.max(0, count) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -850,6 +925,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     target,
     targetReached: false,
     rounds: 0,
+    signupsToday: null,
+    signupTarget: SIGNUP_DAILY_TARGET,
   };
 
   let dayState: HunterDayState = {
@@ -878,6 +955,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
       ranAt: new Date(now).toISOString(),
       dayCount: dayState.newCount,
       target,
+      signupsToday: result.signupsToday,
+      signupTarget: result.signupTarget,
     };
     try {
       await writeGrowthState(HUNTER_LAST_RUN_KEY, payload);
@@ -903,6 +982,17 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
   dayState = parseHunterDayState(dayRaw, day);
   result.dayCount = dayState.newCount;
   result.targetReached = dayState.newCount >= target;
+  // Günlük kayıt hedefi: Aroless'e bugün gelen yeni hesap sayısı rapora girer.
+  const signupsNow = await countSignupsToday(now);
+  if (signupsNow !== null) {
+    dayState.signups = signupsNow;
+    result.signupsToday = signupsNow;
+    notes.push(
+      `Bugün Aroless'e gelen yeni kayıt: ${signupsNow}/${SIGNUP_DAILY_TARGET} (hedef her gün ${SIGNUP_DAILY_TARGET}).`,
+    );
+  } else {
+    result.signupsToday = dayState.signups ?? null;
+  }
 
   const hourUtc = new Date(now).getUTCHours();
   const digestTimeReached = digestMode === "always" || (digestMode === "auto" && hourUtc >= 22);
@@ -938,6 +1028,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     result.ready = last.ready;
     result.digestSent = last.digestSent;
     result.note = last.note;
+    result.signupsToday = result.signupsToday ?? last.signupsToday ?? null;
     return result;
   }
 
@@ -1044,6 +1135,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         gumroad: [],
         etsyforum: [],
         shopifyforum: [],
+        wixforum: [],
+        wooforum: [],
       };
       for (let i = 0; i < settled.length; i += 1) {
         const req = requests[i]!;
@@ -1066,6 +1159,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         "gumroad",
         "etsyforum",
         "shopifyforum",
+        "wixforum",
+        "wooforum",
       ] as HunterSource[]) {
         const errs = failures[source];
         if (errs.length === 0) continue;
@@ -1330,6 +1425,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         notes: [...notes],
         dailyLimit,
         outreachEnabled,
+        signupsToday: result.signupsToday,
+        signupTarget: result.signupTarget,
       });
       const sent = await sendWithTimeout(sendEmail, {
         to: recipient,
@@ -1360,6 +1457,8 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         ready: result.ready,
         target,
         targetReached: result.targetReached,
+        signupsToday: result.signupsToday,
+        signupTarget: result.signupTarget,
       });
       if (notified) dayState.notified = true;
     }

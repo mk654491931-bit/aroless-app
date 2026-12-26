@@ -63,219 +63,207 @@ const ENV: Record<string, string | undefined> = {
   HUNTER_EMAIL: "owner@aroless.tech",
 };
 
-const bskyPost = (n: number, text: string, now: number, likes = 2, replies = 1) => ({
-  uri: `at://did:plc:abc/app.bsky.feed.post/p${n}`,
-  author: { handle: `seller${n}.bsky.social`, did: `did:plc:s${n}` },
-  record: { text, createdAt: new Date(now - n * 3_600_000).toISOString() },
-  likeCount: likes,
-  replyCount: replies,
-});
-
-// Üç gerçek aday: biri e-postayı paylaşımda yazmış, biri sitede iletişim
-// sayfası vermiş (info@brandshop.com), biri de sonraki koşuda gelir.
-const bskyJson = (now: number, withThird = false) => ({
-  posts: [
-    ...(withThird
-      ? [
-          bskyPost(
-            3,
-            "Which product should I sell? I need product research advice for my new Shopify store. Email: hello@shopthree.com",
-            now,
-            0,
-            0,
-          ),
-        ]
-      : []),
-    bskyPost(
-      1,
-      "What product should I sell? I run a dropshipping store and need help finding a winning product for product research. Email me at hello@myshop.com",
-      now,
-      3,
-      1,
-    ),
-    bskyPost(
-      2,
-      "Product research tool recommendation for Shopify store? Looking for product research tips. My site: https://www.brandshop.com/contact",
-      now,
-      2,
-      0,
-    ),
-  ],
-});
-
-function fakeFetch(now: number, withThird = false): typeof fetch {
+/**
+ * Aktif kaynaklardan iki (istenirse üç) aday üretir: Etsy Forumu konuları.
+ * Bir konu mağaza iletişim sayfasına bağlar (info@brandshop.com), diğerleri
+ * e-postayı doğrudan yazar; diğer tüm kaynak istekleri boş 200 döner.
+ */
+function fakeFetch(_now: number, withThird = false): typeof fetch {
   return (async (input: string | URL | Request) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input : input.url,
     );
-    if (url.startsWith("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts")) {
-      return new Response(JSON.stringify(bskyJson(now, withThird)), {
+    const html = (body: string) =>
+      new Response(body, { status: 200, headers: { "Content-Type": "text/html" } });
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }
-    if (url.includes("/api/v1/timelines/tag/")) {
-      return new Response(JSON.stringify([]), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    if (url.startsWith("https://hn.algolia.com/")) {
-      return new Response(JSON.stringify({ hits: [] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    if (url.startsWith("https://community.shopify.com/search.json")) {
-      return new Response(JSON.stringify({ topics: [], posts: [] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    if (url.startsWith("https://community.etsy.com/")) {
-      return new Response("<html></html>", {
-        status: 200,
-        headers: { "Content-Type": "text/html" },
-      });
-    }
-    if (url.startsWith("https://www.brandshop.com/contact")) {
-      return new Response(
-        '<html><body><a href="mailto:info@brandshop.com">Bize ulaşın</a></body></html>',
-        { status: 200, headers: { "Content-Type": "text/html" } },
+    if (url === "https://community.etsy.com/" || url.startsWith("https://community.etsy.com/?")) {
+      return html(
+        [
+          '<a href="/forum/shop-critiques-304/topic/what-product-should-i-sell-111/">What product should I sell? No sales on my Etsy shop</a>',
+          '<a href="/forum/shop-critiques-304/topic/product-research-for-my-etsy-shop-222/">Product research for my Etsy shop</a>',
+          withThird
+            ? '<a href="/forum/shop-critiques-304/topic/which-product-should-i-sell-333/">Which product should I sell for my Shopify store?</a>'
+            : "",
+        ].join(""),
       );
     }
     if (
-      url.startsWith("https://search.seznam.cz/") ||
-      url.startsWith("https://www.youtube.com/results") ||
-      url.startsWith("https://gumroad.com/discover")
+      url.startsWith(
+        "https://community.etsy.com/forum/shop-critiques-304/topic/what-product-should-i-sell-111/",
+      )
     ) {
-      return new Response("<html></html>", {
-        status: 200,
-        headers: { "Content-Type": "text/html" },
-      });
+      return html(
+        '<html><body><p>My store: <a href="https://www.brandshop.com/contact">brandshop</a></p></body></html>',
+      );
+    }
+    if (
+      url.startsWith(
+        "https://community.etsy.com/forum/shop-critiques-304/topic/product-research-for-my-etsy-shop-222/",
+      )
+    ) {
+      return html("<html><body><p>Email me at hello@myshop.com</p></body></html>");
+    }
+    if (
+      url.startsWith(
+        "https://community.etsy.com/forum/shop-critiques-304/topic/which-product-should-i-sell-333/",
+      )
+    ) {
+      return html("<html><body><p>Email: hello@shopthree.com</p></body></html>");
+    }
+    if (url.startsWith("https://community.etsy.com/")) return html("<html></html>");
+    if (url.startsWith("https://www.brandshop.com/contact")) {
+      return html(
+        '<html><body><a href="mailto:info@brandshop.com">Bize ulaşın</a></body></html>',
+      );
+    }
+    if (url.startsWith("https://community.shopify.com/search.json")) {
+      return json({ topics: [], posts: [] });
+    }
+    if (url.startsWith("https://forum.wixstudio.com/search.json")) {
+      return json({ topics: [], posts: [] });
+    }
+    if (url.startsWith("https://wordpress.org/support/plugin/woocommerce/feed/")) {
+      return html("<rss><channel></channel></rss>");
+    }
+    if (
+      url.startsWith("https://search.seznam.cz/") ||
+      url.startsWith("https://www.youtube.com/results")
+    ) {
+      return html("<html></html>");
     }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
 }
 
-/** Yeni kaynaklar (web araması + Gumroad) aday ve e-posta getirir; diğer kaynaklar boş. */
+/** Aktif kaynaklar (web, Etsy/Shopify/Wix/Woo forumları) aday ve e-posta getirir. */
 function newSourcesFetch(): typeof fetch {
   return (async (input: string | URL | Request) => {
     const url = String(
       typeof input === "string" ? input : input instanceof URL ? input : input.url,
     );
-    if (url.startsWith("https://search.seznam.cz/")) {
-      if (decodeURIComponent(url).includes("myshopify")) {
-        return new Response(
-          '<a href="https://shopone.myshopify.com/pages/contact">Contact – Shop One</a>',
-          { status: 200, headers: { "Content-Type": "text/html" } },
-        );
-      }
-      return new Response("<html></html>", { status: 200 });
-    }
-    if (url.startsWith("https://www.youtube.com/results")) {
-      return new Response("<html></html>", { status: 200 });
-    }
-    if (url.startsWith("https://community.shopify.com/search.json")) {
-      if (decodeURIComponent(url).includes("no sales")) {
-        return new Response(
-          JSON.stringify({
-            topics: [
-              {
-                id: 900,
-                title: "New store, zero sales yet — what do I fix first?",
-                slug: "new-store-zero-sales",
-                created_at: "2026-12-25T09:00:00.000Z",
-                reply_count: 2,
-              },
-            ],
-            posts: [
-              {
-                topic_id: 900,
-                username: "forum_seller",
-                blurb: "My new Shopify store has no sales yet. What should I fix first?",
-                created_at: "2026-12-25T09:00:00.000Z",
-                post_number: 1,
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      return new Response(JSON.stringify({ topics: [], posts: [] }), {
+    const html = (body: string) =>
+      new Response(body, { status: 200, headers: { "Content-Type": "text/html" } });
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
+    if (url.startsWith("https://search.seznam.cz/")) {
+      if (decodeURIComponent(url).includes("myshopify")) {
+        return html('<a href="https://shopone.myshopify.com/pages/contact">Contact – Shop One</a>');
+      }
+      return html("<html></html>");
+    }
+    if (url.startsWith("https://www.youtube.com/results")) return html("<html></html>");
+    if (url.startsWith("https://community.shopify.com/search.json")) {
+      if (decodeURIComponent(url).includes("no sales")) {
+        return json({
+          topics: [
+            {
+              id: 900,
+              title: "New store, zero sales yet — what do I fix first?",
+              slug: "new-store-zero-sales",
+              created_at: "2026-12-25T09:00:00.000Z",
+              reply_count: 2,
+            },
+          ],
+          posts: [
+            {
+              topic_id: 900,
+              username: "forum_seller",
+              blurb: "My new Shopify store has no sales yet. What should I fix first?",
+              created_at: "2026-12-25T09:00:00.000Z",
+              post_number: 1,
+            },
+          ],
+        });
+      }
+      return json({ topics: [], posts: [] });
     }
     if (url.startsWith("https://community.shopify.com/t/new-store-zero-sales/900.json")) {
-      return new Response(
-        JSON.stringify({
-          post_stream: {
-            posts: [
-              {
-                cooked:
-                  '<p>My store: <a href="https://myforumshop.com/">myforumshop</a> — feedback please.</p>',
-              },
-            ],
-          },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
+      return json({
+        post_stream: {
+          posts: [
+            {
+              cooked:
+                '<p>My store: <a href="https://myforumshop.com/">myforumshop</a> — feedback please.</p>',
+            },
+          ],
+        },
+      });
     }
     if (url.startsWith("https://myforumshop.com")) {
-      return new Response(
-        '<html><body><a href="mailto:hello@myforumshop.com">Contact</a></body></html>',
-        { status: 200, headers: { "Content-Type": "text/html" } },
-      );
+      return html('<html><body><a href="mailto:hello@myforumshop.com">Contact</a></body></html>');
+    }
+    if (url.startsWith("https://forum.wixstudio.com/search.json")) {
+      if (decodeURIComponent(url).includes("no sales")) {
+        return json({
+          topics: [
+            {
+              id: 700,
+              title: "No sales on my Wix store — what should I fix?",
+              slug: "no-sales-wix-store",
+              created_at: "2026-12-25T08:00:00.000Z",
+              reply_count: 1,
+            },
+          ],
+          posts: [
+            {
+              topic_id: 700,
+              username: "wix_seller",
+              blurb:
+                "I sell handmade jewelry on my Wix store. No sales yet — what should I fix first? My site: https://wixshop.com",
+              created_at: "2026-12-25T08:00:00.000Z",
+              post_number: 1,
+            },
+          ],
+        });
+      }
+      return json({ topics: [], posts: [] });
+    }
+    if (url.startsWith("https://forum.wixstudio.com/t/no-sales-wix-store/700.json")) {
+      return json({
+        post_stream: {
+          posts: [{ cooked: '<p>My site: <a href="https://wixshop.com/">wixshop</a></p>' }],
+        },
+      });
+    }
+    if (url.startsWith("https://wixshop.com")) {
+      return html('<html><body><a href="mailto:hello@wixshop.com">Contact</a></body></html>');
+    }
+    if (url.startsWith("https://wordpress.org/support/plugin/woocommerce/feed/")) {
+      return html(`<rss><channel><item>
+        <title>[WooCommerce] No sales on my WooCommerce store — what product should I sell?</title>
+        <link>https://wordpress.org/support/topic/no-sales-woo/</link>
+        <pubDate>Fri, 25 Dec 2026 09:00:00 +0000</pubDate>
+        <dc:creator><![CDATA[woo_seller]]></dc:creator>
+        <description><![CDATA[<p>My WooCommerce store has no sales. What product should I sell? My site: https://wooshop.com</p>]]></description>
+      </item></channel></rss>`);
+    }
+    if (url.startsWith("https://wordpress.org/support/topic/no-sales-woo/")) {
+      return html('<html><body><p>My store: <a href="https://wooshop.com/">wooshop</a></p></body></html>');
+    }
+    if (url.startsWith("https://wooshop.com")) {
+      return html('<html><body><a href="mailto:hello@wooshop.com">Contact</a></body></html>');
     }
     if (url === "https://community.etsy.com/" || url.startsWith("https://community.etsy.com/?")) {
-      return new Response(
+      return html(
         '<a href="/forum/shop-critiques-304/topic/how-can-i-get-a-1st-sale-123456/">How can I get a 1st sale</a>',
-        { status: 200, headers: { "Content-Type": "text/html" } },
       );
     }
     if (url.startsWith("https://community.etsy.com/forum/shop-critiques-304/topic/")) {
-      return new Response(
-        '<html><body><a href="https://etsyshop.com/">My shop</a></body></html>',
-        { status: 200, headers: { "Content-Type": "text/html" } },
-      );
+      return html('<html><body><a href="https://etsyshop.com/">My shop</a></body></html>');
     }
     if (url.startsWith("https://etsyshop.com")) {
-      return new Response(
-        '<html><body><a href="mailto:hi@etsyshop.com">Contact</a></body></html>',
-        { status: 200, headers: { "Content-Type": "text/html" } },
-      );
+      return html('<html><body><a href="mailto:hi@etsyshop.com">Contact</a></body></html>');
     }
-    if (url.startsWith("https://community.etsy.com/")) {
-      return new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } });
-    }
-    if (url.startsWith("https://gumroad.com/discover")) {
-      if (decodeURIComponent(url).includes("sewing")) {
-        return new Response(
-          '<a href="https://patternco.gumroad.com/l/dress">Dress Sewing Pattern PDF</a>',
-          { status: 200, headers: { "Content-Type": "text/html" } },
-        );
-      }
-      return new Response("<html></html>", { status: 200 });
-    }
-    if (
-      url.startsWith("https://api.bsky.app/") ||
-      url.includes("/api/v1/timelines/tag/") ||
-      url.startsWith("https://hn.algolia.com/")
-    ) {
-      return new Response(JSON.stringify({ posts: [], hits: [] }), { status: 200 });
-    }
+    if (url.startsWith("https://community.etsy.com/")) return html("<html></html>");
     if (url.startsWith("https://shopone.myshopify.com/pages/contact")) {
-      return new Response('<html><body><a href="mailto:info@shopone.com">Contact</a></body></html>', {
-        status: 200,
-        headers: { "Content-Type": "text/html" },
-      });
-    }
-    if (url.startsWith("https://patternco.gumroad.com/l/dress")) {
-      return new Response("<html><body><p>Contact patternco@gmail.com for questions.</p></body></html>", {
-        status: 200,
-        headers: { "Content-Type": "text/html" },
-      });
+      return html('<html><body><a href="mailto:info@shopone.com">Contact</a></body></html>');
     }
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
@@ -311,9 +299,9 @@ beforeEach(() => {
 });
 
 describe("runCustomerHunter — günlük müşteri avı", () => {
-  it("yeni kaynaklar (web, Gumroad, Etsy Forumu, Shopify Forumu) aday ve e-posta getirir", async () => {
+  it("aktif kaynaklar (web, Etsy/Shopify/Wix/Woo forumları) aday ve e-posta getirir", async () => {
     const calls: SentMail[] = [];
-    const env = { ...ENV, HUNTER_DAILY_TARGET: "4", HUNTER_DAILY_MAX: "4" };
+    const env = { ...ENV, HUNTER_DAILY_TARGET: "5", HUNTER_DAILY_MAX: "5" };
     const res = await runCustomerHunter({
       now: NOW,
       env,
@@ -321,15 +309,16 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
       sendEmail: fakeSender(calls),
       digest: "never",
     });
-    expect(res.newCount).toBe(4);
+    expect(res.newCount).toBe(5);
     expect(res.notes).toEqual([]);
     const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
     const bySource = new Map(state.prospects.map((p) => [p.source, p]));
     expect(bySource.get("web")?.contactEmail).toBe("info@shopone.com");
-    expect(bySource.get("gumroad")?.contactEmail).toBe("patternco@gmail.com");
     expect(bySource.get("etsyforum")?.contactEmail).toBe("hi@etsyshop.com");
     expect(bySource.get("shopifyforum")?.contactEmail).toBe("hello@myforumshop.com");
-  });
+    expect(bySource.get("wixforum")?.contactEmail).toBe("hello@wixshop.com");
+    expect(bySource.get("wooforum")?.contactEmail).toBe("hello@wooshop.com");
+  }, 20_000);
 
   it("aday bulur, iletişim adresini bulur, ayrı gönderenle e-posta + özet gönderir; hedef dolunca tekrar yazmaz", async () => {
     const calls: SentMail[] = [];

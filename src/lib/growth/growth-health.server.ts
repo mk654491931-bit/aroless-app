@@ -71,6 +71,7 @@ import {
 import {
   HUNTER_LAST_RUN_KEY,
   HUNTER_STATE_KEY,
+  SIGNUP_DAILY_TARGET,
   parseHunterLastRun,
   parseHunterState,
 } from "./hunter";
@@ -207,6 +208,10 @@ export type GrowthHealth = {
     emailedToday: number | null;
     /** Bugün bulunup elle yanıt bekleyen aday sayısı. */
     readyToday: number | null;
+    /** Bugün Aroless'e gelen yeni kayıt sayısı (okunamadıysa null). */
+    signupsToday: number | null;
+    /** Günlük kayıt hedefi (varsayılan 150). */
+    signupTarget: number;
     /** Son koşu özeti. */
     lastRun: {
       day: string;
@@ -437,6 +442,8 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       prospectsTotal: null,
       emailedToday: null,
       readyToday: null,
+      signupsToday: null,
+      signupTarget: SIGNUP_DAILY_TARGET,
       lastRun: null,
       note: null,
     },
@@ -637,6 +644,7 @@ export async function growthHealth(opts: { now?: number } = {}): Promise<GrowthH
       out.hunter.readyToday = hunterState.prospects.filter(
         (p) => p.foundDay === today && (p.status === "ready" || p.status === "new"),
       ).length;
+      out.hunter.signupsToday = hunterLast?.signupsToday ?? null;
       out.hunter.lastRun = hunterLast
         ? {
             day: hunterLast.day,
