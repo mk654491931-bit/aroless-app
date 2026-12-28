@@ -689,10 +689,10 @@ describe("durum, çıkış ve ayarlar", () => {
     expect(HUNTER_STATE_KEY).toBe("growth:hunter:v1");
     expect(HUNTER_OPTOUT_KEY).toBe("growth:hunter:optout:v1");
     expect(HUNTER_AUTO_EMAIL_MIN_SCORE).toBeGreaterThanOrEqual(50);
-    expect(hunterDailyEmailLimit({})).toBe(80);
+    expect(hunterDailyEmailLimit({})).toBe(95);
     expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "3" })).toBe(3);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(80);
-    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(80);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "999" })).toBe(95);
+    expect(hunterDailyEmailLimit({ HUNTER_DAILY_EMAIL_LIMIT: "abc" })).toBe(95);
     expect(hunterOutreachEnabled({})).toBe(true);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "off" })).toBe(false);
     expect(hunterOutreachEnabled({ HUNTER_OUTREACH: "on" })).toBe(true);
