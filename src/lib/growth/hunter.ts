@@ -774,8 +774,10 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
   }
   const forumAfter = new Date(now - HUNTER_LOOKBACK_HOURS * 3_600_000).toISOString().slice(0, 10);
   // Shopify Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
+  // Arama ucu hız sınırı koyar (429); her tur sorguların yalnız bir dilimi
+  // sorulur, kalanlar sonraki turlarda tamamlanır.
   if (active.has("shopifyforum")) {
-    for (const q of SHOPIFY_FORUM_QUERIES) {
+    for (const q of SHOPIFY_FORUM_QUERIES.filter((_, i) => i % HUNTER_MAX_ROUNDS === r)) {
       out.push({
         source: "shopifyforum",
         key: `shopifyforum:r${r}:${q}`,
@@ -785,8 +787,9 @@ export function buildHunterRequests(round = 0, now = Date.now()): HunterRequest[
     }
   }
   // Wix Studio Forumu: Discourse arama JSON'u (son 7 günde açılan konular).
+  // Shopify Forumu gibi tur başına sorguların bir dilimi sorulur (429 önlemi).
   if (active.has("wixforum")) {
-    for (const q of WIX_FORUM_QUERIES) {
+    for (const q of WIX_FORUM_QUERIES.filter((_, i) => i % HUNTER_MAX_ROUNDS === r)) {
       out.push({
         source: "wixforum",
         key: `wixforum:r${r}:${q}`,

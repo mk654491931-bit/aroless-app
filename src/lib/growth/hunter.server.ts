@@ -223,6 +223,29 @@ async function sendWithTimeout(
 
 /* --------------------------------------------------------- Kaynak çekimi */
 
+/** Kaynak yanıt hatası; 429'da sunucunun önerdiği bekleme süresini taşır. */
+class HunterHttpError extends Error {
+  readonly status: number;
+  readonly retryAfterMs: number;
+  constructor(status: number, retryAfterMs = 0) {
+    super(`HTTP ${status}`);
+    this.name = "HunterHttpError";
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Retry-After başlığı (saniye ya da tarih) → bekleme süresi (en fazla 10 sn). */
+function retryAfterMsFrom(res: Response): number {
+  const raw = res.headers.get("retry-after");
+  if (!raw) return 0;
+  const sec = Number(raw);
+  if (Number.isFinite(sec) && sec > 0) return Math.min(10_000, sec * 1000);
+  const at = Date.parse(raw);
+  if (!Number.isFinite(at)) return 0;
+  return Math.max(0, Math.min(10_000, at - Date.now()));
+}
+
 async function fetchText(
   fetchImpl: typeof fetch,
   req: HunterRequest,
@@ -236,7 +259,7 @@ async function fetchText(
       headers: { Accept: "text/html, text/plain;q=0.9", ...(req.headers ?? {}) },
       signal: controller.signal,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new HunterHttpError(res.status, retryAfterMsFrom(res));
     return await res.text();
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw new Error("timeout");
@@ -259,7 +282,7 @@ async function fetchJson(
       headers: { Accept: "application/json, text/plain;q=0.9", ...(req.headers ?? {}) },
       signal: controller.signal,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new HunterHttpError(res.status, retryAfterMsFrom(res));
     return await res.json();
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw new Error("timeout");
@@ -989,7 +1012,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     dayState.signups = signupsNow;
     result.signupsToday = signupsNow;
     notes.push(
-      `Bugün Aroless'e gelen yeni kayıt: ${signupsNow}/${SIGNUP_DAILY_TARGET} (hedef her gün ${SIGNUP_DAILY_TARGET}).`,
+      `Bugün Aroless'e gelen yeni kayıt: ${signupsNow}/${SIGNUP_DAILY_TARGET} (gerçek kayıt sayısı; avcının günlük aday hedefi ayrıdır).`,
     );
   } else {
     result.signupsToday = dayState.signups ?? null;
@@ -1088,8 +1111,14 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
       // Kaynaklar toplu istekte 429 (hız sınırı) verir: web/forum istekleri az
       // paralellikle ve 429'da kısa bekleme + tek tekrar ile çekilir.
       const isSeznam = (req: HunterRequest): boolean => req.url.includes("search.seznam.cz");
+      const isDiscourse = (req: HunterRequest): boolean =>
+        req.source === "shopifyforum" || req.source === "wixforum";
       const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      // Bir forum kaynağı ısrarla 429 (hız sınırı) verirse o turda o kaynağa
+      // daha fazla istek atılmaz; kalan istekler boş sonuçla atlanır.
+      const rateLimited = new Set<HunterSource>();
       const runOne = async (req: HunterRequest) => {
+        if (rateLimited.has(req.source)) return { req, items: [] as RawProspect[] };
         const attempt = async () => {
           const remaining = discoveryDeadline - Date.now();
           if (remaining < 500) throw new Error("timeout");
@@ -1099,8 +1128,9 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
               : await fetchJson(fetchImpl, req, remaining);
           return { req, items: parseHunterPayload(req.source, payload) };
         };
+        const tries = isDiscourse(req) ? 2 : 3;
         let lastErr: unknown;
-        for (let tryNo = 0; tryNo < 3; tryNo += 1) {
+        for (let tryNo = 0; tryNo < tries; tryNo += 1) {
           try {
             const res = await attempt();
             if (isSeznam(req)) await pause(120);
@@ -1108,10 +1138,16 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
           } catch (err) {
             lastErr = err;
             if (isSeznam(req)) await pause(120);
-            if (err instanceof Error && err.message.includes("HTTP 429") && tryNo < 2) {
-              await pause(1500 * (tryNo + 1));
+            const retryable = err instanceof Error && err.message.includes("HTTP 429");
+            if (retryable && tryNo < tries - 1) {
+              const wait =
+                err instanceof HunterHttpError && err.retryAfterMs > 0
+                  ? err.retryAfterMs
+                  : (isDiscourse(req) ? 3000 : 1500) * (tryNo + 1);
+              await pause(wait);
               continue;
             }
+            if (retryable) rateLimited.add(req.source);
             throw err;
           }
         }
@@ -1121,27 +1157,41 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
       const settled: Settled[] = new Array(requests.length);
       const fastIdx: number[] = [];
       const webIdx: number[] = [];
-      const forumIdx: number[] = [];
+      const shopifyIdx: number[] = [];
+      const wixIdx: number[] = [];
       requests.forEach((req, idx) => {
         if (req.source === "web" || req.source === "etsyforum") webIdx.push(idx);
-        else if (req.source === "shopifyforum") forumIdx.push(idx);
+        else if (req.source === "shopifyforum") shopifyIdx.push(idx);
+        else if (req.source === "wixforum") wixIdx.push(idx);
         else fastIdx.push(idx);
       });
+      // Forum aramaları tek tek ve aralıklı çekilir: Discourse uçları toplu
+      // istekte 429 verir. Web/YouTube istekleri paralel kalır.
+      const forumPool = async (idx: number) => {
+        const req = requests[idx]!;
+        const res = await runOne(req);
+        if (!rateLimited.has(req.source)) await pause(800);
+        return res;
+      };
       const fastSettled = await Promise.allSettled(
         fastIdx.map((idx) => runOne(requests[idx]!)),
       );
       fastIdx.forEach((idx, k) => {
         settled[idx] = fastSettled[k]!;
       });
-      const [webSettled, forumSettled] = await Promise.all([
+      const [webSettled, shopifySettled, wixSettled] = await Promise.all([
         runPooled(webIdx, 2, (idx) => runOne(requests[idx]!) as Promise<{ req: HunterRequest; items: RawProspect[] }>),
-        runPooled(forumIdx, 2, (idx) => runOne(requests[idx]!) as Promise<{ req: HunterRequest; items: RawProspect[] }>),
+        runPooled(shopifyIdx, 1, forumPool as (idx: number) => Promise<{ req: HunterRequest; items: RawProspect[] }>),
+        runPooled(wixIdx, 1, forumPool as (idx: number) => Promise<{ req: HunterRequest; items: RawProspect[] }>),
       ]);
       webIdx.forEach((idx, k) => {
         settled[idx] = webSettled[k]!;
       });
-      forumIdx.forEach((idx, k) => {
-        settled[idx] = forumSettled[k]!;
+      shopifyIdx.forEach((idx, k) => {
+        settled[idx] = shopifySettled[k]!;
+      });
+      wixIdx.forEach((idx, k) => {
+        settled[idx] = wixSettled[k]!;
       });
 
       const rawAll: RawProspect[] = [];
@@ -1186,8 +1236,11 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
         const errs = failures[source];
         if (errs.length === 0) continue;
         const unique = Array.from(new Set(errs)).slice(0, 2).join(", ");
+        const only429 = errs.every((e) => e.includes("HTTP 429"));
         failNotes.add(
-          `${HUNTER_SOURCE_LABEL[source]}: ${errs.length} istek başarısız (${unique}).`,
+          only429
+            ? `${HUNTER_SOURCE_LABEL[source]}: hız sınırı (429); ${errs.length} istek atlandı, sonraki koşuda yeniden denenecek.`
+            : `${HUNTER_SOURCE_LABEL[source]}: ${errs.length} istek başarısız (${unique}).`,
         );
       }
       result.found += rawAll.length;

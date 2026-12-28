@@ -318,7 +318,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(bySource.get("shopifyforum")?.contactEmail).toBe("hello@myforumshop.com");
     expect(bySource.get("wixforum")?.contactEmail).toBe("hello@wixshop.com");
     expect(bySource.get("wooforum")?.contactEmail).toBe("hello@wooshop.com");
-  }, 20_000);
+  }, 35_000);
 
   it("aday bulur, iletişim adresini bulur, ayrı gönderenle e-posta + özet gönderir; hedef dolunca tekrar yazmaz", async () => {
     const calls: SentMail[] = [];
@@ -444,7 +444,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     });
     expect(third.alreadyRanToday).toBe(true);
     expect(calls).toHaveLength(4);
-  }, 20_000);
+  }, 35_000);
 
   it("çıkış yapan adrese takip gitmez; günü dolan diğer adaya TEK takip gider", async () => {
     const calls: SentMail[] = [];
@@ -502,7 +502,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
       digest: "always",
     });
     expect(again.followups).toBe(0);
-  }, 20_000);
+  }, 35_000);
 
   it("e-posta sağlayıcısı yoksa adaylar yine bulunur, neden yazılır ve gönderim denenmez", async () => {
     const calls: SentMail[] = [];
@@ -525,7 +525,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(state.prospects).toHaveLength(2);
     expect(state.prospects.every((p) => p.status === "ready")).toBe(true);
     expect(state.prospects.every((p) => p.contactEmail !== null)).toBe(true);
-  }, 20_000);
+  }, 35_000);
 
   it("HUNTER_OUTREACH=off: otomatik e-posta gitmez, özet yine gider", async () => {
     const calls: SentMail[] = [];
@@ -545,7 +545,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(calls[0]!.to).toBe("owner@aroless.tech");
     expect(calls[0]!.html).toContain("E-posta taslağını aç");
     expect(calls[0]!.html).toContain("mailto:hello@myshop.com?subject=");
-  }, 20_000);
+  }, 35_000);
 
   it("hedef dolsa da günlük üst sınıra kadar ek aday toplar; üst sınır dolunca susar", async () => {
     const calls: SentMail[] = [];
@@ -585,7 +585,7 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     });
     expect(third.alreadyRanToday).toBe(true);
     expect(calls).toHaveLength(4);
-  }, 20_000);
+  }, 35_000);
 
   it("önceki günden kalan hazır aday bugünkü e-posta hakkını doldurur", async () => {
     const calls: SentMail[] = [];
@@ -634,5 +634,5 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
     const old = state.prospects.find((p) => p.contactEmail === "old@oldshop.com")!;
     expect(old.status).toBe("emailed");
-  }, 20_000);
+  }, 35_000);
 });

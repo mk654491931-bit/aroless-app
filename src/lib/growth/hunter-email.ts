@@ -96,7 +96,7 @@ export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailCon
   const signupTarget = Math.max(1, Math.round(input.signupTarget ?? 150));
   const signupLine =
     typeof input.signupsToday === "number" && Number.isFinite(input.signupsToday)
-      ? `Bugün Aroless'e gelen yeni kayıt: ${Math.max(0, Math.round(input.signupsToday))}/${signupTarget} (günlük hedef ${signupTarget}).`
+      ? `Bugün Aroless'e gelen yeni kayıt: ${Math.max(0, Math.round(input.signupsToday))}/${signupTarget} (gerçek kayıt sayısı; avcının günlük aday hedefi ayrıdır).`
       : `Günlük kayıt hedefi: ${signupTarget} (kayıt sayısı bu koşuda okunamadı).`;
   const intro = input.outreachEnabled
     ? `Her gün senin için yeni müşteri adayı buluyorum. Bugün ${input.found} paylaşım tarandı; ${input.newCount} yeni aday seçildi. ${input.emailed} adaya otomatik kişiye özel e-posta gitti, ${input.ready} aday elle yanıt için hazır.`

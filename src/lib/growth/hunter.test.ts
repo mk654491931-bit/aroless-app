@@ -176,14 +176,18 @@ describe("keşif istekleri ve kaynak ayrıştırma", () => {
       reqs.filter((r) => r.source === "etsyforum").some((r) => r.url === "https://community.etsy.com/"),
     ).toBe(true);
     expect(buildHunterRequests(1).some((r) => r.key === "etsyforum:r0:home")).toBe(false);
+    const allRounds = [0, 1, 2, 3].flatMap((round) => buildHunterRequests(round));
     const shopify = reqs.filter((r) => r.source === "shopifyforum");
-    expect(shopify.length).toBeGreaterThanOrEqual(8);
+    // Tur başına yalnız bir dilim sorulur (429 önlemi); tüm turlar hepsini kapsar.
+    expect(shopify.length).toBeGreaterThanOrEqual(2);
+    expect(allRounds.filter((r) => r.source === "shopifyforum").length).toBeGreaterThanOrEqual(8);
     expect(shopify.every((r) => r.url.includes("after%3A") && r.url.includes("order%3Alatest"))).toBe(
       true,
     );
     expect(shopify.every((r) => r.url.includes("page=1"))).toBe(true);
     const wix = reqs.filter((r) => r.source === "wixforum");
-    expect(wix.length).toBeGreaterThanOrEqual(8);
+    expect(wix.length).toBeGreaterThanOrEqual(2);
+    expect(allRounds.filter((r) => r.source === "wixforum").length).toBeGreaterThanOrEqual(8);
     expect(wix.every((r) => r.url.startsWith("https://forum.wixstudio.com/search.json"))).toBe(true);
     expect(wix.every((r) => r.url.includes("after%3A") && r.url.includes("order%3Alatest"))).toBe(
       true,
