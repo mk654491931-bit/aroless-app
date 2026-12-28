@@ -45,9 +45,10 @@ export const HUNTER_DAILY_TARGET = 150;
 export const SIGNUP_DAILY_TARGET = 150;
 /**
  * Günlük üst sınır: hedef dolduktan sonra gün boyu ek aday toplama devam eder
- * (varsayılan 200; HUNTER_DAILY_MAX ile değişir). Amaç: bol yedek aday havuzu.
+ * (varsayılan 300; HUNTER_DAILY_MAX ile değişir). 95 e-postalık güvenli
+ * gönderim için yeterli aday havuzu bırakır.
  */
-export const HUNTER_DAILY_MAX = 200;
+export const HUNTER_DAILY_MAX = 300;
 /** Aday sayılması için gereken en düşük niyet puanı (düşük kuyruk; yüksek puan önce gelir). */
 export const HUNTER_MIN_SCORE = 22;
 /** Koşuda denenecek keşif turu sayısı (sayfa/ sıralama çeşitlemesi). */

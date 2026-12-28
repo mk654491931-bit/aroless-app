@@ -47,6 +47,7 @@ import {
   HUNTER_LAST_RUN_KEY,
   HUNTER_LOCK_KEY,
   HUNTER_MAX_ROUNDS,
+  HUNTER_MIN_SCORE,
   HUNTER_OPTOUT_KEY,
   HUNTER_SOURCE_LABEL,
   HUNTER_STATE_KEY,
@@ -996,8 +997,24 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
 
   const hourUtc = new Date(now).getUTCHours();
   const digestTimeReached = digestMode === "always" || (digestMode === "auto" && hourUtc >= 22);
-  // Hedef (95) en az; günlük üst sınıra (varsayılan 160) kadar ek aday toplanır.
+  // Hedef (95) en az; günlük üst sınıra (varsayılan 300) kadar ek aday toplanır.
   const needsDiscovery = dayState.newCount < dailyMax;
+  // Bugünkü e-posta hakkı dolmadıysa ve gönderilmeyi bekleyen hazır aday varsa
+  // (ör. önceki koşuda sağlayıcı hatası ya da önceki günden kalan aday) sonraki
+  // koşu gönderimi tamamlamayı dener. Bekleyen aday yoksa boşuna çalışmaz.
+  const outreachCutoffDay = new Date(now - 7 * 86_400_000).toISOString().slice(0, 10);
+  const needsOutreach =
+    outreachEnabled &&
+    emailConfigured &&
+    Boolean(secret) &&
+    dayState.emailed < dailyLimit &&
+    nextState.prospects.some(
+      (p) =>
+        p.status === "ready" &&
+        Boolean(p.contactEmail) &&
+        p.score >= HUNTER_MIN_SCORE &&
+        (!p.foundDay || p.foundDay >= outreachCutoffDay),
+    );
   const needsDigest =
     emailConfigured &&
     digestMode !== "never" &&
@@ -1016,6 +1033,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
     last &&
     last.day === day &&
     !needsDiscovery &&
+    !needsOutreach &&
     !needsDigest &&
     !maybeFollowups
   ) {
@@ -1269,18 +1287,39 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
 
     if (outreachEnabled && emailConfigured && secret && capacity > 0) {
       const eligible: Prospect[] = [];
-      for (const p of nextState.prospects) {
+      const pickedIds = new Set<string>();
+      const pickedHashes = new Set<string>();
+      // Son 7 günden kalan hazır adaylar da bugünkü 95'lik hakkı doldurmak için
+      // kullanılır; eski paylaşımlara yazılmaz. Bugünün adayları önce gelir.
+      const cutoffDay = outreachCutoffDay;
+      const ordered = [...nextState.prospects].sort((a, b) => {
+        const at = a.foundDay === day ? 0 : 1;
+        const bt = b.foundDay === day ? 0 : 1;
+        if (at !== bt) return at - bt;
+        return b.score - a.score;
+      });
+      // İlk tur: yüksek niyetli adaylar (mevcut eşik). Yetmezse ikinci tur:
+      // aday havuzuna girmiş (HUNTER_MIN_SCORE üstü) diğer hazır adaylar.
+      for (const pass of [0, 1]) {
         if (eligible.length >= capacity) break;
-        if (p.status !== "ready" || !p.contactEmail) continue;
-        if (p.foundDay !== day) continue;
-        const minScore =
-          p.contactSource === "site"
-            ? Math.min(HUNTER_AUTO_EMAIL_MIN_SCORE, SITE_CONTACT_MIN_SCORE)
-            : HUNTER_AUTO_EMAIL_MIN_SCORE;
-        if (p.score < minScore) continue;
-        const hash = await hashEmail(p.contactEmail);
-        if (optOuts.has(hash) || contactedHashes.has(hash)) continue;
-        eligible.push(p);
+        for (const p of ordered) {
+          if (eligible.length >= capacity) break;
+          if (pickedIds.has(p.id)) continue;
+          if (p.status !== "ready" || !p.contactEmail) continue;
+          if (p.foundDay && p.foundDay < cutoffDay) continue;
+          const minScore =
+            pass === 1
+              ? HUNTER_MIN_SCORE
+              : p.contactSource === "site"
+                ? Math.min(HUNTER_AUTO_EMAIL_MIN_SCORE, SITE_CONTACT_MIN_SCORE)
+                : HUNTER_AUTO_EMAIL_MIN_SCORE;
+          if (p.score < minScore) continue;
+          const hash = await hashEmail(p.contactEmail);
+          if (optOuts.has(hash) || contactedHashes.has(hash) || pickedHashes.has(hash)) continue;
+          pickedIds.add(p.id);
+          pickedHashes.add(hash);
+          eligible.push(p);
+        }
       }
 
       await Promise.all(

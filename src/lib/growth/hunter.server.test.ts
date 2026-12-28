@@ -586,4 +586,53 @@ describe("runCustomerHunter — günlük müşteri avı", () => {
     expect(third.alreadyRanToday).toBe(true);
     expect(calls).toHaveLength(4);
   }, 20_000);
+
+  it("önceki günden kalan hazır aday bugünkü e-posta hakkını doldurur", async () => {
+    const calls: SentMail[] = [];
+    // Dün bulunmuş, e-postası hazır ama gönderilememiş aday.
+    h.store.set(HUNTER_STATE_KEY, {
+      prospects: [
+        {
+          id: "etsyforum:topic/old-999",
+          source: "etsyforum",
+          url: "https://community.etsy.com/forum/shop-critiques-304/topic/old-999/",
+          author: "old_seller",
+          community: "Etsy Forumu",
+          title: "What product should I sell? No sales yet",
+          text: "My shop has no sales yet. What product should I sell?",
+          createdAt: "2026-12-24T10:00:00.000Z",
+          engagement: 0,
+          foundDay: "2026-12-24",
+          snippet: "",
+          language: "en",
+          score: 70,
+          signals: ["intent"],
+          angle: "product-idea",
+          contactEmail: "old@oldshop.com",
+          contactSource: "site",
+          contactSite: "https://oldshop.com",
+          status: "ready",
+        },
+      ],
+      contactedEmails: [],
+    });
+    const res = await runCustomerHunter({
+      now: NOW,
+      env: { ...ENV, HUNTER_DAILY_TARGET: "2" },
+      fetchImpl: fakeFetch(NOW),
+      sendEmail: fakeSender(calls),
+      digest: "always",
+    });
+    // Dünkü aday + bugünkü 2 aday aynı koşuda yazılır.
+    expect(res.emailed).toBe(3);
+    expect(recipients(calls).sort()).toEqual([
+      "hello@myshop.com",
+      "info@brandshop.com",
+      "old@oldshop.com",
+      "owner@aroless.tech",
+    ]);
+    const state = parseHunterState(h.store.get(HUNTER_STATE_KEY));
+    const old = state.prospects.find((p) => p.contactEmail === "old@oldshop.com")!;
+    expect(old.status).toBe("emailed");
+  }, 20_000);
 });
