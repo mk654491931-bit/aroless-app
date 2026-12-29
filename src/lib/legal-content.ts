@@ -29,12 +29,12 @@ export const SELLER = {
   // Bilgilendirme Formu, Mesafeli Satış Sözleşmesi, KVKK Aydınlatma Metni ve
   // Kullanım Koşulları bu değerleri otomatik gösterir. Boş bırakılan alanlar
   // metne eklenmez (uydurma bilgi yazılmaz).
-  tradeName: "",
+  tradeName: "Muhammed KAYA",
   taxOffice: "",
   taxNo: "",
   mersis: "",
-  address: "",
-  phone: "",
+  address: "Hürriyet Mahallesi, Eleşkirt / Ağrı",
+  phone: "0539 448 14 90",
   kep: "",
   verbisNo: "",
 } as const;
@@ -42,7 +42,7 @@ export const SELLER = {
 /** Dolu olan kayıtlı satıcı/veri sorumlusu alanlarını tek satır metne çevirir. */
 export function sellerRegistryText(): string {
   const fields: Array<[string, string]> = [
-    ["Ticari unvan", SELLER.tradeName],
+    ["Satıcı", SELLER.tradeName],
     ["Vergi dairesi", SELLER.taxOffice],
     ["Vergi kimlik no", SELLER.taxNo],
     ["MERSİS", SELLER.mersis],
