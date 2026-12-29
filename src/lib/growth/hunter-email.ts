@@ -83,7 +83,7 @@ function contactLine(p: Prospect): string {
  * gönderilecek e-posta taslağını taşır. HTML'de tüm kullanıcı metni kaçırılır.
  */
 export function buildHunterDigestEmail(input: HunterDigestInput): HunterEmailContent {
-  const base = input.baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = input.baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   const subject = [
     `${input.day} — Müşteri Avcısı:`,
     input.newCount > 0 ? `${input.newCount} yeni aday` : "yeni aday yok",

@@ -56,7 +56,7 @@ function esc(value: unknown): string {
 }
 
 function cleanBase(baseUrl: string): string {
-  return baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  return baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
 }
 
 function button(href: string, label: string): string {

@@ -12,7 +12,7 @@ const CARD = "#111827";
 const TEXT = "#e5e7eb";
 const MUTED = "#9ca3af";
 
-export const APP_URL = "https://aroless.tech";
+export const APP_URL = "https://www.aroless.tech";
 
 function shell(opts: { title: string; preview: string; body: string }): string {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8" />

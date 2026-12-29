@@ -230,7 +230,7 @@ export function selectDailyProduct(
 
 /** E-postadaki analiz bağlantısı: niş sayfası varsa oraya, yoksa radara. */
 export function dailyProductAnalysisUrl(baseUrl: string, product: Pick<DailyProductCandidate, "slug">): string {
-  const base = baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   return product.slug ? `${base}${nichePath(product.slug)}` : `${base}/radar`;
 }
 

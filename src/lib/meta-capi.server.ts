@@ -296,7 +296,7 @@ export async function sendMetaPurchase(
   const eventId = purchaseEventId(input.transactionId);
   if (!eventId) return { sent: false, error: "missing_event_id" };
 
-  const appUrl = (process.env.APP_URL ?? "https://aroless.tech").replace(/\/+$/, "");
+  const appUrl = (process.env.APP_URL ?? "https://www.aroless.tech").replace(/\/+$/, "");
   const event: MetaCapiEventInput = {
     eventName: "Purchase",
     eventId,

@@ -45,7 +45,7 @@ export type WeeklyReportOptions = {
 
 function defaultBaseUrl(env: Record<string, string | undefined>): string {
   return (
-    env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://aroless.tech"
+    env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://www.aroless.tech"
   ).trim();
 }
 
@@ -77,7 +77,7 @@ export async function runWeeklyVideoReport(
 
   const queue = parseSocialQueue(await readGrowthState<unknown>(SOCIAL_STATE_KEY));
   const stats = parseVideoStats(await readGrowthState<unknown>(VIDEO_STATS_STATE_KEY));
-  const baseUrl = (opts.baseUrl ?? defaultBaseUrl(env)).trim() || "https://aroless.tech";
+  const baseUrl = (opts.baseUrl ?? defaultBaseUrl(env)).trim() || "https://www.aroless.tech";
   const entries = buildVideoReportEntries(queue.drafts, stats, { from, to, baseUrl });
   result.videos = entries.length;
   if (entries.length === 0) {

@@ -219,7 +219,7 @@ export async function runCalculatorFollowups(
       process.env["APP_URL"] ??
       process.env["PUBLIC_APP_URL"] ??
       process.env["VITE_APP_URL"] ??
-      "https://aroless.tech"
+      "https://www.aroless.tech"
     ).trim();
 
   const { data, error } = await supabaseAdmin

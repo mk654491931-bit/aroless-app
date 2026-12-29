@@ -44,7 +44,7 @@ function money(value: number): string {
 
 export function buildDailyProductEmail(input: DailyProductEmailInput): DailyProductEmailContent {
   const p = input.product;
-  const base = input.baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = input.baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   const stat = formatDelta(p.momentumPct);
   const margin = Math.round(p.marginPct);
   const priceBand = `${money(p.priceMinUsd)}–${money(p.priceMaxUsd)}`;

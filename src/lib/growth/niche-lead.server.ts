@@ -37,7 +37,7 @@ function defaultBaseUrl(): string {
     process.env["APP_URL"] ??
     process.env["PUBLIC_APP_URL"] ??
     process.env["VITE_APP_URL"] ??
-    "https://aroless.tech"
+    "https://www.aroless.tech"
   ).trim();
 }
 
@@ -75,7 +75,7 @@ export async function subscribeNicheLead(
   try {
     const series = await startFollowupSeries(
       { email, calculator: NICHE_LEAD_CALCULATOR, locale: NICHE_LEAD_LOCALE },
-      (opts.baseUrl ?? defaultBaseUrl()).trim() || "https://aroless.tech",
+      (opts.baseUrl ?? defaultBaseUrl()).trim() || "https://www.aroless.tech",
       opts.now,
     );
     // Kayıt ilk kez kabul edildiyse (seri zaten başlamışsa değil) video

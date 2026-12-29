@@ -89,7 +89,7 @@ export type DailyProductRunOptions = {
 
 function defaultBaseUrl(env: Record<string, string | undefined>): string {
   return (
-    env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://aroless.tech"
+    env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://www.aroless.tech"
   ).trim();
 }
 
@@ -258,7 +258,7 @@ export async function runDailyProduct(
   const env = opts.env ?? process.env;
   const now = opts.now ?? Date.now();
   const day = new Date(now).toISOString().slice(0, 10);
-  const baseUrl = (opts.baseUrl ?? defaultBaseUrl(env)).trim() || "https://aroless.tech";
+  const baseUrl = (opts.baseUrl ?? defaultBaseUrl(env)).trim() || "https://www.aroless.tech";
   const recipient = dailyProductRecipient(env);
   const result: DailyProductRunResult = {
     ok: false,

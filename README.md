@@ -108,9 +108,9 @@ Kurulum:
 **Zorunlu çekirdek değişkenler:**
 
 ```text
-APP_URL=https://aroless.tech
-PUBLIC_APP_URL=https://aroless.tech
-VITE_APP_URL=https://aroless.tech
+APP_URL=https://www.aroless.tech
+PUBLIC_APP_URL=https://www.aroless.tech
+VITE_APP_URL=https://www.aroless.tech
 VITE_SUPABASE_URL
 VITE_SUPABASE_PUBLISHABLE_KEY
 SUPABASE_URL
@@ -129,7 +129,7 @@ UPSTASH_REDIS_REST_URL
 UPSTASH_REDIS_REST_TOKEN
 ```
 
-QStash'in callback adresi `https://aroless.tech/api/worker` olduğu için `APP_URL` gerçek canlı domain olmalıdır. `JOB_WORKER_SECRET`, QStash forward secret ile aynı değer olmalıdır.
+QStash'in callback adresi `https://www.aroless.tech/api/worker` olduğu için `APP_URL` gerçek canlı domain olmalıdır. `JOB_WORKER_SECRET`, QStash forward secret ile aynı değer olmalıdır.
 
 > `QSTASH_TOKEN` (yayınlama) ile `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY`
 > (imza doğrulama) **farklı iki şeydir**; ikisi de QStash panelinde ayrı yerlerde

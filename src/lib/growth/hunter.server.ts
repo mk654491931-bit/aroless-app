@@ -181,7 +181,7 @@ function defaultBaseUrl(env: Record<string, string | undefined>): string {
     env["APP_URL"] ??
     env["PUBLIC_APP_URL"] ??
     env["VITE_APP_URL"] ??
-    "https://aroless.tech"
+    "https://www.aroless.tech"
   ).trim();
 }
 
@@ -910,7 +910,7 @@ export async function runCustomerHunter(opts: HunterRunOptions = {}): Promise<Hu
   const now = opts.now ?? Date.now();
   const day = new Date(now).toISOString().slice(0, 10);
   const baseUrl =
-    (opts.baseUrl ?? defaultBaseUrl(env)).trim().replace(/\/+$/, "") || "https://aroless.tech";
+    (opts.baseUrl ?? defaultBaseUrl(env)).trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   const fetchImpl = opts.fetchImpl ?? fetch;
   const sendEmail =
     opts.sendEmail ??

@@ -129,10 +129,10 @@ async function countSignupsToday(now: number): Promise<number | null> {
 }
 
 function panelBaseUrl(env: Record<string, string | undefined>): string {
-  const raw = (env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://aroless.tech")
+  const raw = (env["APP_URL"] ?? env["PUBLIC_APP_URL"] ?? env["VITE_APP_URL"] ?? "https://www.aroless.tech")
     .trim()
     .replace(/\/+$/, "");
-  return raw || "https://aroless.tech";
+  return raw || "https://www.aroless.tech";
 }
 
 function toAdminProspect(

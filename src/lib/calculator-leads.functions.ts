@@ -203,7 +203,7 @@ export const saveCalculatorLead = createServerFn({ method: "POST" })
       // Hata seriyi kaydı bozmaz; gönderilemezse günlük cron yeniden dener.
       try {
         const { siteBaseUrl } = await import("@/lib/site-url");
-        let baseUrl = "https://aroless.tech";
+        let baseUrl = "https://www.aroless.tech";
         try {
           baseUrl = siteBaseUrl(getRequest()) || baseUrl;
         } catch {

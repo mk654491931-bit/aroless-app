@@ -169,7 +169,7 @@ export function spokenDelta(pct: number, locale: SocialLocale): string {
 }
 
 function cleanBase(baseUrl: string): string {
-  return baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  return baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
 }
 
 function baseHost(baseUrl: string): string {

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
-function originOf(fallback = "https://aroless.tech"): string {
+function originOf(fallback = "https://www.aroless.tech"): string {
   try {
     return new URL(getRequest().url).origin;
   } catch {

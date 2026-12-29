@@ -2642,14 +2642,14 @@ function shortTitle(prospect: Pick<Prospect, "title">): string {
 }
 
 function utmUrl(baseUrl: string, path: string, source: HunterSource, medium: string): string {
-  const base = baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   return `${base}${path}?utm_source=hunter&utm_medium=${medium}&utm_campaign=${source}`;
 }
 
 type AngleCopy = { intro: string; advice: string };
 
 function angleCopyTr(angle: HunterAngle, baseUrl: string): AngleCopy {
-  const base = baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   switch (angle) {
     case "product-idea":
       return {
@@ -2697,7 +2697,7 @@ function angleCopyTr(angle: HunterAngle, baseUrl: string): AngleCopy {
 }
 
 function angleCopyEn(angle: HunterAngle, baseUrl: string): AngleCopy {
-  const base = baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   switch (angle) {
     case "product-idea":
       return {
@@ -2751,7 +2751,7 @@ export function composeOutreach(
   prospect: Pick<Prospect, "title" | "language" | "angle" | "source" | "community" | "author">,
   opts: OutreachOptions,
 ): HunterMessage {
-  const base = opts.baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = opts.baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   const sender = (opts.senderName ?? "Aroless").trim() || "Aroless";
   const title = shortTitle(prospect);
   const link = utmUrl(base, "/auth", prospect.source, "outreach");
@@ -2807,7 +2807,7 @@ export function composeFollowup(
   prospect: Pick<Prospect, "title" | "language" | "source">,
   opts: OutreachOptions,
 ): HunterMessage {
-  const base = opts.baseUrl.trim().replace(/\/+$/, "") || "https://aroless.tech";
+  const base = opts.baseUrl.trim().replace(/\/+$/, "") || "https://www.aroless.tech";
   const sender = (opts.senderName ?? "Aroless").trim() || "Aroless";
   const title = shortTitle(prospect);
   const link = utmUrl(base, "/auth", prospect.source, "followup");
