@@ -862,7 +862,7 @@ export function MarketingLanding() {
         </div>
         {/* Sabit ayar çubuğu (sağ alt) footer'daki iletişim kutusunu örtmesin:
             sayfa sonuna kadar kaydırıldığında kutu bu boşluk kadar yukarıda kalır. */}
-        <div aria-hidden="true" className="h-16" />
+        <div aria-hidden="true" className="h-44" />
       </footer>
     </div>
   );
