@@ -270,7 +270,7 @@ export function AdminAffiliates() {
     // `id` ÖZELLEŞTİRİLMİŞTİR: admin panelindeki "Kim ne kadar kazandı" butonu
     // bu bölüme atlar (bkz. `admin-affiliate-payout-summary.tsx`).
     <section id="admin-affiliates" className="glass rounded-2xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-4 border-b border-white/10 sm:px-5">
         <h2 className="font-semibold flex items-center gap-2">
           <Megaphone size={16} className="text-brand" /> Affiliate Programı
         </h2>
@@ -282,7 +282,7 @@ export function AdminAffiliates() {
       </div>
 
       {/* ÖDEME EŞİĞİ ÖZETİ */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/10 bg-white/[0.02] px-5 py-3 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/10 bg-white/[0.02] px-4 py-3 text-xs sm:px-5">
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
           <Wallet size={13} /> Toplam ödenmemiş:
           <b className="text-foreground">{money(totalPending)}</b>
@@ -316,7 +316,7 @@ export function AdminAffiliates() {
           e.preventDefault();
           designate.mutate(email);
         }}
-        className="grid gap-3 border-b border-white/10 p-5 sm:grid-cols-[1fr_8rem_auto]"
+        className="grid gap-3 border-b border-white/10 p-4 sm:grid-cols-[1fr_8rem_auto] sm:p-5"
       >
         <label className="text-xs">
           <span className="mb-1 block text-muted-foreground">
@@ -381,7 +381,9 @@ export function AdminAffiliates() {
             >
               {copiedCode ? <Check size={12} /> : <Copy size={12} />} Kayıt linkini kopyala
             </button>
-            <span className="font-mono text-[10px] text-muted-foreground">{issued.link}</span>
+            <span className="w-full break-all font-mono text-[10px] text-muted-foreground sm:w-auto">
+              {issued.link}
+            </span>
             <button
               type="button"
               onClick={() => setIssued(null)}
@@ -416,9 +418,11 @@ export function AdminAffiliates() {
         </div>
       </form>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-xs uppercase tracking-wider text-muted-foreground bg-white/[0.02]">
+      {/* Mobil: tablo yatay kaydırma yerine kart yığınına dönüşür (blok tablo).
+          Masaüstünde (md+) normal tablo düzeni korunur. */}
+      <div className="md:overflow-x-auto">
+        <table className="block w-full text-sm md:table">
+          <thead className="hidden bg-white/[0.02] text-xs uppercase tracking-wider text-muted-foreground md:table-header-group">
             <tr>
               <th className="px-5 py-3 text-left font-medium">Email</th>
               <th className="px-5 py-3 text-left font-medium">Durum</th>
@@ -429,7 +433,7 @@ export function AdminAffiliates() {
               <th className="px-5 py-3 text-right font-medium">İşlem</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {q.isLoading && (
               <tr>
                 <td colSpan={7} className="py-10 text-center text-muted-foreground">
@@ -623,23 +627,39 @@ function FragmentRow({
   });
   return (
     <>
-      <tr className="border-t border-white/5 hover:bg-white/[0.02]">
-        <td className="px-5 py-3 font-medium">{row.email ?? "—"}</td>
-        <td className="px-5 py-3">
+      <tr className="block border-t border-white/5 p-4 hover:bg-white/[0.02] md:table-row md:p-0">
+        <td className="flex items-center justify-between gap-3 pb-1.5 font-medium md:table-cell md:px-5 md:py-3">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            E-posta
+          </span>
+          <span className="min-w-0 break-all text-right md:text-left">{row.email ?? "—"}</span>
+        </td>
+        <td className="flex items-center justify-between gap-3 py-1.5 md:table-cell md:px-5 md:py-3">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            Durum
+          </span>
           <span
             className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}
           >
             {badge.label}
           </span>
         </td>
-        <td className="px-5 py-3 text-right">
+        <td className="flex items-start justify-between gap-3 py-1.5 text-left md:table-cell md:px-5 md:py-3 md:text-right">
+          <span className="mt-0.5 text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            Oran
+          </span>
+          <span className="text-right">
           <div>%{row.commission_rate_pct}</div>
-          <div className="text-[10px] text-muted-foreground">
+          <span className="block text-[10px] text-muted-foreground">
             {rowHoldDays} gün · {rowMinCents > 0 ? money(rowMinCents) : "eşik yok"} ·{" "}
             {row.signup_finder_credits ? `${row.signup_finder_credits} kredi` : "2 kredi"}
-          </div>
+          </span>
+          </span>
         </td>
-        <td className="px-5 py-3">
+        <td className="flex items-start justify-between gap-3 border-t border-white/5 py-2 md:table-cell md:border-0 md:px-5 md:py-3">
+          <span className="mt-0.5 shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            Kod
+          </span>
           {row.promo_codes.length > 0 ? (
             <span className="inline-flex flex-wrap items-center gap-1">
               {row.promo_codes.map((c) => (
@@ -662,7 +682,11 @@ function FragmentRow({
             <span className="text-xs text-muted-foreground">kod atanmadı</span>
           )}
         </td>
-        <td className="px-5 py-3 text-right">
+        <td className="flex items-start justify-between gap-3 border-t border-white/5 py-2 text-left md:table-cell md:border-0 md:px-5 md:py-3 md:text-right">
+          <span className="mt-0.5 shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            Birikmiş
+          </span>
+          <div>
           <div className="font-semibold">{money(row.pending_cents)}</div>
           <div className="text-[10px] text-muted-foreground">{row.pending_count} işlem</div>
           <div className="text-[10px] text-profit">
@@ -673,8 +697,13 @@ function FragmentRow({
               beklemede {money(row.held_cents)}
             </div>
           )}
+          </div>
         </td>
-        <td className="px-5 py-3 text-right">
+        <td className="flex items-start justify-between gap-3 border-t border-white/5 py-2 text-left md:table-cell md:border-0 md:px-5 md:py-3 md:text-right">
+          <span className="mt-0.5 shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground md:hidden">
+            Ödenmiş
+          </span>
+          <div>
           <div className={row.paid_cents > 0 ? "font-semibold" : "text-muted-foreground"}>
             {money(row.paid_cents)}
           </div>
@@ -702,9 +731,10 @@ function FragmentRow({
               −{money(row.reversed_cents)} iade
             </div>
           )}
+          </div>
         </td>
-        <td className="px-5 py-3 text-right whitespace-nowrap">
-          <div className="inline-flex flex-wrap justify-end gap-1">
+        <td className="border-t border-white/5 pt-3 md:table-cell md:border-0 md:px-5 md:py-3 md:text-right md:whitespace-nowrap">
+          <div className="flex flex-wrap gap-1 md:inline-flex md:justify-end">
             <button
               onClick={onToggle}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
@@ -748,8 +778,8 @@ function FragmentRow({
       </tr>
 
       {open && (
-        <tr className="border-t border-white/5 bg-white/[0.03]">
-          <td colSpan={7} className="px-5 py-4">
+        <tr className="block border-t border-white/5 bg-white/[0.03] md:table-row">
+          <td colSpan={7} className="block px-4 py-4 md:table-cell md:px-5">
             {/* ÖDEME EŞİĞİ + BEKLEME SÜRESİ NOTU */}
             <div
               className={`mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-xs ${
@@ -1059,9 +1089,9 @@ function FragmentRow({
 
       {/* KOD VERME — kodu admin YAZAR; kod indirim taşımaz, yalnız atıf yapar. */}
       {codeOpen && (
-        <tr className="border-t border-white/5 bg-brand/[0.04]">
-          <td colSpan={7} className="px-5 py-4">
-            <div className="flex flex-wrap items-end gap-3">
+        <tr className="block border-t border-white/5 bg-brand/[0.04] md:table-row">
+          <td colSpan={7} className="block px-4 py-4 md:table-cell md:px-5">
+            <div className="flex flex-wrap items-end gap-3 [&>label]:w-full sm:[&>label]:w-auto">
               <label className="text-xs">
                 <span className="mb-1 block text-muted-foreground">
                   {row.email ?? "Affiliate"} için kod (sen yazarsın)
@@ -1071,7 +1101,7 @@ function FragmentRow({
                   onChange={(e) => setCodeDraft(e.target.value.toUpperCase())}
                   maxLength={32}
                   placeholder="ÖRNEK20"
-                  className="w-56 rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-brand"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-brand sm:w-56"
                 />
               </label>
               <button

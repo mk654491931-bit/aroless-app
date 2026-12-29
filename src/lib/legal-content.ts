@@ -8,8 +8,8 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
-export const LEGAL_VERSION = "2026-11-25";
-export const LAST_UPDATED = "25 Kasım 2026";
+export const LEGAL_VERSION = "2026-12-29";
+export const LAST_UPDATED = "29 Aralık 2026";
 
 /**
  * Satıcı/hizmet sağlayıcı künyesi — TEK KAYNAK.
@@ -24,7 +24,38 @@ export const SELLER = {
   website: "https://www.aroless.tech",
   email: "mk65449191@gmail.com",
   paymentProvider: "Paddle",
+  // ── Kayıtlı satıcı künyesi (isteğe bağlı alanlar) ────────────────────────
+  // Şahıs/şirket bilgileri netleştiğinde YALNIZ burayı doldurun; Ön
+  // Bilgilendirme Formu, Mesafeli Satış Sözleşmesi, KVKK Aydınlatma Metni ve
+  // Kullanım Koşulları bu değerleri otomatik gösterir. Boş bırakılan alanlar
+  // metne eklenmez (uydurma bilgi yazılmaz).
+  tradeName: "",
+  taxOffice: "",
+  taxNo: "",
+  mersis: "",
+  address: "",
+  phone: "",
+  kep: "",
+  verbisNo: "",
 } as const;
+
+/** Dolu olan kayıtlı satıcı/veri sorumlusu alanlarını tek satır metne çevirir. */
+export function sellerRegistryText(): string {
+  const fields: Array<[string, string]> = [
+    ["Ticari unvan", SELLER.tradeName],
+    ["Vergi dairesi", SELLER.taxOffice],
+    ["Vergi kimlik no", SELLER.taxNo],
+    ["MERSİS", SELLER.mersis],
+    ["Adres", SELLER.address],
+    ["Telefon", SELLER.phone],
+    ["KEP", SELLER.kep],
+    ["VERBİS sicil no", SELLER.verbisNo],
+  ];
+  return fields
+    .filter(([, v]) => String(v ?? "").trim().length > 0)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(" · ");
+}
 
 export const TOS: LegalDoc = {
   slug: "kullanim-kosullari",
@@ -156,6 +187,9 @@ export const KVKK: LegalDoc = {
       body: [
         '6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca veri sorumlusu sıfatıyla Aroless hareket etmektedir.',
         "Veri sorumlusu iletişim: mk65449191@gmail.com · https://www.aroless.tech. Ticari unvan, MERSİS/vergi kimlik numarası, kayıtlı adres ve telefon bilgileri Paddle ödeme ekranında/faturada gösterilir; ayrıca bu adresten talep edilebilir.",
+        ...(sellerRegistryText()
+          ? [`Kayıtlı veri sorumlusu bilgileri — ${sellerRegistryText()}.`]
+          : []),
       ],
     },
     {
@@ -195,9 +229,9 @@ export const KVKK: LegalDoc = {
       id: "aktarim",
       heading: "5. Yurt İçi ve Yurt Dışına Aktarım",
       body: [
-        "Kişisel veriler; barındırma, veritabanı, e-posta gönderimi, ödeme altyapısı ve yapay zekâ model sağlayıcıları gibi hizmet sağlayıcılarla, yalnızca hizmetin sunulması amacıyla ve sözleşmesel güvenceler altında paylaşılır.",
+        "Kişisel veriler; barındırma ve veritabanı (Vercel, Supabase — ABD), e-posta gönderimi, ödeme ve faturalandırma altyapısı (Paddle — Birleşik Krallık), yapay zekâ model sağlayıcıları ve reklam ölçümü (Meta Platforms — ABD) gibi hizmet sağlayıcılarla, yalnızca hizmetin sunulması ve yasal yükümlülüklerin yerine getirilmesi amacıyla ve sözleşmesel güvenceler altında paylaşılır.",
         "Pazarlama izni verilmesi hâlinde reklam ölçümü için Meta Platforms ile sınırlı veri (SHA-256 özetli e-posta/kullanıcı kimliği, `_fbp`/`_fbc` çerez kimlikleri, IP adresi, tarayıcı user-agent bilgisi ve olay bilgisi) paylaşılır; ödeme kartı bilgileri paylaşılmaz.",
-        "Bazı hizmet sağlayıcıların sunucuları yurt dışında bulunabilir. Bu durumda aktarım, KVKK m.9 kapsamında Kişisel Verileri Koruma Kurulu'nun yeterlilik kararına, standart sözleşmeye, bağlayıcı şirket kurallarına veya açık rızaya dayanılarak gerçekleştirilir.",
+        "Yurt dışına aktarım, KVKK m.9 kapsamında Kişisel Verileri Koruma Kurulu'nun yeterlilik kararına, Kurul'un ilan ettiği standart sözleşmeye (imzadan itibaren 5 iş günü içinde Kurul'a bildirim), bağlayıcı şirket kurallarına veya açık rızaya dayanılarak gerçekleştirilir. Pazarlama ve reklam ölçümü gibi açık rıza gerektiren aktarımlar yalnızca rıza verildiğinde yapılır. Paddle, ödeme ve fatura süreçlerinde kendi aydınlatma metnini ve gizlilik politikasını da uygular.",
         "Aroless, veri minimizasyonu ilkesine uygun olarak yalnızca hizmetin sunulması ve yasal yükümlülüklerin yerine getirilmesi için gerekli kişisel verileri işler; gereksiz verileri toplamaz.",
         "Yasal talep hâlinde yetkili kamu kurum ve kuruluşlarıyla paylaşım yapılabilir.",
       ],
@@ -390,7 +424,7 @@ export const AFFILIATE_TERMS: LegalDoc = {
   short: "Affiliate Program Şartları",
   summary:
     "Aroless'un influencer/affiliate programında komisyon oranı, süresi, ödeme koşulları ve yasak davranışlar.",
-  updated: "13 Ekim 2026",
+  updated: LAST_UPDATED,
   sections: [
     {
       id: "kapsam",
@@ -399,13 +433,14 @@ export const AFFILIATE_TERMS: LegalDoc = {
         "Bu şartlar, Aroless affiliate programına başvuran ve admin onayıyla programda etkinleşen katılımcılar için geçerlidir.",
         "Başvuruda beyan edilen kitle/kanal bilgileri doğru olmalıdır; yanlış beyan başvurunun reddine veya hesabın askıya alınmasına yol açar.",
         "Başvuru formundaki onay kutusu, bu şartların kabul edildiğinin kanıtı olarak tarih-saat ile birlikte kaydedilir.",
+        "Aroless, bu şartlardaki program varsayılanlarından farklı olarak bir katılımcıya özel oran, bekleme süresi, ödeme eşiği ve deneme kredisi (ortak şartları) uygulayabilir. Bu özel şartlar katılımcıya yazılı olarak veya panelde gösterilerek bildirilir ve o katılımcı için bu belgede yazan varsayılanların yerine geçer.",
       ],
     },
     {
       id: "komisyon",
       heading: "2. Komisyon Oranı ve Süresi",
       body: [
-        "Komisyon oranı varsayılan olarak %30'dur; hesaba özel farklı bir oran tanımlanabilir.",
+        "Komisyon oranı varsayılan olarak %30'dur; hesaba özel farklı bir oran tanımlanabilir (ör. anlaşmalı ortaklara %10).",
         "Komisyon, yalnız programda onaylı (verified) hesaplara ve müşterinin başarıyla tamamlanmış ödemelerine göre hesaplanır.",
         "Komisyon ÖDENEN tutar üzerinden hesaplanır: indirim uygulanmış bir alışverişte komisyon da düşer; %100 indirimli (0 tutarlı) ödemede komisyon doğmaz.",
         "Komisyon, müşteri ücretli aboneliğini sürdürdüğü sürece her yenileme ödemesinde yeniden yazılır — ancak bir müşteri için EN FAZLA 12 AY. Müşteri aboneliğini bırakırsa komisyon yalnız ücretli kaldığı ay sayısı kadar olur; 12 ay dolduktan sonra o müşteriden yeni komisyon doğmaz.",
@@ -491,7 +526,10 @@ export const ON_BILGILENDIRME: LegalDoc = {
       body: [
         "Bu form, 6502 sayılı Tüketicinin Korunması Hakkında Kanun'un 48. maddesi ve Mesafeli Sözleşmeler Yönetmeliği'nin 5. maddesi uyarınca, herhangi bir ödeme yapılmadan önce sunulur.",
         "Satıcı/Hizmet sağlayıcı: Aroless · İnternet sitesi: https://www.aroless.tech · E-posta: mk65449191@gmail.com",
-        "Ödeme ve faturalandırma: Paddle (Merchant of Record). Paddle'ın ticari unvanı, kayıtlı adresi, vergi bilgileri ve iletişim bilgileri ödeme ekranında ve faturada gösterilir. Kart bilgileri Aroless'e iletilmez.",
+        "Ödeme ve faturalandırma: Paddle (Merchant of Record). Paddle'ın ticari unvanı, kayıtlı adresi, vergi bilgileri ve iletişim bilgileri ödeme ekranında ve faturada gösterilir. Kart bilgileri Aroless'e iletilmez. Tüketiciyle ödeme ve fatura bakımından satış sözleşmesini Paddle kurar; Aroless hizmeti sağlayan taraftır.",
+        ...(sellerRegistryText()
+          ? [`Kayıtlı satıcı bilgileri — ${sellerRegistryText()}.`]
+          : []),
         "Paddle'ın ticari unvanı, kayıtlı adresi, vergi bilgileri ve iletişim bilgileri ödeme ekranında ve faturada gösterilir. Aroless'un kayıtlı ticari unvanı, MERSİS/vergi kimlik numarası, açık adresi ve telefonu için mk65449191@gmail.com adresine başvurulabilir; bu bilgiler ödeme öncesinde talep üzerine iletilir.",
         "Şikâyetler için iletişim: mk65449191@gmail.com. Aroless, şikâyetleri en geç 30 gün içinde yanıtlar.",
       ],
@@ -535,6 +573,7 @@ export const ON_BILGILENDIRME: LegalDoc = {
         "Tüketici, mesafeli sözleşmenin kurulduğu tarihten itibaren 14 gün içinde herhangi bir gerekçe göstermeksizin ve cezai şart ödemeksizin sözleşmeden cayma hakkına sahiptir (6502 sayılı Kanun m.48).",
         "Cayma hakkı süresi hizmet sözleşmelerinde sözleşmenin kurulduğu gün başlar. Cayma bildiriminin süre içinde Aroless'e yöneltilmiş olması yeterlidir.",
         "Cayma bildirimi: mk65449191@gmail.com adresine ad-soyad, sipariş/işlem numarası, hizmetin adı ve bildirim tarihini içerecek şekilde yazılı olarak; veya hesap ayarlarındaki destek kanalından yapılabilir. Aşağıdaki örnek cayma formu da kullanılabilir.",
+        "Tüketici, cayma bildirimini Aroless'e veya Paddle'ın destek kanalına iletebilir. Aroless'e ulaşan bildirim Paddle'a iletilir ve iade Paddle üzerinden yürütülür.",
         "Cayma hakkının kullanılması hâlinde, tahsil edilen tüm ödemeler, bildirimin Aroless'e ulaşmasından itibaren en geç 14 gün içinde, tüketicinin kullandığı ödeme aracına uygun ve tüketiciye herhangi bir masraf veya yükümlülük getirilmeksizin iade edilir (Mesafeli Sözleşmeler Yönetmeliği m.12).",
         "Aroless, cayma hakkı konusunda tüketiciyi bilgilendirdiğini ispatla yükümlüdür. Tüketici gerektiği şekilde bilgilendirilmezse 14 günlük süreyle bağlı olmaz; bu süre her hâlde cayma süresinin bittiği tarihten itibaren bir yıl sonra sona erer (6502 sayılı Kanun m.48).",
         "Örnek cayma formu: “Kime: Aroless, mk65449191@gmail.com. Bu formla aşağıdaki hizmetin satışına ilişkin sözleşmeden cayma hakkımı kullandığımı beyan ederim. Sipariş tarihi/işlem no: … · Hizmet: … · Bedel: … · Tüketicinin adı-soyadı: … · Adresi: … · Tarih: …”",
@@ -590,7 +629,10 @@ export const MESAFELI_SATIS: LegalDoc = {
       id: "taraflar-ms",
       heading: "1. Taraflar",
       body: [
-        "Satıcı/Hizmet Sağlayıcı: Aroless · https://www.aroless.tech · mk65449191@gmail.com. Ödeme ve faturalandırma Paddle (Merchant of Record) tarafından yürütülür; Paddle'ın ticari unvanı, kayıtlı adresi, vergi bilgileri ve iletişim bilgileri ödeme ekranında ve faturada gösterilir. Aroless'un kayıtlı ticari unvanı, MERSİS/vergi kimlik numarası, açık adres ve telefon bilgileri için mk65449191@gmail.com adresine başvurulabilir.",
+        "Satıcı/Hizmet Sağlayıcı: Aroless · https://www.aroless.tech · mk65449191@gmail.com. Ödeme ve faturalandırma Paddle (Merchant of Record) tarafından yürütülür; Paddle'ın ticari unvanı, kayıtlı adresi, vergi bilgileri ve iletişim bilgileri ödeme ekranında ve faturada gösterilir. Tüketiciyle ödeme ve fatura bakımından satış sözleşmesini Paddle kurar; Aroless hizmeti sağlayan taraftır. Aroless'un kayıtlı ticari unvanı, MERSİS/vergi kimlik numarası, açık adres ve telefon bilgileri için mk65449191@gmail.com adresine başvurulabilir.",
+        ...(sellerRegistryText()
+          ? [`Aroless kayıtlı satıcı bilgileri — ${sellerRegistryText()}.`]
+          : []),
         "Alıcı/Tüketici: Ödeme ekranında siparişi onaylayan gerçek kişi. Ad-soyad, e-posta ve fatura bilgileri sipariş sırasında alınır.",
         "Ödeme ve faturalandırma: Paddle (Merchant of Record). Paddle'ın kayıtlı satıcı bilgileri ödeme ekranında ve faturada yer alır. Paddle, ödeme, vergi ve fatura süreçlerini yürütür.",
         "Taraflar, işbu sözleşmenin elektronik ortamda kurulduğunu ve onay kaydının sözleşmenin ispatı için saklanacağını kabul eder.",

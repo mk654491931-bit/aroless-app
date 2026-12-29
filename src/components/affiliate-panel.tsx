@@ -24,7 +24,9 @@ import {
 } from "@/lib/affiliate.functions";
 import { AffiliatePayoutHistory } from "@/components/affiliate-payout-history";
 import {
+  COMMISSION_MAX_MONTHS,
   DEFAULT_COMMISSION_RATE_PCT,
+  DEFAULT_PAYOUT_HOLD_DAYS,
   MIN_PAYOUT_CENTS,
   type PayoutMethod,
 } from "@/lib/affiliate";
@@ -127,7 +129,7 @@ export function AffiliatePanel() {
 
   const data: AffiliateSummary | undefined = q.data;
   // Affiliate'e özel şartlar (yoksa program varsayılanı: 30 gün / $75).
-  const holdDays = data?.payout_hold_days ?? 30;
+  const holdDays = data?.payout_hold_days ?? DEFAULT_PAYOUT_HOLD_DAYS;
   const minPayoutCents = Number.isFinite(data?.min_payout_cents)
     ? Math.max(0, Math.floor(data?.min_payout_cents as number))
     : MIN_PAYOUT_CENTS;
@@ -285,10 +287,13 @@ export function AffiliatePanel() {
                   >
                     Affiliate program şartlarını
                   </a>{" "}
-                  kabul ediyorum: <b>%30</b> komisyon (bir müşteri için <b>en fazla 12 ay</b> —
-                  müşteri kaç ay ücretli kaldıysa o kadar), birikmiş kazanç <b>$75</b> eşiğini
-                  geçince ödeme, ödemeden önce <b>30 gün</b> iade/chargeback beklemesi ve iade
-                  edilen ödemelerin komisyondan mahsubu.
+                  kabul ediyorum: varsayılan olarak <b>%{DEFAULT_COMMISSION_RATE_PCT}</b> komisyon
+                  (bir müşteri için <b>en fazla {COMMISSION_MAX_MONTHS} ay</b> — müşteri kaç ay
+                  ücretli kaldıysa o kadar), birikmiş kazanç{" "}
+                  <b>${MIN_PAYOUT_CENTS / 100}</b> eşiğini geçince ödeme, ödemeden önce{" "}
+                  <b>{DEFAULT_PAYOUT_HOLD_DAYS} gün</b> iade/chargeback beklemesi ve iade edilen
+                  ödemelerin komisyondan mahsubu. Sana özel ortak şartları (oran, bekleme, eşik,
+                  deneme kredisi) panelde ayrıca gösterilir.
                   <span className="mt-0.5 block text-[11px] text-muted-foreground">
                     Kendi kodunla kendi hesabından alım yapmak (kendine atıf) yasaktır; tespit
                     edilirse komisyon ödenmez. Vergi/mükellefiyet yükümlülüğü katılımcıya aittir.
