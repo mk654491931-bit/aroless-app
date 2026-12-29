@@ -31,6 +31,7 @@ import {
 } from "@/lib/affiliate";
 import { PAYOUT_HOLD_DAYS } from "@/lib/affiliate-payout";
 import { BrandLogo } from "@/components/brand-logo";
+import { ContactBox } from "@/components/contact-box";
 
 const TERMS_HREF = "/legal/affiliate-program-sartlari";
 
@@ -237,6 +238,8 @@ export function AffiliateProgramPage() {
           edilmez.
         </p>
       </section>
+
+      <ContactBox className="mt-8 max-w-xl" />
     </div>
   );
 }

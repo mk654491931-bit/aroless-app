@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ContactBox } from "@/components/contact-box";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -845,6 +846,7 @@ export function MarketingLanding() {
         </div>
 
         <div className="al-container">
+          <ContactBox className="mb-6 max-w-xl" />
           <div className="al-footer-bottom">
             <span>© {new Date().getFullYear()} Aroless. Tüm hakları saklıdır.</span>
             <div>

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarClock, Download, ListTree, Shield } from "lucide-react";
 import { LEGAL_DOCS, type LegalDoc } from "@/lib/legal-content";
 import { LegalDocBody } from "./legal-doc-body";
+import { ContactBox } from "@/components/contact-box";
 
 export function LegalLayout({ doc }: { doc: LegalDoc }) {
   const [active, setActive] = useState(doc.sections[0]?.id ?? "");
@@ -132,9 +133,9 @@ export function LegalLayout({ doc }: { doc: LegalDoc }) {
 
         <main className="min-w-0 rounded-2xl border border-border bg-card/30 p-4 backdrop-blur sm:p-5 md:p-8 print:border-0 print:bg-transparent print:p-0">
           <LegalDocBody doc={doc} />
-          <p className="mt-10 border-t border-border pt-5 text-xs text-muted-foreground">
-            Bu belge bilgilendirme amaçlıdır ve Aroless tarafından güncellenir. Sorularınız için
-            mk65449191@gmail.com
+          <ContactBox className="mt-10" />
+          <p className="mt-4 text-xs text-muted-foreground">
+            Bu belge bilgilendirme amaçlıdır ve Aroless tarafından güncellenir.
           </p>
         </main>
       </div>

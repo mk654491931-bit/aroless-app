@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useFxRates } from "@/lib/currency";
 import { useAuth } from "@/hooks/use-auth";
 import { PricingModal } from "@/components/pricing-modal";
+import { ContactBox } from "@/components/contact-box";
 import { publicPageHead } from "@/lib/seo";
 import { trackMetaEventOnce } from "@/lib/meta-pixel";
 
@@ -362,6 +363,8 @@ function PricingPage() {
             Mesafeli satış koşulları
           </Link>
         </div>
+
+        <ContactBox className="mt-8 max-w-xl" />
       </div>
 
       <PricingModal
