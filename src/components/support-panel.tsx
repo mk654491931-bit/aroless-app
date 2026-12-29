@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { LifeBuoy, Loader2, Send } from "lucide-react";
 import { createTicket, listMyTickets, CATEGORIES } from "@/lib/support.functions";
+import { ContactBox } from "@/components/contact-box";
 
 const LABELS: Record<string, string> = {
   general: "Genel",
@@ -50,6 +51,8 @@ export function SupportPanel() {
         <h2 className="font-semibold">Destek</h2>
       </div>
       <p className="text-sm text-muted-foreground">Sorun, öneri veya faturalama sorusu gönder.</p>
+
+      <ContactBox className="mt-3" />
 
       <div className="mt-4 grid gap-2">
         <div className="flex flex-wrap gap-1.5">

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CheckCircle, Coins, ExternalLink, FileText, Shield, Wrench } from "lucide-react";
 import { openCookiePreferences } from "@/components/cookie-banner";
 import { AI_DISCLAIMER_TR } from "@/lib/ai-guidance";
+import { ContactBox } from "@/components/contact-box";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
@@ -125,13 +126,14 @@ export function SiteFooter() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             İletişim
           </p>
+          <ContactBox className="mt-3" />
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>
               <a
                 href="mailto:mk65449191@gmail.com"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 break-all transition-colors hover:text-foreground"
               >
-                <ExternalLink className="h-3.5 w-3.5" /> mk65449191@gmail.com
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" /> mk65449191@gmail.com
               </a>
             </li>
             <li className="text-xs leading-relaxed text-muted-foreground/80">

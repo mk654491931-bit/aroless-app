@@ -229,6 +229,13 @@ describe("SupportPanel", () => {
     expect(out).toContain("Gönder");
   });
 
+  it("sorun durumunda iletişim e-postasını kutucuk içinde gösterir", () => {
+    const out = html(<SupportPanel />);
+    expect(out).toContain('data-testid="contact-box"');
+    expect(out).toContain("mk65449191@gmail.com");
+    expect(out).toContain('href="mailto:mk65449191@gmail.com');
+  });
+
   it("says there are no tickets yet instead of hiding the section", () => {
     const out = html(<SupportPanel />);
     expect(out).toContain("Henüz talep göndermedin");
