@@ -223,3 +223,30 @@ describe("affiliate komisyon penceresi (max 12 ay)", () => {
     for (const value of literals) expect(value).toBe(COMMISSION_MAX_MONTHS);
   });
 });
+
+describe("Paddle iade — kredi mahsubu", () => {
+  const refundDefs = filenames
+    .map((name) => ({ name, sql: readMigration(name) }))
+    .filter((f) => f.sql.includes("CREATE OR REPLACE FUNCTION public.process_paddle_refund("));
+  const latest = refundDefs[refundDefs.length - 1];
+
+  it("etkin tanım işlemin kredilerini defterden okur ve bir kez mahsup eder", () => {
+    expect(latest?.name).toBe("20261229130000_paddle_refund_credit_deduct.sql");
+    const sql = latest!.sql;
+    // Orijinal kredi kaydı işlem kimliğiyle bulunur.
+    expect(sql).toContain("'paddle:' || _transaction_id");
+    // Mahsup anahtarı aynı iadeyi tekilleştirir (çift düşüş yok).
+    expect(sql).toContain("'paddle:' || _transaction_id || ':refund'");
+    expect(sql).toContain("ON CONFLICT (ref_key) WHERE ref_key IS NOT NULL DO NOTHING");
+    expect(sql).toContain("IF _ledger_id IS NOT NULL THEN");
+    // Bakiye sıfırın altına inmez; hem bulucu hem simülasyon kredisi düşer.
+    expect(sql).toContain("credits     = GREATEST(0, credits - _search_grant)");
+    expect(sql).toContain("sim_credits = GREATEST(0, sim_credits - _sim_grant)");
+    // Komisyon mahsubu aynı fonksiyonda korunur.
+    expect(sql).toContain("status          = 'reversed'");
+    // Yetki dar kalır.
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.process_paddle_refund\([^;]+TO service_role;/s,
+    );
+  });
+});
