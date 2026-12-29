@@ -21,19 +21,32 @@ const fakes = vi.hoisted(() => {
   const userMetadata: Record<string, unknown> = { cookie_marketing_consent: true };
   /** Meta CAPI outbox RPC'lerini taklit eden satırlar (event_id → kayıt). */
   const outboxRows = new Map<string, Record<string, unknown>>();
+  /** Tabloya özel `maybeSingle` sonucu (iade testinde transactions/profiles için). */
+  const tableResults = new Map<string, unknown>();
+  let currentTable = "";
   const chain: Record<string, unknown> = {};
   for (const method of ["select", "eq", "gte", "ilike", "is", "update", "order", "limit"]) {
     chain[method] = () => chain;
   }
-  chain["maybeSingle"] = async () => result;
-  chain["single"] = async () => result;
+  chain["maybeSingle"] = async () => ({
+    data: tableResults.has(currentTable) ? tableResults.get(currentTable) : result.data,
+    error: result.error,
+  });
+  chain["single"] = async () => ({
+    data: tableResults.has(currentTable) ? tableResults.get(currentTable) : result.data,
+    error: result.error,
+  });
   chain["then"] = (resolve: (value: unknown) => unknown) => resolve(result);
   return {
     rpcCalls,
     userMetadata,
     outboxRows,
+    tableResults,
     admin: {
-      from: () => chain,
+      from: (table: string) => {
+        currentTable = String(table ?? "");
+        return chain;
+      },
       auth: {
         admin: {
           getUserById: async () => ({
@@ -143,6 +156,7 @@ beforeEach(() => {
   // API anahtarı BİLİNÇLİ olarak yok: imza ve plan çözümü ona muhtaç değil.
   fakes.rpcCalls.length = 0;
   fakes.outboxRows.clear();
+  fakes.tableResults.clear();
   fakes.userMetadata.cookie_marketing_consent = true;
 });
 
@@ -177,6 +191,22 @@ function renewalBody(transactionId: string, eventId = "evt_renew_1") {
       items: [{ price: { id: priceFor.Pro, productId: "pro_Pro" } }],
       // Yenilemede customData.plan GELMEZ: paket yalnız fiyat/tutar ile çözülür.
       customData: { userId: USER_ID },
+    },
+  });
+}
+
+/** İADE — Paddle iade/chargeback olayı (`adjustment.created`). */
+function refundBody(transactionId = "txn_Pro", eventId = "evt_refund_1") {
+  return JSON.stringify({
+    event_id: eventId,
+    event_type: "adjustment.created",
+    occurred_at: new Date().toISOString(),
+    data: {
+      id: "adj_1",
+      transactionId,
+      action: "refund",
+      status: "approved",
+      adjustment: { type: "refund", transactionId },
     },
   });
 }
@@ -257,6 +287,32 @@ describe("Paddle ödeme → hesap açma + jeton", () => {
     expect(args["_status"]).toBe("canceled");
     expect(args["_search_credits"]).toBe(0);
     expect(args["_sim_credits"]).toBe(0);
+  });
+
+  it("iade olayı affiliate komisyonunu mahsup eder ve hesabı Free'ye indirir", async () => {
+    fakes.tableResults.set("transactions", { user_id: USER_ID });
+    fakes.tableResults.set("profiles", {
+      paddle_subscription_id: "sub_Pro",
+      paddle_customer_id: "cus_Pro",
+    });
+    const { handlePaddleWebhook } = await import("./paddle-webhook.server");
+    const res = await handlePaddleWebhook(requestFor(refundBody()));
+
+    expect(res.status).toBe(200);
+    const refundCall = fakes.rpcCalls.find((c) => c.name === "process_paddle_refund");
+    expect(refundCall?.args["_transaction_id"]).toBe("txn_Pro");
+
+    const processed = fakes.rpcCalls.filter((c) => c.name === "process_paddle_event");
+    expect(processed).toHaveLength(1);
+    const args = processed[0]!.args;
+    expect(args["_event_id"]).toBe("evt_refund_1:refund-revoke");
+    expect(args["_user_id"]).toBe(USER_ID);
+    expect(args["_tier"]).toBe("Free");
+    expect(args["_status"]).toBe("canceled");
+    expect(args["_paddle_subscription_id"]).toBe("sub_Pro");
+    expect(args["_search_credits"]).toBe(0);
+    expect(args["_sim_credits"]).toBe(0);
+    expect(args["_transaction_id"]).toBeNull();
   });
 
   it("pazarlama izni yoksa Meta CAPI'ye Purchase GÖNDERMEZ", async () => {

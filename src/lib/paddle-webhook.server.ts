@@ -131,6 +131,17 @@ export async function handlePaddleWebhook(request: Request): Promise<Response> {
             `[Paddle Webhook] ↺ ${event.eventType} (${event.eventId}) → komisyon mahsubu ` +
               `(işlem ${refund.transactionId ?? "-"}, sebep ${refund.reason})`,
           );
+          // 4c. İADE → PAKETİ KAPAT. Komisyon mahsubu tek başına yetmez:
+          //     Paddle iade sırasında aboneliği iptal etmezse `subscription.canceled`
+          //     hiç gelmez ve müşteri iadeye rağmen ücretli pakette kalırdı.
+          await revokeEntitlementAfterRefund({
+            supabaseAdmin,
+            eventId: event.eventId,
+            eventType: event.eventType,
+            occurredAt: event.occurredAt,
+            transactionId: refund.transactionId,
+            auditPayload,
+          });
           return text("ok", 200);
         }
         // Migration uygulanmamışsa iade olayı sonsuz 500 döngüsü yaratmasın:
@@ -139,6 +150,14 @@ export async function handlePaddleWebhook(request: Request): Promise<Response> {
           console.warn(
             `[Paddle Webhook] process_paddle_refund bulunamadı — migration uygulanmamış olabilir.`,
           );
+          await revokeEntitlementAfterRefund({
+            supabaseAdmin,
+            eventId: event.eventId,
+            eventType: event.eventType,
+            occurredAt: event.occurredAt,
+            transactionId: refund.transactionId,
+            auditPayload,
+          });
           return text("ok", 200);
         }
         lastRefundError = res.error;
@@ -684,6 +703,118 @@ async function attributeAndNotifyCommissions(args: {
     if (written) await notifyIfNew(written, String(recorded));
   } catch (e) {
     console.error("[Paddle Webhook] affiliate komisyon adımı hatası:", e);
+  }
+}
+
+/**
+ * İADE/CHARGEBACK SONRASI HESABI FREE'YE İNDİR.
+ *
+ * NEDEN: Paddle iade olayı (`adjustment.*` / `refunded` durumlu işlem)
+ * entitlement akışından geçmez; eski davranış yalnız affiliate komisyonunu
+ * mahsup edip dönüyordu. Paddle aboneliği ayrıca iptal etmezse
+ * `subscription.canceled` hiç gelmez ve müşteri iadeye rağmen ücretli kalırdı.
+ *
+ * YÖNTEM: işlemi yapan kullanıcı `transactions` defterinden bulunur ve mevcut
+ * `process_paddle_event` RPC'si `tier=Free, status=canceled` ile bir kez
+ * çağrılır. Böylece abonelik defteri, profil ve "başka canlı abonelik varsa
+ * koru" kuralı yeniden yazılmaz. Sentetik olay kimliği (`<event>:refund-revoke`)
+ * sayesinde Paddle aynı iadeyi tekrar gönderse de ikinci kez işlenmez.
+ * Hata ödeme akışını düşürmez (komisyon mahsubu zaten yapıldı; yalnız log).
+ */
+async function revokeEntitlementAfterRefund(args: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabaseAdmin: any;
+  eventId: string;
+  eventType: string;
+  occurredAt: string;
+  transactionId: string | null;
+  auditPayload: unknown;
+}): Promise<void> {
+  const { supabaseAdmin, transactionId } = args;
+  if (!transactionId) return;
+  try {
+    const { data: tx } = await supabaseAdmin
+      .from("transactions")
+      .select("user_id")
+      .eq("external_id", transactionId)
+      .eq("provider", "paddle")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const userId = (tx as { user_id?: string | null } | null)?.user_id ?? null;
+    if (!userId || !UUID_RE.test(userId)) {
+      console.warn(
+        `[Paddle Webhook] iade: işlem (${transactionId}) için kullanıcı bulunamadı — paket korunuyor`,
+      );
+      return;
+    }
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("paddle_subscription_id, paddle_customer_id")
+      .eq("id", userId)
+      .maybeSingle();
+    const subId =
+      (profile as { paddle_subscription_id?: string | null } | null)?.paddle_subscription_id ??
+      null;
+    const customerId =
+      (profile as { paddle_customer_id?: string | null } | null)?.paddle_customer_id ?? null;
+
+    const rpc = supabaseAdmin.rpc as unknown as (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: string | null; error: { message: string; code?: string } | null }>;
+
+    const rpcArgs: Record<string, unknown> = {
+      _event_id: `${args.eventId}:refund-revoke`,
+      _event_type: "refund.revoked",
+      _occurred_at: args.occurredAt,
+      _user_id: userId,
+      _tier: "Free",
+      _status: "canceled",
+      _paddle_subscription_id: subId,
+      _paddle_customer_id: customerId,
+      _price_id: null,
+      _currency: null,
+      _amount_cents: null,
+      _period_start: null,
+      _period_end: null,
+      _next_billed_at: null,
+      _transaction_id: null,
+      _cancel_at_period_end: false,
+      _search_credits: 0,
+      _sim_credits: 0,
+      _payload: args.auditPayload,
+    };
+
+    let lastError: { message: string } | null = null;
+    for (let attempt = 0; attempt < MAX_RPC_RETRIES; attempt++) {
+      const res = await rpc("process_paddle_event", rpcArgs);
+      if (!res.error) {
+        console.log(
+          `[Paddle Webhook] ↩ iade (${args.eventId}) → paket kapatıldı (işlem ${transactionId})`,
+        );
+        return;
+      }
+      lastError = res.error;
+      if (/could not find the function|does not exist|schema cache/i.test(res.error.message)) {
+        console.warn(
+          `[Paddle Webhook] iade sonrası paket kapatılamadı — process_paddle_event bulunamadı.`,
+        );
+        return;
+      }
+      const transient =
+        /timeout|connection|temporarily|deadlock|serialization/i.test(res.error.message) ||
+        (res.error as { code?: string }).code === "54000";
+      if (!transient || attempt === MAX_RPC_RETRIES - 1) break;
+      await new Promise((r) => setTimeout(r, 400 * 2 ** attempt + Math.random() * 200));
+    }
+    console.error(
+      `[Paddle Webhook] iade sonrası paket kapatılamadı (${args.eventId}):`,
+      lastError?.message,
+    );
+  } catch (e) {
+    console.error("[Paddle Webhook] iade sonrası paket kapatma hatası:", e);
   }
 }
 
