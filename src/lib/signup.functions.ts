@@ -351,6 +351,12 @@ export const verifyEmailSignup = createServerFn({ method: "POST" })
       ipHash: await requestIpHash(),
       source: "email_signup",
     });
+    // Anlaşmalı ortağın koduyla gelen yeni hesaba söz verilen deneme kredisi
+    // (ör. 3 bulucu kredisi). Mükerrer cihaz/IP engellendiyse uygulanmaz.
+    if (!creditsBlocked) {
+      const { grantPartnerTrialCredits } = await import("@/lib/affiliate-trial.server");
+      await grantPartnerTrialCredits(supabaseAdmin, { userId: user.id });
+    }
     return { ok: true as const, creditsBlocked };
   });
 

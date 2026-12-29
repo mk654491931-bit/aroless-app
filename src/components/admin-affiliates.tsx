@@ -21,6 +21,7 @@ import {
   adminExportAffiliatePayoutCsv,
   adminListAffiliatePayouts,
   adminMarkAffiliatePaid,
+  adminSetAffiliateTerms,
   adminSetAffiliateStatus,
   adminUpdateAffiliatePayout,
   designateAdminAffiliate,
@@ -30,6 +31,7 @@ import {
 import {
   AFFILIATE_CODE_DISCOUNT_PCT,
   DEFAULT_COMMISSION_RATE_PCT,
+  DEFAULT_PAYOUT_HOLD_DAYS,
   MIN_PAYOUT_CENTS,
   isValidAffiliateCode,
   type PayoutMethod,
@@ -286,11 +288,12 @@ export function AdminAffiliates() {
           <b className="text-foreground">{money(totalPending)}</b>
         </span>
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <Banknote size={13} /> Ödeme eşiği:
+          <Banknote size={13} /> Ödeme eşiği (varsayılan):
           <b className="text-foreground">{money(MIN_PAYOUT_CENTS)}</b>
         </span>
         <span className="text-muted-foreground">
-          Ödenebilir bakiye eşiği geçtiğinde Wise/IBAN ile ödeyip “Ödendi işaretle”ye bas.
+          Eşik ve bekleme süresi affiliate başına değişebilir (satırdaki“Şartlar”). Ödenebilir
+          bakiye hazır olduğunda Wise/IBAN ile ödeyip “Ödendi işaretle”ye bas.
         </span>
         <button
           type="button"
@@ -576,6 +579,48 @@ function FragmentRow({
   const { t, i18n } = useTranslation();
   // Eski/eksik kayıtlarda alan bulunmayabilir; erişimden önce normalize edilir.
   const missing = row.payout_missing ?? [];
+  const rowHoldDays = row.payout_hold_days ?? DEFAULT_PAYOUT_HOLD_DAYS;
+  const rowMinCents = row.min_payout_cents ?? MIN_PAYOUT_CENTS;
+
+  // ORTAK ŞARTLARI — oran, bekleme, eşik, deneme kredisi (yalnız bu satır).
+  const qcTerms = useQueryClient();
+  const setTermsFn = useServerFn(adminSetAffiliateTerms);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [rateDraft, setRateDraft] = useState(
+    String(row.commission_rate_pct ?? DEFAULT_COMMISSION_RATE_PCT),
+  );
+  const [holdDraft, setHoldDraft] = useState(String(rowHoldDays));
+  const [minDraft, setMinDraft] = useState(String(rowMinCents / 100));
+  const [trialDraft, setTrialDraft] = useState(
+    row.signup_finder_credits ? String(row.signup_finder_credits) : "",
+  );
+  // Kodun kayıt linki — kod verildikten sonra da tek tıkla kopyalanır.
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  const copyCodeLink = async (code: string) => {
+    const origin = typeof window === "undefined" ? "" : window.location.origin;
+    await navigator.clipboard.writeText(`${origin}/auth?promo=${encodeURIComponent(code)}`);
+    setCopiedLink(code);
+    toast.success(`${code} kayıt linki kopyalandı`);
+    setTimeout(() => setCopiedLink((c) => (c === code ? null : c)), 1600);
+  };
+  const saveTerms = useMutation({
+    mutationFn: () =>
+      setTermsFn({
+        data: {
+          userId: row.user_id,
+          ratePct: Number(rateDraft),
+          holdDays: Number(holdDraft),
+          minPayoutCents: Math.max(0, Math.round(Number(minDraft) * 100)),
+          signupFinderCredits: trialDraft.trim() ? Number(trialDraft) : null,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Ortak şartları kaydedildi");
+      setTermsOpen(false);
+      qcTerms.invalidateQueries({ queryKey: ["admin-affiliate-payouts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   return (
     <>
       <tr className="border-t border-white/5 hover:bg-white/[0.02]">
@@ -587,17 +632,30 @@ function FragmentRow({
             {badge.label}
           </span>
         </td>
-        <td className="px-5 py-3 text-right">%{row.commission_rate_pct}</td>
+        <td className="px-5 py-3 text-right">
+          <div>%{row.commission_rate_pct}</div>
+          <div className="text-[10px] text-muted-foreground">
+            {rowHoldDays} gün · {rowMinCents > 0 ? money(rowMinCents) : "eşik yok"} ·{" "}
+            {row.signup_finder_credits ? `${row.signup_finder_credits} kredi` : "2 kredi"}
+          </div>
+        </td>
         <td className="px-5 py-3">
           {row.promo_codes.length > 0 ? (
-            <span className="inline-flex flex-wrap gap-1">
+            <span className="inline-flex flex-wrap items-center gap-1">
               {row.promo_codes.map((c) => (
-                <code
-                  key={c}
-                  className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[11px]"
-                >
-                  {c}
-                </code>
+                <span key={c} className="inline-flex items-center gap-1">
+                  <code className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[11px]">
+                    {c}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => copyCodeLink(c)}
+                    title={`/auth?promo=${c} — kayıt linkini kopyala`}
+                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                  >
+                    {copiedLink === c ? <Check size={10} /> : <Copy size={10} />} Linki kopyala
+                  </button>
+                </span>
               ))}
             </span>
           ) : (
@@ -704,17 +762,35 @@ function FragmentRow({
                 <>
                   <ShieldCheck size={13} />
                   <span>
-                    Ödemeye hazır: <b>ödenebilir</b> {money(row.payable_cents)} eşiği (
-                    {money(MIN_PAYOUT_CENTS)}) geçti. Wise/IBAN ile gönderdikten sonra işaretle.
+                    Ödemeye hazır: <b>ödenebilir</b> {money(row.payable_cents)}
+                    {rowMinCents > 0 ? (
+                      <> eşiği ({money(rowMinCents)}) geçti.</>
+                    ) : (
+                      <>
+                        {" "}
+                        ve {rowHoldDays} günlük bekleme doldu.
+                      </>
+                    )}{" "}
+                    Wise/IBAN ile gönderdikten sonra işaretle.
                   </span>
                 </>
               ) : !row.eligible ? (
                 <>
                   <Banknote size={13} />
                   <span>
-                    Ödeme eşiği <b className="text-foreground">{money(MIN_PAYOUT_CENTS)}</b>:
-                    ödenebilir bakiye {money(row.payable_cents)} —{" "}
-                    <b className="text-foreground">{money(row.remaining_cents)}</b> daha birikmeli.
+                    {rowMinCents > 0 ? (
+                      <>
+                        Ödeme eşiği <b className="text-foreground">{money(rowMinCents)}</b>:
+                        ödenebilir bakiye {money(row.payable_cents)} —{" "}
+                        <b className="text-foreground">{money(row.remaining_cents)}</b> daha
+                        birikmeli.
+                      </>
+                    ) : (
+                      <>
+                        Eşik yok: {rowHoldDays} günlük bekleme süresi dolunca ödenebilir olur
+                        (şu an beklemede {money(row.held_cents)}).
+                      </>
+                    )}
                   </span>
                 </>
               ) : (
@@ -736,8 +812,9 @@ function FragmentRow({
                 {row.payable_count ?? 0} işlem)
               </span>
               <span>
-                Beklemede (30 gün): <b className="text-foreground">{money(row.held_cents)}</b> (
-                {row.held_count ?? 0} işlem)
+                Beklemede ({rowHoldDays} gün):{" "}
+                <b className="text-foreground">{money(row.held_cents)}</b> ({row.held_count ?? 0}{" "}
+                işlem)
               </span>
               <span>
                 Komisyon penceresi: her müşteri için{" "}
@@ -845,6 +922,112 @@ function FragmentRow({
                   className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
               </label>
+            </div>
+
+            {/* ORTAK ŞARTLARI — bu affiliate'e özel oran / bekleme / eşik / deneme kredisi */}
+            <div className="mb-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span>
+                  Oran: <b className="text-foreground">%{row.commission_rate_pct}</b>
+                </span>
+                <span>
+                  Bekleme: <b className="text-foreground">{rowHoldDays} gün</b>
+                </span>
+                <span>
+                  Eşik:{" "}
+                  <b className="text-foreground">
+                    {rowMinCents > 0 ? money(rowMinCents) : "yok"}
+                  </b>
+                </span>
+                <span>
+                  Deneme kredisi:{" "}
+                  <b className="text-foreground">
+                    {row.signup_finder_credits
+                      ? `${row.signup_finder_credits} bulucu kredisi`
+                      : "standart (2)"}
+                  </b>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTermsOpen((v) => !v)}
+                  className="ml-auto rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs hover:bg-white/10"
+                >
+                  {termsOpen ? "Kapat" : "Şartları düzenle"}
+                </button>
+              </div>
+              {termsOpen && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="text-xs">
+                    <span className="mb-1 block text-muted-foreground">Komisyon oranı %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={rateDraft}
+                      onChange={(e) => setRateDraft(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
+                    />
+                  </label>
+                  <label className="text-xs">
+                    <span className="mb-1 block text-muted-foreground">
+                      Bekleme (gün; varsayılan 30)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={90}
+                      value={holdDraft}
+                      onChange={(e) => setHoldDraft(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
+                    />
+                  </label>
+                  <label className="text-xs">
+                    <span className="mb-1 block text-muted-foreground">
+                      Ödeme eşiği $ (0 = eşik yok)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={minDraft}
+                      onChange={(e) => setMinDraft(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
+                    />
+                  </label>
+                  <label className="text-xs">
+                    <span className="mb-1 block text-muted-foreground">
+                      Deneme kredisi (bulucu; boş = 2)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={trialDraft}
+                      onChange={(e) => setTrialDraft(e.target.value)}
+                      placeholder="2"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
+                    />
+                  </label>
+                  <div className="sm:col-span-2 lg:col-span-4">
+                    <button
+                      type="button"
+                      onClick={() => saveTerms.mutate()}
+                      disabled={saveTerms.isPending}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {saveTerms.isPending ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Check size={13} />
+                      )}
+                      Ortak şartlarını kaydet
+                    </button>
+                    <span className="ml-2 text-[11px] text-muted-foreground">
+                      Yalnız bu affiliate'i etkiler; diğerleri varsayılan şartlarda kalır.
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">

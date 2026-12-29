@@ -23,7 +23,11 @@ import {
   type AffiliateSummary,
 } from "@/lib/affiliate.functions";
 import { AffiliatePayoutHistory } from "@/components/affiliate-payout-history";
-import { DEFAULT_COMMISSION_RATE_PCT, type PayoutMethod } from "@/lib/affiliate";
+import {
+  DEFAULT_COMMISSION_RATE_PCT,
+  MIN_PAYOUT_CENTS,
+  type PayoutMethod,
+} from "@/lib/affiliate";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   pending: {
@@ -122,6 +126,11 @@ export function AffiliatePanel() {
   });
 
   const data: AffiliateSummary | undefined = q.data;
+  // Affiliate'e özel şartlar (yoksa program varsayılanı: 30 gün / $75).
+  const holdDays = data?.payout_hold_days ?? 30;
+  const minPayoutCents = Number.isFinite(data?.min_payout_cents)
+    ? Math.max(0, Math.floor(data?.min_payout_cents as number))
+    : MIN_PAYOUT_CENTS;
   // Ödeme bloğu eski/eksik yanıtlarda bulunmayabilir; tek yerde normalize edilir.
   const payout = data?.payout ?? null;
   // Paylaşılacak link İKİ FARKLI PROGRAMDIR ve karıştırılmamalıdır:
@@ -533,7 +542,7 @@ export function AffiliatePanel() {
                 <p className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-muted-foreground">
                   <CalendarClock size={12} className="mr-1 inline align-[-2px]" />
                   Beklemedeki komisyonlar iade/chargeback riski kapanana kadar (her komisyon için{" "}
-                  <b className="text-foreground">30 gün</b>) ödenmez.
+                  <b className="text-foreground">{holdDays} gün</b>) ödenmez.
                   {data?.next_unlock_at ? (
                     <>
                       {" "}
@@ -564,7 +573,7 @@ export function AffiliatePanel() {
                 </p>
               )}
 
-              {/* ÖDEME EŞİĞİ NOTU — ödemeler birikmiş kazanç $75'i geçince yapılır. */}
+              {/* ÖDEME ŞARTLARI — affiliate'e özel eşik ve bekleme süresi. */}
               <div
                 className={`mt-3 flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs ${
                   data?.payout_eligible
@@ -576,20 +585,33 @@ export function AffiliatePanel() {
                   <>
                     <BadgeCheck size={13} />
                     <span>
-                      <b>Ödemeye hazır.</b> Ödenebilir kazancın {money(data?.min_payout_cents)}{" "}
-                      eşiğini geçti; ödemen admin tarafından <b>Wise</b> veya <b>IBAN</b> ile
-                      yapılır.
+                      <b>Ödemeye hazır.</b>{" "}
+                      {minPayoutCents > 0 ? (
+                        <>Ödenebilir kazancın {money(minPayoutCents)} eşiğini geçti; </>
+                      ) : (
+                        <>{holdDays} günlük bekleme süresi doldu; </>
+                      )}
+                      ödemen admin tarafından <b>Wise</b> veya <b>IBAN</b> ile yapılır.
                     </span>
                   </>
                 ) : (
                   <>
                     <CalendarClock size={13} />
                     <span>
-                      Ödeme eşiği <b className="text-foreground">{money(data?.min_payout_cents)}</b>
-                      : ödenebilir kazancın{" "}
-                      <b className="text-foreground">{money(data?.payout_remaining_cents)}</b> daha
-                      biriktiğinde ödeme yapılır (beklemedeki tutar da toplama girer, süresi
-                      dolunca). Bakiye devreder.
+                      {minPayoutCents > 0 ? (
+                        <>
+                          Ödeme eşiği{" "}
+                          <b className="text-foreground">{money(minPayoutCents)}</b>: ödenebilir
+                          kazancın{" "}
+                          <b className="text-foreground">{money(data?.payout_remaining_cents)}</b>{" "}
+                          daha biriktiğinde ödeme yapılır (beklemedeki tutar da toplama girer,
+                          süresi dolunca). Bakiye devreder.
+                        </>
+                      ) : (
+                        <>
+                          Eşik yok: bekleme süresi ({holdDays} gün) dolan komisyonlar ödenebilir olur.
+                        </>
+                      )}
                     </span>
                   </>
                 )}
@@ -620,6 +642,23 @@ export function AffiliatePanel() {
                         maximumFractionDigits: 2,
                       })}`}
                     />
+                  </div>
+
+                  {/* PAYINA DÜŞEN — ciro × komisyon oranı (ör. %10). */}
+                  <div className="mt-3 rounded-lg border border-profit/30 bg-profit/10 px-3 py-2 text-xs">
+                    Komisyon payın (ciro × %{data?.commission_rate_pct ?? DEFAULT_COMMISSION_RATE_PCT}):{" "}
+                    <b className="text-base text-profit">
+                      {money(
+                        Math.round(
+                          (promoQ.data.revenue_cents *
+                            (data?.commission_rate_pct ?? DEFAULT_COMMISSION_RATE_PCT)) /
+                            100,
+                        ),
+                      )}
+                    </b>
+                    <span className="block text-[10px] text-muted-foreground">
+                      Her ödemede iade/chargeback düşülür; bir müşteri için en fazla 12 ay.
+                    </span>
                   </div>
 
                   {promoQ.data.by_tier.length > 0 && (

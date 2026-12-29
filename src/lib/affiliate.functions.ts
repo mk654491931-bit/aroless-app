@@ -4,11 +4,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   COMMISSION_MAX_MONTHS,
   DEFAULT_COMMISSION_RATE_PCT,
+  DEFAULT_PAYOUT_HOLD_DAYS,
   MIN_PAYOUT_CENTS,
   isAffiliateStatus,
   isCommissionStatus,
   isPayoutMethod,
   payoutEligibility,
+  resolveMinPayoutCents,
+  resolvePayoutHoldDays,
+  resolveSignupFinderCredits,
   type AffiliateStatus,
   type CommissionStatus,
   type PayoutMethod,
@@ -19,7 +23,6 @@ import {
   isValidIban,
   maskIban,
   nextPayoutUnlockAt,
-  PAYOUT_HOLD_DAYS,
   payoutProfileState,
   payoutRunSummary,
   splitCommissionsByHold,
@@ -102,8 +105,10 @@ export type AffiliateSummary = {
    * o kadar; 12 ay dolunca yeni komisyon doğmaz.
    */
   commission_max_months: number;
-  /** Ödeme eşiği (varsayılan $75). */
+  /** Ödeme eşiği (varsayılan $75; affiliate bazlı değişebilir; 0 = eşik yok). */
   min_payout_cents: number;
+  /** Ödeme öncesi bekleme süresi (gün; varsayılan 30). */
+  payout_hold_days: number;
   /** ÖDENEBİLİR birikim >= eşik mi? (ödemeye hazır) */
   payout_eligible: boolean;
   /** Eşiğe kalan tutar (ödenebilir bakiyeye göre). */
@@ -160,16 +165,21 @@ export const getMyAffiliateStatus = createServerFn({ method: "GET" })
     const uid = context.userId;
     const { client, isServiceRole } = await adminOrUserClient(context);
 
-    const [affiliateRes, profileRes, commissionsRes, ownedCodeRes, totals, historyRes] =
-      await Promise.all([
-        client
-          .from("affiliates")
-          .select(
-            "user_id, status, commission_rate_pct, verified_by, verified_at, created_at, " +
-              "payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id",
-          )
-          .eq("user_id", uid)
-          .maybeSingle(),
+    // Affiliate satırı ÖNCE okunur: bekleme süresi (gün) toplam hesabında da gerekir.
+    const affiliateRes = await client
+      .from("affiliates")
+      .select(
+        "user_id, status, commission_rate_pct, verified_by, verified_at, created_at, " +
+          "payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id, " +
+          "payout_hold_days, min_payout_cents",
+      )
+      .eq("user_id", uid)
+      .maybeSingle();
+    const holdDays = resolvePayoutHoldDays(
+      (affiliateRes.data as Record<string, unknown> | null)?.["payout_hold_days"],
+    );
+
+    const [profileRes, commissionsRes, ownedCodeRes, totals, historyRes] = await Promise.all([
         client.from("profiles").select("referral_code").eq("id", uid).maybeSingle(),
         client
           .from("affiliate_commissions")
@@ -184,7 +194,7 @@ export const getMyAffiliateStatus = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
-        readAffiliateTotals(client, isServiceRole, uid),
+        readAffiliateTotals(client, isServiceRole, uid, holdDays),
         // Ödeme GEÇMİŞİ: partiyi tanımlayan alanlar (`payout_ref`, `paid_at`,
         // `paid_method`) yalnız `paid` satırlarda dolu olur. Sınırlı okunur ve
         // sınıra takılırsa `truncated` ile DÜRÜSTÇE bildirilir.
@@ -203,11 +213,16 @@ export const getMyAffiliateStatus = createServerFn({ method: "GET" })
       truncated: (historyRes.data?.length ?? 0) >= PAYOUT_HISTORY_LIMIT,
     });
 
+    // Affiliate'in KENDİ şartları: bekleme süresi ve ödeme eşiği satırdan okunur
+    // (yoksa program varsayılanı: 30 gün / $75).
+    const rowRaw = (row ?? {}) as unknown as Record<string, unknown>;
+    const minPayoutCents = resolveMinPayoutCents(rowRaw["min_payout_cents"]);
+
     const pendingCents = totals.pendingCents;
     const paidCents = totals.paidCents;
     // EŞİK ÖDENEBİLİR bakiyeye göre değerlendirilir: bekleme süresindeki para
     // ödenemez, dolayısıyla "hazır" göstergesi yanıltıcı olmamalıdır.
-    const eligibility = payoutEligibility(totals.payableCents);
+    const eligibility = payoutEligibility(totals.payableCents, minPayoutCents);
     const ownedCode = (ownedCodeRes.data as { code?: string | null } | null)?.code ?? null;
 
     const payoutRow = (row ?? {}) as unknown as Record<string, unknown>;
@@ -219,10 +234,13 @@ export const getMyAffiliateStatus = createServerFn({ method: "GET" })
       taxId: (payoutRow["payout_tax_id"] as string | null) ?? null,
     };
     const payoutState = payoutProfileState(profileInput);
-    const nextUnlockAt = nextPayoutUnlockAt({
-      oldestHeldAt: totals.oldestHeldAt,
-      heldCents: totals.heldCents,
-    });
+    const nextUnlockAt = nextPayoutUnlockAt(
+      {
+        oldestHeldAt: totals.oldestHeldAt,
+        heldCents: totals.heldCents,
+      },
+      { holdMs: holdDays * 24 * 60 * 60 * 1000 },
+    );
 
     return {
       applied: !!row,
@@ -238,7 +256,8 @@ export const getMyAffiliateStatus = createServerFn({ method: "GET" })
       next_unlock_at: nextUnlockAt,
       paid_cents: paidCents,
       commission_max_months: COMMISSION_MAX_MONTHS,
-      min_payout_cents: MIN_PAYOUT_CENTS,
+      min_payout_cents: minPayoutCents,
+      payout_hold_days: holdDays,
       payout_eligible: eligibility.eligible,
       payout_remaining_cents: eligibility.remainingCents,
       payout: {
@@ -314,6 +333,7 @@ async function readAffiliateTotals(
   client: any,
   isServiceRole: boolean,
   uid: string,
+  holdDays: number = DEFAULT_PAYOUT_HOLD_DAYS,
 ): Promise<AffiliateTotals> {
   if (isServiceRole) {
     const { data, error } = await client.rpc("affiliate_payout_summary");
@@ -366,8 +386,9 @@ async function readAffiliateTotals(
     }
   }
 
-  // Bekleme süresi ayrımı TEK kural dosyasından gelir (SQL ile aynı 30 gün).
-  const split = splitCommissionsByHold(collected);
+  // Bekleme süresi ayrımı affiliate'in kendi gün sayısıyla hesaplanır
+  // (varsayılan 30; SQL özeti ile aynı kural).
+  const split = splitCommissionsByHold(collected, { holdMs: holdDays * 24 * 60 * 60 * 1000 });
   return {
     pendingCents: split.payableCents + split.heldCents,
     payableCents: split.payableCents,
@@ -422,7 +443,7 @@ export const getMyAffiliateBadge = createServerFn({ method: "GET" })
 
     const { data: row } = await client
       .from("affiliates")
-      .select("status")
+      .select("status, payout_hold_days, min_payout_cents")
       .eq("user_id", uid)
       .maybeSingle();
 
@@ -443,8 +464,11 @@ export const getMyAffiliateBadge = createServerFn({ method: "GET" })
       };
     }
 
-    const totals = await readAffiliateTotals(client, isServiceRole, uid);
-    const eligibility = payoutEligibility(totals.payableCents);
+    const badgeRow = (row ?? {}) as Record<string, unknown>;
+    const holdDays = resolvePayoutHoldDays(badgeRow["payout_hold_days"]);
+    const minPayoutCents = resolveMinPayoutCents(badgeRow["min_payout_cents"]);
+    const totals = await readAffiliateTotals(client, isServiceRole, uid, holdDays);
+    const eligibility = payoutEligibility(totals.payableCents, minPayoutCents);
     return {
       is_affiliate: true,
       status: normalized,
@@ -453,7 +477,7 @@ export const getMyAffiliateBadge = createServerFn({ method: "GET" })
       paid_cents: totals.paidCents,
       eligible: eligibility.eligible,
       remaining_cents: eligibility.remainingCents,
-      min_payout_cents: MIN_PAYOUT_CENTS,
+      min_payout_cents: minPayoutCents,
     };
   });
 
@@ -1042,6 +1066,12 @@ export type AdminAffiliatePayout = {
   remaining_cents: number;
   /** Affiliate'e bağlı promo kodları. */
   promo_codes: string[];
+  /** Bu affiliate için ödeme bekleme süresi (gün). */
+  payout_hold_days: number;
+  /** Bu affiliate için ödeme eşiği (cent; 0 = eşik yok). */
+  min_payout_cents: number;
+  /** Bu affiliate kodunun getirdiği hesaba verilecek bulucu kredisi (null = standart 2). */
+  signup_finder_credits: number | null;
 };
 
 /**
@@ -1061,7 +1091,8 @@ export const adminListAffiliatePayouts = createServerFn({ method: "GET" })
         .select(
           "user_id, status, commission_rate_pct, payout_method, payout_note, " +
             "payout_account_holder, payout_iban, payout_wise_email, payout_tax_id, " +
-            "audience, channels, social_handle, terms_accepted_at",
+            "audience, channels, social_handle, terms_accepted_at, " +
+            "payout_hold_days, min_payout_cents, signup_finder_credits",
         )
         .order("created_at", { ascending: false })
         .limit(500),
@@ -1121,8 +1152,9 @@ export const adminListAffiliatePayouts = createServerFn({ method: "GET" })
         const pending = num("pending_cents");
         const payable = summaryHasHold ? num("payable_cents") : 0;
         const held = summaryHasHold ? num("held_cents") : pending;
+        const minCents = resolveMinPayoutCents(a["min_payout_cents"]);
         // Eşik ÖDENEBİLİR bakiyeye göre (beklemedeki para ödenemez).
-        const eligibility = payoutEligibility(payable);
+        const eligibility = payoutEligibility(payable, minCents);
 
         const payoutInput: PayoutProfile = {
           method: (a["payout_method"] as string | null) ?? null,
@@ -1164,6 +1196,9 @@ export const adminListAffiliatePayouts = createServerFn({ method: "GET" })
           eligible: eligibility.eligible,
           remaining_cents: eligibility.remainingCents,
           promo_codes: codesByAffiliate.get(a.user_id) ?? [],
+          payout_hold_days: resolvePayoutHoldDays(a["payout_hold_days"]),
+          min_payout_cents: minCents,
+          signup_finder_credits: resolveSignupFinderCredits(a["signup_finder_credits"]),
         };
       })
       .sort((x, y) => y.payable_cents - x.payable_cents || y.pending_cents - x.pending_cents);
@@ -1191,7 +1226,7 @@ export const adminAffiliateCodeReport = createServerFn({ method: "GET" })
         .from("affiliates")
         .select(
           "user_id, status, commission_rate_pct, payout_method, payout_account_holder, " +
-            "payout_iban, payout_wise_email, payout_tax_id",
+            "payout_iban, payout_wise_email, payout_tax_id, min_payout_cents",
         )
         .limit(500),
       supabaseAdmin.rpc("affiliate_payout_summary"),
@@ -1244,7 +1279,7 @@ export const adminAffiliateCodeReport = createServerFn({ method: "GET" })
       const count = (key: string) => Number(s[key] ?? 0);
       const pending = count("pending_cents");
       const payable = summaryHasHold ? count("payable_cents") : 0;
-      const eligibility = payoutEligibility(payable);
+      const eligibility = payoutEligibility(payable, resolveMinPayoutCents(a["min_payout_cents"]));
       const payoutState = payoutProfileState({
         method: (a["payout_method"] as string | null) ?? null,
         accountHolder: (a["payout_account_holder"] as string | null) ?? null,
@@ -1312,7 +1347,7 @@ export const adminExportAffiliatePayoutCsv = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("affiliates")
         .select(
-          "user_id, payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id",
+          "user_id, payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id, min_payout_cents",
         )
         .order("created_at", { ascending: false })
         .limit(500),
@@ -1376,6 +1411,7 @@ export const adminExportAffiliatePayoutCsv = createServerFn({ method: "GET" })
         payableCount: summaryHasHold ? num("payable_count") : 0,
         oldestPayableAt: (s["oldest_payable_at"] as string | null) ?? null,
         missing: payoutProfileState(profile).missing,
+        minPayoutCents: resolveMinPayoutCents(a["min_payout_cents"]),
       };
     });
 
@@ -1420,19 +1456,20 @@ export const adminMarkAffiliatePaid = createServerFn({ method: "POST" })
       const { data: affiliateRow, error: readError } = await supabaseAdmin
         .from("affiliates")
         .select(
-          "payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id",
+          "payout_method, payout_account_holder, payout_iban, payout_wise_email, payout_tax_id, payout_hold_days, min_payout_cents",
         )
         .eq("user_id", data.userId)
         .maybeSingle();
       if (readError) throw new Error(readError.message);
       if (!affiliateRow) throw forbidden();
+      const affiliateRowRaw = affiliateRow as unknown as Record<string, unknown>;
 
       const payoutState = payoutProfileState({
-        method: (affiliateRow.payout_method as string | null) ?? data.method,
-        accountHolder: (affiliateRow.payout_account_holder as string | null) ?? null,
-        iban: (affiliateRow.payout_iban as string | null) ?? null,
-        wiseEmail: (affiliateRow.payout_wise_email as string | null) ?? null,
-        taxId: (affiliateRow.payout_tax_id as string | null) ?? null,
+        method: (affiliateRowRaw["payout_method"] as string | null) ?? data.method,
+        accountHolder: (affiliateRowRaw["payout_account_holder"] as string | null) ?? null,
+        iban: (affiliateRowRaw["payout_iban"] as string | null) ?? null,
+        wiseEmail: (affiliateRowRaw["payout_wise_email"] as string | null) ?? null,
+        taxId: (affiliateRowRaw["payout_tax_id"] as string | null) ?? null,
       });
       if (!payoutState.ready) {
         const missingError = new Error(
@@ -1457,11 +1494,13 @@ export const adminMarkAffiliatePaid = createServerFn({ method: "POST" })
         _reference: reference,
       });
       if (error) {
+        const holdDays = resolvePayoutHoldDays(affiliateRowRaw["payout_hold_days"]);
+        const minCents = resolveMinPayoutCents(affiliateRowRaw["min_payout_cents"]);
         if (/hold_not_elapsed/i.test(error.message)) {
-          // Toplam birikim yeterli ama komisyonlar henüz 30 günlük bekleme
+          // Toplam birikim yeterli ama komisyonlar bu affiliate'in bekleme
           // süresini doldurmadı: iade riski kapanmadan ödeme yapılmaz.
           const err = new Error(
-            `Bekleme süresi dolmadı: komisyonlar ödemeden önce ${PAYOUT_HOLD_DAYS} gün bekler. ` +
+            `Bekleme süresi dolmadı: komisyonlar ödemeden önce ${holdDays} gün bekler. ` +
               `Panelde "beklemede" görünen tutar süresi dolunca ödenebilir olur.`,
           ) as Error & { statusCode: number };
           err.statusCode = 409;
@@ -1469,7 +1508,9 @@ export const adminMarkAffiliatePaid = createServerFn({ method: "POST" })
         }
         if (/below_threshold/i.test(error.message)) {
           const err = new Error(
-            `Ödeme eşiği: ödenebilir komisyon en az $${MIN_PAYOUT_CENTS / 100} olmalı.`,
+            minCents > 0
+              ? `Ödeme eşiği: ödenebilir komisyon en az $${minCents / 100} olmalı.`
+              : "Ödenebilir komisyon yok.",
           ) as Error & { statusCode: number };
           err.statusCode = 409;
           throw err;
@@ -1664,3 +1705,52 @@ export const adminUpdateAffiliatePayout = createServerFn({ method: "POST" })
       };
     },
   );
+
+/* ------------------------------------------------------------------ */
+/* Admin: affiliate ORTAK ŞARTLARI — oran, bekleme, eşik, deneme kredisi */
+/* ------------------------------------------------------------------ */
+
+const AffiliateTermsInput = z.object({
+  userId: z.string().uuid(),
+  /** Komisyon oranı (%). */
+  ratePct: z.number().int().min(0).max(100),
+  /** Ödeme öncesi bekleme (gün). */
+  holdDays: z.number().int().min(0).max(90),
+  /** Ödeme eşiği (cent). 0 = eşik yok. */
+  minPayoutCents: z.number().int().min(0).max(10_000_000),
+  /** Kodla gelen yeni hesaba verilecek bulucu kredisi. null = standart 2. */
+  signupFinderCredits: z.number().int().min(1).max(10).nullable(),
+});
+
+/**
+ * Admin: bir affiliate'in anlaşma şartlarını kaydeder.
+ * Program varsayılanları (30 gün / $75 / 2 kredi) başka affiliate'leri etkilemez.
+ */
+export const adminSetAffiliateTerms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: unknown) => AffiliateTermsInput.parse(i))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    await assertAdmin(context);
+    const { client: supabaseAdmin, isServiceRole } = await adminOrUserClient(context);
+    if (!isServiceRole) throw missingServiceRoleError();
+    const { error } = await supabaseAdmin
+      .from("affiliates")
+      .update({
+        commission_rate_pct: data.ratePct,
+        payout_hold_days: data.holdDays,
+        min_payout_cents: data.minPayoutCents,
+        signup_finder_credits: data.signupFinderCredits,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq("user_id", data.userId);
+    if (error) {
+      if (/column|schema cache/i.test(error.message)) {
+        throw badRequest(
+          "Ortak şartları bu kurulumda etkin değil (migration uygulanmamış).",
+          503,
+        );
+      }
+      throw new Error(error.message);
+    }
+    return { ok: true };
+  });

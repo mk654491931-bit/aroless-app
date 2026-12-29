@@ -73,6 +73,56 @@ export function commissionMonthsRemaining(
  */
 export const MIN_PAYOUT_CENTS = 7500; // $75.00
 
+/** Program varsayılanı: ödeme öncesi bekleme (gün). Affiliate bazlı değişebilir. */
+export const DEFAULT_PAYOUT_HOLD_DAYS = 30;
+
+/** Affiliate bazlı bekleme süresini güvenli aralığa çeker (0-90 gün). */
+export function resolvePayoutHoldDays(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_PAYOUT_HOLD_DAYS;
+  return Math.max(0, Math.min(90, Math.floor(n)));
+}
+
+/**
+ * Affiliate bazlı ödeme eşiği (cent). 0 = eşik yok.
+ * Geçersiz/eksik değer program varsayılanına ($75) döner.
+ */
+export function resolveMinPayoutCents(raw: unknown): number {
+  const n = Number(raw);
+  if (raw === null || raw === undefined || !Number.isFinite(n)) return MIN_PAYOUT_CENTS;
+  return Math.max(0, Math.floor(n));
+}
+
+/**
+ * Affiliate kodunun getirdiği yeni hesaba verilecek ürün bulucu kredisi.
+ * NULL / geçersiz = standart (handle_new_user: 2). 1-10 arası kabul edilir.
+ */
+export function resolveSignupFinderCredits(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1 || n > 10) return null;
+  return Math.floor(n);
+}
+
+/**
+ * ORTAK DENEME KREDİSİ — kayıt sırasında verilen standart 2 bulucu krediyi
+ * affiliate'in istediği sayıya yükseltir (ör. 3).
+ *
+ * YALNIZ standart hoş geldin kredisi duruyorsa (tam 2) uygulanır: mükerrer
+ * cihaz/IP yüzünden sıfırlanmış (0) ya da kredisi azalmış hesaba ek kredi
+ * verilmez. Hedef 2 veya altıysa değişiklik yoktur.
+ */
+export function partnerFinderCreditTarget(opts: {
+  currentFinderCredits: unknown;
+  desired: unknown;
+}): number | null {
+  const desired = resolveSignupFinderCredits(opts.desired);
+  if (desired === null || desired <= 2) return null;
+  const current = Number(opts.currentFinderCredits);
+  if (!Number.isFinite(current) || Math.floor(current) !== 2) return null;
+  return desired;
+}
+
 /** Ödeme yöntemi — nakit çıkışı manuel yapılır (Wise / IBAN / diğer). */
 export type PayoutMethod = "wise" | "iban" | "other";
 
@@ -93,14 +143,21 @@ export function isCommissionStatus(value: unknown): value is CommissionStatus {
  * Bir affiliate'in bekleyen bakiyesi ödenebilir mi? Eşiğin altındaysa kalan
  * tutarı da döner (panel "$23 daha birikince ödenir" diyebilsin diye).
  */
-export function payoutEligibility(pendingCents: number): {
+export function payoutEligibility(
+  pendingCents: number,
+  minPayoutCents: number = MIN_PAYOUT_CENTS,
+): {
   eligible: boolean;
   remainingCents: number;
 } {
   const pending = Number.isFinite(pendingCents) ? Math.max(0, Math.floor(pendingCents)) : 0;
+  const min = Number.isFinite(minPayoutCents)
+    ? Math.max(0, Math.floor(minPayoutCents))
+    : MIN_PAYOUT_CENTS;
   return {
-    eligible: pending >= MIN_PAYOUT_CENTS,
-    remainingCents: Math.max(0, MIN_PAYOUT_CENTS - pending),
+    // Eşik 0 ise ödenebilir bakiye > 0 olduğu anda ödenebilir.
+    eligible: min === 0 ? pending > 0 : pending >= min,
+    remainingCents: Math.max(0, min - pending),
   };
 }
 

@@ -254,6 +254,11 @@ export type PayoutRunRow = {
   oldestPayableAt: string | null;
   /** Eksik ödeme bilgisi varsa nedeni (CSV'de görünür). */
   missing?: string[];
+  /**
+   * Bu affiliate'in kendi ödeme eşiği (cent). Verilmezse genel eşik uygulanır.
+   * 0 = eşik yok (ödenebilir bakiye > 0 yeter).
+   */
+  minPayoutCents?: number;
 };
 
 /** CSV alanını güvenli biçimde kaçırır (virgül/tırnak/satır sonu). */
@@ -310,7 +315,12 @@ export function buildPayoutRunCsv(
   const lines: string[] = [PAYOUT_CSV_HEADER.join(",")];
 
   for (const row of rows) {
-    if (row.payableCount <= 0 || row.payableCents < min) continue;
+    if (row.payableCount <= 0) continue;
+    const rowMin = Number.isFinite(row.minPayoutCents)
+      ? Math.max(0, Math.floor(row.minPayoutCents as number))
+      : min;
+    if (rowMin > 0 && row.payableCents < rowMin) continue;
+    if (row.payableCents <= 0) continue;
     lines.push(
       [
         payoutReference(row.email, opts.generatedAt),
@@ -343,7 +353,11 @@ export function payoutRunSummary(
   let totalCents = 0;
   let blockedCount = 0;
   for (const row of rows) {
-    if (row.payableCount <= 0 || row.payableCents < min) continue;
+    if (row.payableCount <= 0 || row.payableCents <= 0) continue;
+    const rowMin = Number.isFinite(row.minPayoutCents)
+      ? Math.max(0, Math.floor(row.minPayoutCents as number))
+      : min;
+    if (rowMin > 0 && row.payableCents < rowMin) continue;
     affiliates += 1;
     totalCents += row.payableCents;
     if ((row.missing ?? []).length > 0) blockedCount += 1;
@@ -501,6 +515,8 @@ export function payoutStatusView(input: {
   payableCents: number;
   heldCents: number;
   minPayoutCents?: number;
+  /** Affiliate'in bekleme süresi (gün). Verilmezse 30. */
+  holdDays?: number;
   /** Affiliate'in ödeme bilgisi tam mı (IBAN/Wise + hesap sahibi). */
   profileReady: boolean;
   profileMissing?: readonly string[];
@@ -528,26 +544,40 @@ export function payoutStatusView(input: {
     };
   }
 
+  const holdDays = Number.isFinite(input.holdDays)
+    ? Math.max(0, Math.floor(input.holdDays as number))
+    : 30;
+
   // 2) Bekleme süresi: para var ama iade penceresi kapanmadı.
-  if (held > 0 && payable < min) {
+  //    Eşik 0 olsa bile bekleme süresi dolmadan para ödenmez.
+  if (held > 0 && (min <= 0 ? payable <= 0 : payable < min)) {
     const when = input.nextUnlockAt
       ? ` İlk tutar ${new Date(input.nextUnlockAt).toLocaleDateString()} tarihinde ödenebilir olur.`
       : "";
     return {
       state,
       label,
-      detail: `Beklemedeki ${(held / 100).toFixed(2)}$ iade penceresi (30 gün) kapanınca ödenir.${when}`,
+      detail: `Beklemedeki ${(held / 100).toFixed(2)}$ iade penceresi (${holdDays} gün) kapanınca ödenir.${when}`,
       blocker: "hold",
     };
   }
 
-  // 3) Eşik: ödenebilir bakiye $75'in altında — devreder.
-  if (payable < min) {
+  // 3) Eşik: ödenebilir bakiye eşiğin altında — devreder.
+  if (min > 0 && payable < min) {
     return {
       state,
       label,
       detail: `Ödeme eşiği ${(min / 100).toFixed(2)}$: ${((min - payable) / 100).toFixed(2)}$ daha birikince ödenir.`,
       blocker: "threshold",
+    };
+  }
+
+  if (payable <= 0) {
+    return {
+      state,
+      label,
+      detail: "Henüz ödenebilir komisyon yok; ilk komisyon bekleme süresi dolunca ödenebilir olur.",
+      blocker: "hold",
     };
   }
 

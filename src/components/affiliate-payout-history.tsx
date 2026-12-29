@@ -56,6 +56,7 @@ export function AffiliatePayoutHistory({
     payableCents,
     heldCents,
     minPayoutCents: summary.min_payout_cents,
+    holdDays: summary.payout_hold_days,
     profileReady: summary.payout?.ready === true,
     profileMissing: summary.payout?.missing ?? [],
     nextUnlockAt: summary.next_unlock_at ?? null,

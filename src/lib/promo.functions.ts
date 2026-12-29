@@ -250,8 +250,13 @@ export const claimPromoCode = createServerFn({ method: "POST" })
       return { ok: false, code: "self", reason: "Kendi affiliate kodunu kullanamazsın." };
     }
 
-    // Kod zaten bağlıysa yazım yok (idempotent başarı).
+    // Kod zaten bağlıysa yazım yok (idempotent başarı). Yine de ortak deneme
+    // kredisi (ör. 3 bulucu kredisi) henüz uygulanmadıysa burada uygulanır.
     if (decision.idempotent) {
+      if (affiliateId) {
+        const { grantPartnerTrialCredits } = await import("@/lib/affiliate-trial.server");
+        await grantPartnerTrialCredits(admin, { userId: context.userId, affiliateId });
+      }
       return {
         ok: true,
         code: "ok",
@@ -302,6 +307,12 @@ export const claimPromoCode = createServerFn({ method: "POST" })
       await releasePromoRedemption(admin, promoRow.id);
       console.warn("[promo] claim write failed", e);
       return { ok: false, code: "insert_failed", reason: "Kod kaydedilemedi, tekrar dene." };
+    }
+
+    // Anlaşmalı ortağın kodu bağlandıysa söz verilen deneme kredisini uygula.
+    if (affiliateId) {
+      const { grantPartnerTrialCredits } = await import("@/lib/affiliate-trial.server");
+      await grantPartnerTrialCredits(admin, { userId: context.userId, affiliateId });
     }
 
     return { ok: true, code: "ok", affiliate: !!affiliateId };

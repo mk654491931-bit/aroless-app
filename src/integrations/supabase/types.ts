@@ -73,6 +73,10 @@ export type Database = {
           channels: string | null;
           commission_rate_pct: number;
           created_at: string;
+          // 20261229120000_affiliate_partner_terms.sql — ortak şartları.
+          payout_hold_days: number;
+          min_payout_cents: number;
+          signup_finder_credits: number | null;
           payout_account_holder: string | null;
           payout_iban: string | null;
           payout_method: string | null;
@@ -98,6 +102,9 @@ export type Database = {
           payout_note?: string | null;
           payout_tax_id?: string | null;
           payout_wise_email?: string | null;
+          payout_hold_days?: number;
+          min_payout_cents?: number;
+          signup_finder_credits?: number | null;
           social_handle?: string | null;
           status?: string;
           terms_accepted_at?: string | null;
@@ -117,6 +124,9 @@ export type Database = {
           payout_note?: string | null;
           payout_tax_id?: string | null;
           payout_wise_email?: string | null;
+          payout_hold_days?: number;
+          min_payout_cents?: number;
+          signup_finder_credits?: number | null;
           social_handle?: string | null;
           status?: string;
           terms_accepted_at?: string | null;
