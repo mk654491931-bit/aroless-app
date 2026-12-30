@@ -360,6 +360,17 @@ export async function setAutoLanguage(lang: string | undefined | null) {
   restoreAll();
   dirty.clear();
   schedule();
+  // İlk yüklemede sayfa (kod bölme / gecikmeli render) sözlük geldikten sonra
+  // DOM'a yazabilir; ilk tarama sırasında observer kapalıyken eklenen düğümler
+  // kaçmasın diye kısa gecikmeli takip taramaları yap.
+  if (typeof window !== "undefined") {
+    window.setTimeout(() => {
+      if (currentLang === code) schedule();
+    }, 600);
+    window.setTimeout(() => {
+      if (currentLang === code) schedule();
+    }, 1800);
+  }
 }
 
 /** Translate a single runtime string (for toasts, document.title, etc.). */
