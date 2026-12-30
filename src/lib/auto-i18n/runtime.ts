@@ -8,7 +8,7 @@
  * on every DOM mutation so React re-renders stay translated.
  */
 
-import { extrasFor } from "./extras";
+import { extrasFor, LEGAL_COPY_EN } from "./extras";
 import { resolveNodeText } from "./resolve";
 
 export type AutoLang = "tr" | "en" | "es" | "de" | "fr" | "ar";
@@ -353,7 +353,7 @@ export async function setAutoLanguage(lang: string | undefined | null) {
   }
   if (token !== loadToken) return;
   currentLang = code;
-  dict = { ...next, ...extrasFor(code) };
+  dict = { ...(code === "tr" ? {} : LEGAL_COPY_EN), ...next, ...extrasFor(code) };
   ensureObserver();
   // Başlık ve meta'lar body yürüyüşünün dışında: ayrıca çevrilir.
   translateDocumentMetadata();

@@ -56,7 +56,6 @@ export function SettingsCluster({
   return (
     <div
       className={`relative flex items-center gap-1 ${className}`}
-      data-no-translate
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           setOpen(false);

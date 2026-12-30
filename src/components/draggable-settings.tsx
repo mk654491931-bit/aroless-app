@@ -148,7 +148,6 @@ export function DraggableSettingsBar({ children, anchor = "top-right" }: Props) 
       ref={boxRef}
       className="fixed z-50 max-w-[calc(100vw-16px)]"
       style={{ left: pos.x, top: pos.y }}
-      data-no-translate
     >
       <div
         role="toolbar"

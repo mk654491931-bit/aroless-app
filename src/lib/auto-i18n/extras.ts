@@ -1,6 +1,14 @@
 import { APP_COPY } from "./app-copy";
 import { APP_COPY_EXTRA } from "./app-copy-extra";
 import { PUBLIC_COPY, type PublicCopyLang } from "./public-copy";
+import { LIVE_COPY_A, type LiveCopyLang } from "./live-copy-a";
+import { LIVE_COPY_B } from "./live-copy-b";
+import { LIVE_COPY_C } from "./live-copy-c";
+import { LEGAL_COPY_EN_A } from "./legal-copy-en-a";
+import { LEGAL_COPY_EN_B } from "./legal-copy-en-b";
+
+/** Hukuki metinlerin İngilizce çevirileri; diğer dillerde eksikse bunlara düşülür. */
+export const LEGAL_COPY_EN: Record<string, string> = { ...LEGAL_COPY_EN_A, ...LEGAL_COPY_EN_B };
 
 /** Hand-maintained strings coming from shared UI primitives (shadcn). */
 export const EXTRAS: Record<string, Record<string, string>> = {
@@ -113,6 +121,13 @@ export function extrasFor(lang: string): Record<string, string> {
   for (const [src, map] of [...Object.entries(APP_COPY), ...Object.entries(APP_COPY_EXTRA)]) {
     const v = map[code as keyof typeof map];
     if (v) out[src] = v;
+  }
+  for (const [src, map] of [...Object.entries(LIVE_COPY_A), ...Object.entries(LIVE_COPY_B), ...Object.entries(LIVE_COPY_C)]) {
+    const v = map[code as LiveCopyLang];
+    if (v) out[src] = v;
+  }
+  if (code === "en") {
+    for (const [src, v] of Object.entries(LEGAL_COPY_EN)) out[src] = v;
   }
   return out;
 }
