@@ -4,6 +4,7 @@ import { PUBLIC_COPY, type PublicCopyLang } from "./public-copy";
 import { LIVE_COPY_A, type LiveCopyLang } from "./live-copy-a";
 import { LIVE_COPY_B } from "./live-copy-b";
 import { LIVE_COPY_C } from "./live-copy-c";
+import { LIVE_COPY_D } from "./live-copy-d";
 import { LEGAL_COPY_EN_A } from "./legal-copy-en-a";
 import { LEGAL_COPY_EN_B } from "./legal-copy-en-b";
 
@@ -122,7 +123,12 @@ export function extrasFor(lang: string): Record<string, string> {
     const v = map[code as keyof typeof map];
     if (v) out[src] = v;
   }
-  for (const [src, map] of [...Object.entries(LIVE_COPY_A), ...Object.entries(LIVE_COPY_B), ...Object.entries(LIVE_COPY_C)]) {
+  for (const [src, map] of [
+    ...Object.entries(LIVE_COPY_A),
+    ...Object.entries(LIVE_COPY_B),
+    ...Object.entries(LIVE_COPY_C),
+    ...Object.entries(LIVE_COPY_D),
+  ]) {
     const v = map[code as LiveCopyLang];
     if (v) out[src] = v;
   }

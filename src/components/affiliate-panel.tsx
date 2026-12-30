@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -47,6 +48,8 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 };
 
 export function AffiliatePanel() {
+  const { i18n } = useTranslation();
+  const locale = i18n.language || "tr";
   const qc = useQueryClient();
   const summaryFn = useServerFn(getMyAffiliateStatus);
   const promoFn = useServerFn(getMyPromoPerformance);
@@ -553,7 +556,7 @@ export function AffiliatePanel() {
                       {" "}
                       İlk tutar{" "}
                       <b className="text-foreground">
-                        {new Date(data.next_unlock_at).toLocaleDateString()}
+                        {new Date(data.next_unlock_at).toLocaleDateString(locale)}
                       </b>{" "}
                       tarihinde ödenebilir olur.
                     </>
@@ -686,7 +689,7 @@ export function AffiliatePanel() {
 
                   {promoQ.data.last_signup_at && (
                     <p className="mt-3 text-[11px] text-muted-foreground">
-                      Son kayıt: {new Date(promoQ.data.last_signup_at).toLocaleDateString()} · bu
+                      Son kayıt: {new Date(promoQ.data.last_signup_at).toLocaleDateString(locale)} · bu
                       bilgiler yalnızca senin koduna aittir.
                     </p>
                   )}

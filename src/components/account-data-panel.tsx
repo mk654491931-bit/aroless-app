@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -7,6 +8,8 @@ import { Download, ShieldAlert, Loader2, Activity } from "lucide-react";
 import { exportMyData, deleteMyAccount, listMyUsage } from "@/lib/account.functions";
 
 export function AccountDataPanel() {
+  const { i18n } = useTranslation();
+  const locale = i18n.language || "tr";
   const exportFn = useServerFn(exportMyData);
   const deleteFn = useServerFn(deleteMyAccount);
   const usageFn = useServerFn(listMyUsage);
@@ -61,7 +64,7 @@ export function AccountDataPanel() {
             >
               <span className="font-medium">{r.tool}</span>
               <span className="text-muted-foreground">
-                {new Date(r.created_at).toLocaleString()} · {r.credits} kredi
+                {new Date(r.created_at).toLocaleString(locale)} · {r.credits} kredi
                 {r.success ? "" : " · başarısız"}
               </span>
             </div>

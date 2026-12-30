@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -22,6 +23,8 @@ const STATUS: Record<string, string> = {
 };
 
 export function SupportPanel() {
+  const { i18n } = useTranslation();
+  const locale = i18n.language || "tr";
   const createFn = useServerFn(createTicket);
   const listFn = useServerFn(listMyTickets);
   const qc = useQueryClient();
@@ -122,7 +125,7 @@ export function SupportPanel() {
               {t.message}
             </div>
             <div className="mt-1 text-[11px] text-muted-foreground">
-              {new Date(t.created_at).toLocaleString()}
+              {new Date(t.created_at).toLocaleString(locale)}
             </div>
             {t.admin_note && (
               <div className="mt-2 rounded-lg bg-primary/10 p-2 text-xs">Yanıt: {t.admin_note}</div>

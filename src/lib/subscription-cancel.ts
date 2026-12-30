@@ -153,12 +153,12 @@ export function subscriptionCancelView(input: {
  * Tarihi okunur biçime çevirir. Geçersiz/boş değerde `null` döner — arayüz
  * uydurma bir tarih basmaz.
  */
-export function formatSubscriptionEnd(iso?: string | null): string | null {
+export function formatSubscriptionEnd(iso?: string | null, locale = "tr-TR"): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
   try {
-    return date.toLocaleDateString("tr-TR", {
+    return date.toLocaleDateString(locale, {
       day: "numeric",
       month: "long",
       year: "numeric",

@@ -61,7 +61,8 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language || "tr";
   const nav = useNavigate();
   const { user, loading } = useAuth();
   const qc = useQueryClient();
@@ -173,7 +174,7 @@ function SettingsPage() {
       }
       void qc.invalidateQueries({ queryKey: ["my-subscription"] });
       void qc.invalidateQueries({ queryKey: ["profile"] });
-      const end = formatSubscriptionEnd(res.periodEnd);
+      const end = formatSubscriptionEnd(res.periodEnd, locale);
       toast.success(
         end
           ? `Abonelik ${end} tarihinde sona erecek. Bu tarihten sonra tahsilat yapılmayacak.`
@@ -189,7 +190,7 @@ function SettingsPage() {
     cancelAtPeriodEnd: subQ.data?.cancelAtPeriodEnd,
     currentPeriodEnd: subQ.data?.currentPeriodEnd,
   });
-  const endLabel = formatSubscriptionEnd(subView.endsAt);
+  const endLabel = formatSubscriptionEnd(subView.endsAt, locale);
 
   if (loading || !user)
     return (

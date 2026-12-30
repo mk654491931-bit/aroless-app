@@ -289,7 +289,7 @@ export function getToolRunsServerSnapshot(): readonly ToolRun[] {
   return EMPTY_RUNS;
 }
 
-export function formatToolRunTime(iso: string, now = new Date()): string {
+export function formatToolRunTime(iso: string, now = new Date(), locale = "tr-TR"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   const diff = Math.max(0, now.getTime() - date.getTime());
@@ -297,7 +297,7 @@ export function formatToolRunTime(iso: string, now = new Date()): string {
   if (diff < minute) return "az önce";
   if (diff < 60 * minute) return `${Math.floor(diff / minute)} dk önce`;
   if (diff < 24 * 60 * minute) return `${Math.floor(diff / (60 * minute))} sa önce`;
-  return date.toLocaleDateString("tr-TR", {
+  return date.toLocaleDateString(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -10,6 +10,7 @@
 
 import { extrasFor, LEGAL_COPY_EN } from "./extras";
 import { resolveNodeText } from "./resolve";
+import { translatePattern } from "./live-patterns";
 
 export type AutoLang = "tr" | "en" | "es" | "de" | "fr" | "ar";
 
@@ -50,6 +51,10 @@ function translateSegment(part: string): string | null {
   const trimmed = part.trim();
   const direct = translateKey(trimmed);
   if (direct) return part.replace(trimmed, direct);
+  if (currentLang) {
+    const pattern = translatePattern(currentLang, trimmed);
+    if (pattern && pattern !== trimmed) return part.replace(trimmed, pattern);
+  }
   const m = trimmed.match(/^(.*?)[:：]\s*(\S.*)$/);
   if (m) {
     const head = translateKey(m[1]) ?? translateKey(`${m[1]}:`);

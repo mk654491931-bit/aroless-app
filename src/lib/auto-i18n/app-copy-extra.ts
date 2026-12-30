@@ -2608,13 +2608,6 @@ export const APP_COPY_EXTRA: Record<string, Copy> = {
     fr: "En attente (30 jours)",
     ar: "قيد الانتظار (30 يومًا)",
   },
-  "Beklemede (30 gün):": {
-    en: "Pending (30 days):",
-    es: "Pendiente (30 días):",
-    de: "Ausstehend (30 Tage):",
-    fr: "En attente (30 jours) :",
-    ar: "قيد الانتظار (30 يومًا):",
-  },
   "Birikmiş (ödenmemiş)": {
     en: "Accrued (unpaid)",
     es: "Acumulado (sin pagar)",
@@ -3347,12 +3340,12 @@ export const APP_COPY_EXTRA: Record<string, Copy> = {
     fr: "Payoutable (délai écoulé) :",
     ar: "قابل للدفع (انتهت فترة الاحتجاز):",
   },
-  "Ödenebilir bakiye eşiği geçtiğinde Wise/IBAN ile ödeyip “Ödendi işaretle”ye bas.": {
-    en: "Once the payable balance passes the threshold, pay via Wise/IBAN and press “Mark paid”.",
-    es: "Cuando el saldo pagadero supere el umbral, paga por Wise/IBAN y pulsa “Marcar pagado”.",
-    de: "Überschreitet der auszahlbare Saldo die Schwelle, per Wise/IBAN zahlen und „Als bezahlt markieren“ drücken.",
-    fr: "Quand le solde payoutable dépasse le seuil, payez via Wise/IBAN et cliquez sur « Marquer payé ».",
-    ar: "عند تجاوز الرصيد القابل للدفع الحد، ادفع عبر Wise/IBAN ثم اضغط «تعليم كمدفوع».",
+  "Eşik ve bekleme süresi affiliate başına değişebilir (satırdaki“Şartlar”). Ödenebilir bakiye hazır olduğunda Wise/IBAN ile ödeyip “Ödendi işaretle”ye bas.": {
+    en: "Threshold and holding period can differ per affiliate (“Terms” on the row). When the payable balance is ready, pay via Wise/IBAN and press “Mark paid”.",
+    es: "El umbral y el periodo de retención pueden variar por afiliado (“Condiciones” en la fila). Cuando el saldo pagadero esté listo, paga por Wise/IBAN y pulsa “Marcar pagado”.",
+    de: "Schwelle und Haltezeit können je Partner variieren („Bedingungen“ in der Zeile). Sobald der auszahlbare Saldo bereit ist, per Wise/IBAN zahlen und „Als bezahlt markieren“ drücken.",
+    fr: "Le seuil et le délai de rétention peuvent varier selon l'affilié (« Conditions » sur la ligne). Quand le solde payoutable est prêt, payez via Wise/IBAN et cliquez sur « Marquer payé ».",
+    ar: "قد يختلف الحد وفترة الاحتجاز حسب المسوّق («الشروط» في الصف). عند جاهزية الرصيد القابل للدفع، ادفع عبر Wise/IBAN ثم اضغط «تعليم كمدفوع».",
   },
   "Ödenebilir toplam": {
     en: "Total payable",

@@ -116,7 +116,7 @@ function initialsOf(email?: string | null): string {
   return head.slice(0, 2).toUpperCase();
 }
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, locale = "tr"): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60_000);
   if (mins < 1) return "şimdi";
@@ -125,7 +125,7 @@ function timeAgo(iso: string): string {
   if (hours < 24) return `${hours} sa önce`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days} gün önce`;
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
   });
@@ -145,7 +145,8 @@ function downloadTextFile(filename: string, content: string, type: string) {
 }
 
 function DashboardPage() {
-  useTranslation();
+  const { i18n } = useTranslation();
+  const locale = i18n.language || "tr";
   const nav = useNavigate();
   const { user, loading } = useAuth();
   const favFn = useServerFn(listFavorites);
@@ -207,13 +208,13 @@ function DashboardPage() {
       tier: planLabelFor(profile?.subscription_tier),
       email: profile?.email ?? null,
       memberSince: profile?.created_at
-        ? new Date(profile.created_at).toLocaleDateString(undefined, {
+        ? new Date(profile.created_at).toLocaleDateString(locale, {
             month: "long",
             year: "numeric",
           })
         : null,
     }),
-    [profile],
+    [profile, locale],
   );
 
   const collectionData = useMemo(() => {
@@ -232,7 +233,7 @@ function DashboardPage() {
       const d = new Date(now);
       d.setDate(now.getDate() - i);
       out.push({
-        date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+        date: d.toLocaleDateString(locale, { month: "short", day: "numeric" }),
         count: 0,
       });
     }
@@ -241,7 +242,7 @@ function DashboardPage() {
       if (diff >= 0 && diff <= 13) out[13 - diff].count++;
     }
     return out;
-  }, [analyses]);
+  }, [analyses, locale]);
 
   const topBar = useMemo(() => {
     const names: Record<string, number> = {};
@@ -486,7 +487,7 @@ function DashboardPage() {
                   </div>
                 </div>
                 <span className="whitespace-nowrap text-[10px] text-muted-foreground">
-                  {formatToolRunTime(run.ranAt)}
+                  {formatToolRunTime(run.ranAt, new Date(), locale)}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -767,7 +768,7 @@ function DashboardPage() {
                     </div>
                   </div>
                   <span className="whitespace-nowrap text-xs text-muted-foreground">
-                    {timeAgo(n.created_at)}
+                    {timeAgo(n.created_at, locale)}
                   </span>
                 </li>
               ))}
@@ -808,7 +809,7 @@ function DashboardPage() {
                       )}
                     </span>
                     <span className="whitespace-nowrap text-xs text-muted-foreground">
-                      {timeAgo(a.created_at)}
+                      {timeAgo(a.created_at, locale)}
                     </span>
                   </li>
                 );
