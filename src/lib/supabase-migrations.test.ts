@@ -224,6 +224,19 @@ describe("affiliate komisyon penceresi (max 12 ay)", () => {
   });
 });
 
+describe("promo_codes indirim kısıtı (affiliate kodu indirimsizdir)", () => {
+  it("etkin tanım discount_pct = 0'a izin verir", () => {
+    const defs = filenames
+      .map((name) => ({ name, sql: readMigration(name) }))
+      .filter((f) => f.sql.includes("ADD CONSTRAINT promo_codes_discount_range"));
+    const latest = defs[defs.length - 1];
+    expect(latest?.name).toBe("20261231120000_fix_promo_codes_discount_range.sql");
+    expect(latest!.sql).toMatch(/DROP CONSTRAINT IF EXISTS promo_codes_discount_range/);
+    expect(latest!.sql).toMatch(/CHECK \(discount_pct >= 0 AND discount_pct <= 100\)/);
+    expect(latest!.sql).toMatch(/ALTER COLUMN discount_pct SET DEFAULT 0/);
+  });
+});
+
 describe("Paddle iade — kredi mahsubu", () => {
   const refundDefs = filenames
     .map((name) => ({ name, sql: readMigration(name) }))

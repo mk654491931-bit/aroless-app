@@ -88,8 +88,16 @@ export const createPromoCode = createServerFn({ method: "POST" })
         "id, code, discount_pct, max_redemptions, times_redeemed, active, expires_at, created_at, affiliate_id",
       )
       .single();
-    if (error)
+    if (error) {
+      // Eski veritabanında kısıt hâlâ `discount_pct >= 1` ise 0 reddedilir.
+      // Ham Postgres hatası yerine operatöre ne çalıştıracağını söyle.
+      if (/promo_codes_discount_range/i.test(error.message)) {
+        throw new Error(
+          "Veritabanı kısıtı eski: promo_codes_discount_range. Supabase SQL Editor'da supabase/migrations/20261231120000_fix_promo_codes_discount_range.sql dosyasını çalıştır.",
+        );
+      }
       throw new Error(error.message.includes("duplicate") ? "Bu kod zaten var." : error.message);
+    }
     return row as PromoCodeRow;
   });
 

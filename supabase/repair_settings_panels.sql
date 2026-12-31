@@ -277,7 +277,7 @@ GRANT EXECUTE ON FUNCTION public.apply_for_affiliate() TO authenticated, service
 CREATE TABLE IF NOT EXISTS public.promo_codes (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code             text NOT NULL UNIQUE,
-  discount_pct     integer NOT NULL DEFAULT 10,
+  discount_pct     integer NOT NULL DEFAULT 0,
   max_redemptions  integer,
   times_redeemed   integer NOT NULL DEFAULT 0,
   active           boolean NOT NULL DEFAULT true,
@@ -285,8 +285,14 @@ CREATE TABLE IF NOT EXISTS public.promo_codes (
   created_by       uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT promo_codes_discount_range CHECK (discount_pct >= 1 AND discount_pct <= 100)
+  CONSTRAINT promo_codes_discount_range CHECK (discount_pct >= 0 AND discount_pct <= 100)
 );
+-- Eski kurulumlarda kısıt `discount_pct >= 1` kalmış olabilir. Affiliate
+-- kodları indirim taşımaz (`discount_pct = 0`); var olan tabloda da düzelt.
+ALTER TABLE public.promo_codes DROP CONSTRAINT IF EXISTS promo_codes_discount_range;
+ALTER TABLE public.promo_codes
+  ADD CONSTRAINT promo_codes_discount_range CHECK (discount_pct >= 0 AND discount_pct <= 100);
+ALTER TABLE public.promo_codes ALTER COLUMN discount_pct SET DEFAULT 0;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.promo_codes TO authenticated;
 GRANT ALL ON public.promo_codes TO service_role;
 ALTER TABLE public.promo_codes ENABLE ROW LEVEL SECURITY;
