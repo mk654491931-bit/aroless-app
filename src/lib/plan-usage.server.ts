@@ -461,14 +461,24 @@ export async function planUsageSnapshot(
   const { startIso, key } = monthRange(now);
   const client = db ?? serviceReadDb();
   let tier = "Free";
+  /** Ücretsiz planın gerçek jeton bakiyesi (Bulucu limiti = kullanılan + bakiye). */
+  let freeBalance: number | null = null;
   try {
     if (client) {
       const { data } = await client
         .from("profiles")
-        .select("subscription_tier")
+        .select("subscription_tier, credits, finder_credits")
         .eq("id", userId)
         .maybeSingle();
-      tier = (data as { subscription_tier?: string | null } | null)?.subscription_tier ?? "Free";
+      const profile = data as {
+        subscription_tier?: string | null;
+        credits?: number | null;
+        finder_credits?: number | null;
+      } | null;
+      tier = profile?.subscription_tier ?? "Free";
+      const credits = Math.max(0, Math.floor(Number(profile?.credits ?? 0) || 0));
+      const finder = Math.max(0, Math.floor(Number(profile?.finder_credits ?? 0) || 0));
+      freeBalance = credits + finder;
     } else {
       console.warn("[usage] profil okunamadı: okuma istemcisi yok, Free varsayıldı");
     }
@@ -490,7 +500,7 @@ export async function planUsageSnapshot(
     period: key,
     since: startIso,
     measured: counts !== null,
-    rows: planUsageRows(level, counts ?? emptyUsageCounts(), admin),
+    rows: planUsageRows(level, counts ?? emptyUsageCounts(), admin, freeBalance),
   };
 }
 

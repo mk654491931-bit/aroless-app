@@ -32,7 +32,7 @@ export type UsageKindMeta = {
   hint: string;
 };
 
-/** Arayüz sırası: Finder → araç → konsey → radar. */
+/** Arayüz sırası: Bulucu → AI araç → AI Konsey → Trend radar → Hidrojen10. */
 export const USAGE_KIND_META: readonly UsageKindMeta[] = [
   {
     kind: "credits",
@@ -176,6 +176,27 @@ export function usageLabelFor(args: {
   return `${args.used}/${args.limit}`;
 }
 
+/**
+ * Kalan ve kullanılan değerleri AYRI etiketlerle döndürür.
+ *
+ * Sol bar ve üst bar "kaç kaldı" ile "kaç kullanıldı"yı aynı sayıdan gösterir.
+ * Ölçüm yoksa 0 yazılmaz: kalan `?`, kullanılan `?/limit` olur.
+ */
+export function usageBalanceFor(args: {
+  used: number;
+  limit: number;
+  remaining: number;
+  disabled?: boolean;
+  measured?: boolean;
+  loading?: boolean;
+}): { remainingLabel: string; usedLabel: string } {
+  const usedLabel = usageLabelFor(args);
+  if (args.loading) return { remainingLabel: "…", usedLabel };
+  if (args.disabled) return { remainingLabel: "—", usedLabel };
+  if (args.measured === false) return { remainingLabel: UNKNOWN_USAGE_LABEL, usedLabel };
+  return { remainingLabel: String(args.remaining), usedLabel };
+}
+
 export type UsageMeter = {
   used: number;
   limit: number;
@@ -228,16 +249,29 @@ export function usageMeter(used: number, limit: number): UsageMeter {
 
 export type UsageRow = UsageMeter & UsageKindMeta;
 
-/** Arayüz satırları — sol bar ve üst bar aynı listeyi okur. */
+/**
+ * Arayüz satırları — sol bar ve üst bar aynı listeyi okur.
+ *
+ * `freeBalance`: ücretsiz kullanıcının harcanabilir jeton bakiyesi (genel +
+ * bulucu). Verilirse Bulucu limiti `kullanılan + bakiye` olur; böylece davet /
+ * affiliate ile kazanılan jetonlar da harcanabilir ve limit gerçek bakiyeyle
+ * uyumlu görünür (ör. 3 hoş geldin jetonu varken 0/2 değil 0/3).
+ */
 export function planUsageRows(
   level: 0 | 1 | 2 | 3,
   counts: UsageCounts,
   isAdmin = false,
+  freeBalance: number | null = null,
 ): UsageRow[] {
-  return USAGE_KIND_META.map((meta) => ({
-    ...meta,
-    ...usageMeter(counts[meta.kind] ?? 0, limitFor(level, meta.kind, isAdmin)),
-  }));
+  return USAGE_KIND_META.map((meta) => {
+    const used = counts[meta.kind] ?? 0;
+    const baseLimit = limitFor(level, meta.kind, isAdmin);
+    const limit =
+      !isAdmin && level === 0 && meta.kind === "credits" && freeBalance !== null
+        ? (freeUsageCeiling(used, freeBalance) ?? baseLimit)
+        : baseLimit;
+    return { ...meta, ...usageMeter(used, limit) };
+  });
 }
 
 /**

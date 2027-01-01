@@ -14,6 +14,7 @@ import {
   Radar,
   Users,
   Wrench,
+  Atom,
   ChevronDown,
   Handshake,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { useEntitlements } from "@/hooks/use-entitlements";
 import { usePlanUsage } from "@/hooks/use-plan-usage";
 import { usePlanSync } from "@/hooks/use-plan-sync";
 import { ensureMyAdminBalance } from "@/lib/plan-usage.functions";
-import { UNKNOWN_USAGE_LABEL, usageLabelFor, type UsageKind } from "@/lib/plan-usage";
+import { usageBalanceFor, type UsageKind } from "@/lib/plan-usage";
 import { useAuth } from "@/hooks/use-auth";
 import { getFullProfile } from "@/lib/analysis.functions";
 import { getMyAffiliateBadge } from "@/lib/affiliate.functions";
@@ -41,6 +42,23 @@ import {
   type CreditProfile,
 } from "@/lib/credits";
 import { supabase } from "@/integrations/supabase/client";
+
+/** Kullanım türlerinin üst bar görünümü — sıra `USAGE_KIND_META` ile aynı. */
+const USAGE_ORDER: readonly UsageKind[] = [
+  "credits",
+  "toolRuns",
+  "councilRuns",
+  "radarScans",
+  "hydrogen10Runs",
+];
+
+const USAGE_UI: Record<UsageKind, { label: string; Icon: typeof Coins; tone: string }> = {
+  credits: { label: "Bulucu", Icon: Coins, tone: "text-warning" },
+  toolRuns: { label: "AI Araç", Icon: Wrench, tone: "text-sky-400" },
+  councilRuns: { label: "Konsey", Icon: Users, tone: "text-violet-400" },
+  radarScans: { label: "Radar", Icon: Radar, tone: "text-emerald-400" },
+  hydrogen10Runs: { label: "Hidrojen10", Icon: Atom, tone: "text-orange-400" },
+};
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -75,7 +93,7 @@ export function AppTopbar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { tier, quota, isAdmin, loading: entLoading } = useEntitlements();
+  const { tier, isAdmin, loading: entLoading } = useEntitlements();
   const { user, loading: authLoading } = useAuth();
   /**
    * ÖDEME SONRASI TAZELEME: ödeme yapıldıysa bekleyen işareti görüp planı
@@ -104,18 +122,30 @@ export function AppTopbar() {
   /** Bu ayın gerçek kullanımı — "limit" ile "kullanılan" aynı satırda. */
   const usage = usePlanUsage();
   const usageOf = (kind: UsageKind) => usage.rows.find((row) => row.kind === kind);
-  const usageLabel = (kind: UsageKind, compact = false): string => {
+  /** Kalan ve kullanılan metni: "18 kaldı" / "kullanılan 2/20". */
+  const usageBalanceText = (kind: UsageKind) => {
     const row = usageOf(kind);
-    if (!row) return usage.loading ? "…" : "—";
-    const label = usageLabelFor({
+    if (!row) {
+      const empty = usage.loading ? "…" : "—";
+      return { remaining: empty, used: empty, disabled: false, exhausted: false };
+    }
+    const balance = usageBalanceFor({
       used: row.used,
       limit: row.limit,
+      remaining: row.remaining,
       disabled: row.disabled,
       measured: usage.measured,
       loading: usage.loading,
     });
-    // Dar rozetlerde uzun metin taşmasın; açıklama `title`da ve popover'da.
-    return compact && label.startsWith(UNKNOWN_USAGE_LABEL) ? UNKNOWN_USAGE_LABEL : label;
+    if (usage.loading) return { remaining: "…", used: "…", disabled: false, exhausted: false };
+    if (row.disabled)
+      return { remaining: "—", used: "—", disabled: true, exhausted: false };
+    return {
+      remaining: `${balance.remainingLabel} kaldı`,
+      used: `kullanılan ${balance.usedLabel}`,
+      disabled: false,
+      exhausted: row.exhausted,
+    };
   };
   const profileFn = useServerFn(getFullProfile);
   /**
@@ -236,17 +266,17 @@ export function AppTopbar() {
               gösterilmez. `user` çözülene kadar da gizli kalır (flash yok). */}
           {user ? (
             <>
-              {/* Kalan Finder kredisi — tıklanabilir: popover'da 4'lü kota detayı (mobil uyumlu) */}
+              {/* Kalan jeton — tıklanabilir: popover'da 5 türün kalan/kullanılan detayı */}
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs transition hover:bg-white/10 sm:inline-flex"
-                    title={`Harcanabilir jeton: ${creditsLabel} (${breakdownLabel}) / Aylık kota: ${quota.credits} — detay için tıkla`}
+                    title={`Kalan jeton: ${creditsLabel} (${breakdownLabel}) — detay için tıkla`}
                   >
                     <Coins size={13} className="text-warning" />
                     <span className="font-semibold">{creditsLabel}</span>
-                    <span className="text-[10px] text-muted-foreground">/ {quota.credits}</span>
+                    <span className="text-[10px] text-muted-foreground">kaldı</span>
                     <ChevronDown size={10} className="text-white/40" />
                   </button>
                 </PopoverTrigger>
@@ -268,8 +298,7 @@ export function AppTopbar() {
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-3">
                         <span className="inline-flex items-center gap-1.5 text-xs text-white/70">
-                          <Coins size={12} className="text-warning" /> Harcanabilir
-                          jeton
+                          <Coins size={12} className="text-warning" /> Kalan jeton
                         </span>
                         <span className="font-mono text-xs font-semibold">{creditsLabel}</span>
                       </div>
@@ -281,49 +310,41 @@ export function AppTopbar() {
                         <span className="text-[11px] text-white/50">Genel jetonlar</span>
                         <span className="font-mono text-[11px] text-white/70">{generalLabel}</span>
                       </div>
-                      {(
-                        [
-                          {
-                            kind: "credits" as const,
-                            label: "Bulucu",
-                            Icon: Coins,
-                            tone: "text-warning",
-                          },
-                          {
-                            kind: "toolRuns" as const,
-                            label: "AI Araç",
-                            Icon: Wrench,
-                            tone: "text-sky-400",
-                          },
-                          {
-                            kind: "councilRuns" as const,
-                            label: "Konsey",
-                            Icon: Users,
-                            tone: "text-violet-400",
-                          },
-                          {
-                            kind: "radarScans" as const,
-                            label: "Radar",
-                            Icon: Radar,
-                            tone: "text-emerald-400",
-                          },
-                        ] as const
-                      ).map(({ kind, label, Icon, tone }) => (
-                        <div key={kind} className="flex items-center justify-between gap-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs text-white/70">
-                            <Icon size={12} className={tone} /> {label}
-                          </span>
-                          <span className="font-mono text-xs font-semibold">
-                            {usageLabel(kind)}
-                            <span className="font-normal text-white/40"> /ay</span>
-                          </span>
-                        </div>
-                      ))}
+                      <div className="mt-1 border-t border-white/10 pt-2 text-[10px] uppercase tracking-wider text-white/35">
+                        Bu ay · kalan / kullanılan
+                      </div>
+                      {USAGE_ORDER.map((kind) => {
+                        const { label, Icon, tone } = USAGE_UI[kind];
+                        const balance = usageBalanceText(kind);
+                        return (
+                          <div key={kind} className="flex items-start justify-between gap-3">
+                            <span className="inline-flex items-center gap-1.5 pt-0.5 text-xs text-white/70">
+                              <Icon size={12} className={tone} /> {label}
+                            </span>
+                            <span className="text-right font-mono leading-tight">
+                              <span
+                                className={
+                                  balance.disabled
+                                    ? "block text-xs text-white/35"
+                                    : balance.exhausted
+                                      ? "block text-xs font-semibold text-amber-300"
+                                      : "block text-xs font-semibold"
+                                }
+                              >
+                                {balance.remaining}
+                              </span>
+                              <span className="block text-[10px] text-white/45">
+                                {balance.used}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <div className="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-white/55">
                       {isAdmin
                         ? "Admin: her kalemde 250 jeton (bakiye günlük 250'ye tazelenir)."
-                        : "Kota ay başında yenilenir. Free planda Finder 2 jeton."}
+                        : "Kota ay başında yenilenir. Free planda 3 hoş geldin jetonu."}
                     </div>
                     <Link
                       to="/pricing"
@@ -356,7 +377,7 @@ export function AppTopbar() {
                     </p>
                     <div className="space-y-2.5 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-white/60">Harcanabilir jeton</span>
+                        <span className="text-white/60">Kalan jeton</span>
                         <span className="font-mono font-semibold">{creditsLabel}</span>
                       </div>
                       <div className="flex justify-between pl-3">
@@ -367,19 +388,36 @@ export function AppTopbar() {
                         <span className="text-white/45">Genel</span>
                         <span className="font-mono text-white/70">{generalLabel}</span>
                       </div>
-                      {(
-                        [
-                          { kind: "credits" as const, label: "Bulucu" },
-                          { kind: "toolRuns" as const, label: "AI Araç" },
-                          { kind: "councilRuns" as const, label: "Konsey" },
-                          { kind: "radarScans" as const, label: "Radar" },
-                        ] as const
-                      ).map(({ kind, label }) => (
-                        <div key={kind} className="flex justify-between">
-                          <span className="text-white/60">{label}</span>
-                          <span className="font-mono font-semibold">{usageLabel(kind)} /ay</span>
-                        </div>
-                      ))}
+                      <div className="border-t border-white/10 pt-2 text-[10px] uppercase tracking-wider text-white/35">
+                        Bu ay · kalan / kullanılan
+                      </div>
+                      {USAGE_ORDER.map((kind) => {
+                        const { label, Icon, tone } = USAGE_UI[kind];
+                        const balance = usageBalanceText(kind);
+                        return (
+                          <div key={kind} className="flex items-start justify-between gap-3">
+                            <span className="inline-flex items-center gap-1.5 pt-0.5 text-white/60">
+                              <Icon size={12} className={tone} /> {label}
+                            </span>
+                            <span className="text-right font-mono leading-tight">
+                              <span
+                                className={
+                                  balance.disabled
+                                    ? "block text-white/35"
+                                    : balance.exhausted
+                                      ? "block font-semibold text-amber-300"
+                                      : "block font-semibold"
+                                }
+                              >
+                                {balance.remaining}
+                              </span>
+                              <span className="block text-[10px] text-white/45">
+                                {balance.used}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <Link
                       to="/pricing"
@@ -390,31 +428,34 @@ export function AppTopbar() {
                   </div>
                 </PopoverContent>
               </Popover>
-              {/* 4’lü kota — xl'de tek satır özet (desktop) */}
+              {/* 5’li kota — xl'de tek satır özet (desktop): her tür için kalan; ayrıntı title'da */}
               <span
                 className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-1 py-1 text-[11px] xl:inline-flex"
                 title={
                   isAdmin
                     ? "Admin: her kalemde 250 jeton (bakiye günlük tazelenir)"
-                    : `Bu ay kullanılan / limit — Bulucu ${usageLabel("credits")} · Araç ${usageLabel("toolRuns")} · Konsey ${usageLabel("councilRuns")} · Radar ${usageLabel("radarScans")}`
+                    : `Bu ay kalan / kullanılan — ${USAGE_ORDER.map((kind) => {
+                        const balance = usageBalanceText(kind);
+                        return `${USAGE_UI[kind].label}: ${balance.remaining} (${balance.used})`;
+                      }).join(" · ")}`
                 }
               >
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
-                  <Coins size={10} className="text-warning" />
-                  {usageLabel("credits", true)}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
-                  <Wrench size={10} className="text-sky-400" />
-                  {usageLabel("toolRuns", true)}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
-                  <Users size={10} className="text-violet-400" />
-                  {usageLabel("councilRuns", true)}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
-                  <Radar size={10} className="text-emerald-400" />
-                  {usageLabel("radarScans", true)}
-                </span>
+                {USAGE_ORDER.map((kind) => {
+                  const { Icon, tone, label } = USAGE_UI[kind];
+                  const balance = usageBalanceText(kind);
+                  return (
+                    <span
+                      key={kind}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5"
+                      title={`${label}: ${balance.used} · ${balance.remaining}`}
+                    >
+                      <Icon size={10} className={tone} />
+                      <span className={balance.exhausted ? "text-amber-300" : undefined}>
+                        {balance.remaining}
+                      </span>
+                    </span>
+                  );
+                })}
               </span>
             </>
           ) : null}

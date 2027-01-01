@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useEntitlements, FREE_ITEMS } from "@/hooks/use-entitlements";
 import { usePlanUsage } from "@/hooks/use-plan-usage";
-import { planLabelFor, usageLabelFor } from "@/lib/plan-usage";
+import { planLabelFor, usageBalanceFor } from "@/lib/plan-usage";
 import { isSidebarItemActive } from "@/lib/sidebar-active";
 import {
   Package,
@@ -406,7 +406,7 @@ export function AppSidebar({ onUpgrade }: { onUpgrade: () => void }) {
             }}
             className="mx-3 mb-2 rounded-xl border border-(--accent-active)/30 bg-(--accent-active)/10 px-3 py-2 text-left text-[10px] font-semibold text-accent-active"
           >
-            🔒 Ücretsiz plan: tek seferlik 2 hoş geldin kredisi · sadece Ürün Bulucu · PRO ile 14'lü
+            🔒 Ücretsiz plan: tek seferlik 3 hoş geldin kredisi · sadece Ürün Bulucu · PRO ile 14'lü
             AI Konsey ve tüm modüller
           </button>
         )}
@@ -429,45 +429,68 @@ export function AppSidebar({ onUpgrade }: { onUpgrade: () => void }) {
                 {planUsage.loading ? "…" : isAdmin ? "Admin" : planLabelFor(tier)}
               </span>
             </div>
-            {planUsage.rows.map((row) => (
-              <div key={row.kind}>
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-white/70">{row.label}</span>
-                  <span
-                    className={
-                      row.disabled
-                        ? "font-mono text-white/35"
-                        : row.exhausted
-                          ? "font-mono text-amber-300"
-                          : "font-mono text-white/70"
-                    }
-                    title={
-                      planUsage.measured
-                        ? `${row.hint} — bu ay ${row.used}/${row.limit}`
-                        : `${row.hint} — sayaç okunamadı; aboneliğinin aylık hakkı ${row.limit}`
-                    }
-                  >
-                    {usageLabelFor({
-                      used: row.used,
-                      limit: row.limit,
-                      disabled: row.disabled,
-                      measured: planUsage.measured,
-                      loading: planUsage.loading,
-                    })}
-                  </span>
+            {planUsage.rows.map((row) => {
+              const balance = usageBalanceFor({
+                used: row.used,
+                limit: row.limit,
+                remaining: row.remaining,
+                disabled: row.disabled,
+                measured: planUsage.measured,
+                loading: planUsage.loading,
+              });
+              return (
+                <div key={row.kind}>
+                  <div className="flex items-start justify-between gap-2 text-[10px]">
+                    <span className="min-w-0 truncate pt-0.5 text-white/70">{row.label}</span>
+                    <span
+                      className="shrink-0 text-right font-mono leading-tight"
+                      title={
+                        planUsage.loading
+                          ? row.hint
+                          : planUsage.measured
+                            ? `${row.hint} — bu ay ${row.used}/${row.limit} kullanıldı, ${row.remaining} kaldı`
+                            : `${row.hint} — sayaç okunamadı; aboneliğinin aylık hakkı ${row.limit}`
+                      }
+                    >
+                      <span
+                        className={
+                          row.disabled
+                            ? "block text-white/35"
+                            : row.exhausted
+                              ? "block text-amber-300"
+                              : "block text-white/80"
+                        }
+                      >
+                        {planUsage.loading
+                          ? "…"
+                          : row.disabled
+                            ? "—"
+                            : planUsage.measured
+                              ? `${balance.remainingLabel} kaldı`
+                              : "? kaldı"}
+                      </span>
+                      <span className="block text-[9px] text-white/40">
+                        {planUsage.loading
+                          ? "…"
+                          : row.disabled
+                            ? "—"
+                            : `kullanılan ${balance.usedLabel}`}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className={
+                        row.exhausted
+                          ? "h-full rounded-full bg-amber-400/80"
+                          : "h-full rounded-full bg-accent-active/80"
+                      }
+                      style={{ width: `${row.disabled ? 0 : row.pct}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={
-                      row.exhausted
-                        ? "h-full rounded-full bg-amber-400/80"
-                        : "h-full rounded-full bg-accent-active/80"
-                    }
-                    style={{ width: `${row.disabled ? 0 : row.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {!planUsage.measured && !planUsage.loading && (
               <p className="text-[10px] text-white/40">
                 Sayaç okunamadı — kullanım yerine aboneliğinin aylık hakkı gösteriliyor.

@@ -83,14 +83,20 @@ describe("sol bar — modül kullanımı sayaçtan okunur", () => {
     expect(sidebar).toContain("row.used");
     expect(sidebar).toContain("row.limit");
     expect(sidebar).toContain("planUsage.measured");
-    // Sayaç okunamadığında "0" değil "bilinmiyor" gösterilir.
-    expect(sidebar).toContain("usageLabelFor");
+    // Kalan ve kullanılan ayrı yazılır; sayaç okunamadığında "0" değil "?" gösterilir.
+    expect(sidebar).toContain("usageBalanceFor");
+    expect(sidebar).toContain("kaldı");
+    expect(sidebar).toContain("kullanılan");
   });
 
-  it("üst bar da kullanılan/limit gösterir (aynı kaynak)", () => {
+  it("üst bar beş tür için kalan + kullanılan gösterir (aynı kaynak)", () => {
     const topbar = src("../components/app-topbar.tsx");
     expect(topbar).toContain("usePlanUsage");
-    expect(topbar).toContain("usageLabelFor");
+    expect(topbar).toContain("usageBalanceFor");
+    expect(topbar).toContain("USAGE_ORDER");
+    expect(topbar).toContain("hydrogen10Runs");
+    expect(topbar).toContain("kaldı");
+    expect(topbar).toContain("kullanılan");
     // Bakiye okunamadığında 0 değil "bilinmiyor".
     expect(topbar).toContain("creditCountLabel");
     expect(src("../hooks/use-plan-usage.ts")).toContain("getMyPlanUsage");

@@ -12,6 +12,7 @@ import {
   planLimitMessage,
   planUsageRows,
   usageAllowance,
+  usageBalanceFor,
   usageKindForFeature,
   usageLabelFor,
   usageMeter,
@@ -149,6 +150,18 @@ describe("planUsageRows — paket limitleri plans.ts ile birebir", () => {
     expect(rows.map((r) => r.limit)).toEqual([2, 3, 0, 1, 0]);
   });
 
+  it("ücretsiz plan gerçek jeton bakiyesini Bulucu limitine yansıtır", () => {
+    // 3 hoş geldin jetonu olan ücretsiz kullanıcı 0/2 değil 0/3 görür.
+    const rows = planUsageRows(0, emptyUsageCounts(), false, 3);
+    expect(rows.find((r) => r.kind === "credits")).toMatchObject({
+      used: 0,
+      limit: 3,
+      remaining: 3,
+    });
+    expect(rows.find((r) => r.kind === "toolRuns")!.limit).toBe(3);
+    expect(rows.find((r) => r.kind === "councilRuns")!.limit).toBe(0);
+  });
+
   it("Hidrojen10 hakkı paketle birlikte artar", () => {
     const zero = emptyUsageCounts();
     const limitOf = (level: 1 | 2 | 3) =>
@@ -191,6 +204,29 @@ describe("usageLabelFor — ölçülemeyen sayaçta abonelik hakkı görünür",
     expect(usageLabelFor({ used: 0, limit: 250, loading: true })).toBe("…");
     expect(usageLabelFor({ used: 0, limit: 0, disabled: true, measured: true })).toBe("—");
     expect(usageLabelFor({ used: 3, limit: 8, measured: true })).toBe("3/8");
+  });
+});
+
+describe("usageBalanceFor — kalan ve kullanılan ayrı etiket", () => {
+  it("ölçülen satırda kalan ile kullanılan/limit ayrılır", () => {
+    expect(
+      usageBalanceFor({ used: 2, limit: 20, remaining: 18, measured: true }),
+    ).toEqual({ remainingLabel: "18", usedLabel: "2/20" });
+  });
+
+  it("ölçülemeyen sayaçta kalan '?' olur, 0 yazılmaz", () => {
+    expect(
+      usageBalanceFor({ used: 0, limit: 20, remaining: 20, measured: false }),
+    ).toEqual({ remainingLabel: "?", usedLabel: "?/20" });
+  });
+
+  it("kapalı hakta ve yüklenirken tire/üç nokta döner", () => {
+    expect(
+      usageBalanceFor({ used: 0, limit: 0, remaining: 0, disabled: true, measured: true }),
+    ).toEqual({ remainingLabel: "—", usedLabel: "—" });
+    expect(
+      usageBalanceFor({ used: 0, limit: 0, remaining: 0, loading: true }),
+    ).toEqual({ remainingLabel: "…", usedLabel: "…" });
   });
 });
 

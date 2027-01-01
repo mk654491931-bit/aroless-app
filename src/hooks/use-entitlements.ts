@@ -13,7 +13,7 @@ export const FREE_GROUPS = ["library"];
 /** Ücretsiz kullanıcıya açık tekil araçlar (Ürün Bulucu + temel sayfalar). */
 export const FREE_ITEMS = ["product_finder", "dashboard", "compare", "notifications"];
 /** Ücretsiz kullanıcıya kayıt anında bir kez verilen toplam kredi (yenilenmez). */
-export const FREE_WELCOME_CREDITS = 2;
+export const FREE_WELCOME_CREDITS = 3;
 
 export type Entitlements = {
   loading: boolean;
@@ -27,7 +27,13 @@ export type Entitlements = {
   /** Tüm modüller açık — her zaman true. */
   canUse: (groupId: string) => boolean;
   /** Aylık kullanım kotaları. */
-  quota: { credits: number; toolRuns: number; councilRuns: number; radarScans: number };
+  quota: {
+    credits: number;
+    toolRuns: number;
+    councilRuns: number;
+    radarScans: number;
+    hydrogen10Runs: number;
+  };
 };
 
 export function useEntitlements(): Entitlements {
@@ -66,7 +72,7 @@ export function useEntitlements(): Entitlements {
   const isPaid = PAID_TIERS.includes(tier.toLowerCase());
 
   const level: 0 | 1 | 2 | 3 = isAdmin ? 3 : tierLevel(tier);
-  // Admin: her kalemde 250 jeton (ADMIN_QUOTA); free: Find Winner 2 jeton (quotaFor(0)).
+  // Admin: her kalemde 250 jeton (ADMIN_QUOTA); free: Find Winner varsayılan 2 jeton (quotaFor(0); gerçek bakiye planUsageSnapshot'ta okunur).
   const quota = useMemo(() => (isAdmin ? ADMIN_QUOTA : quotaFor(level)), [isAdmin, level]);
   const canUse = useMemo(() => {
     return (groupId: string) => isAdmin || isPaid || FREE_GROUPS.includes(groupId);
