@@ -327,6 +327,18 @@ describe("canli sema kaymasi onarimi (bolum 1: dusuk riskli)", () => {
     ]) {
       expect(sql).toContain(`CREATE OR REPLACE FUNCTION public.${fn}(`);
     }
+    // Canlıda farklı parametre adıyla (ör. user_email) duran fonksiyonlar
+    // CREATE OR REPLACE ile yeniden adlandırılamaz; önce düşürülmelidir.
+    for (const sig of [
+      "public.is_designated_admin(text)",
+      "public.is_admin_email(text)",
+      "public.get_initial_credits(text)",
+      "public.log_ai_usage(text, integer)",
+    ]) {
+      const dropAt = sql.indexOf(`DROP FUNCTION IF EXISTS ${sig};`);
+      expect(dropAt, `${sig} önce düşürülmüyor`).toBeGreaterThan(-1);
+      expect(dropAt).toBeLessThan(sql.indexOf(`CREATE OR REPLACE FUNCTION ${sig.split("(")[0]}(`));
+    }
     // 20261022 güvenlik sıkılaştırması ayrı dosyada olmalı; bu dosyada değil.
     expect(sql).not.toContain("profiles_guard_server_columns");
     expect(sql).not.toContain("REVOKE ALL ON public.profiles");

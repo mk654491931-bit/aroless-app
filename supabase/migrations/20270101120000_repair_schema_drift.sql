@@ -306,6 +306,10 @@ WHERE welcome_credits_granted_at IS NULL;
 -- 2d) Admin e-postası tanımı — sabit liste + ilk iki @aroless.com hesabı.
 --     SECURITY DEFINER: authenticated kullanıcı RLS yüzünden diğer profilleri
 --     sayamaz; sayımın doğru olması için fonksiyon sahibi olarak çalışır.
+--     Canlıda aynı fonksiyon farklı parametre adıyla (ör. user_email) olabilir;
+--     CREATE OR REPLACE parametre adını değiştiremez. Uygulama kodu RPC'yi
+--     `_email` adıyla çağırdığı için önce düşürülüp doğru adla kurulur.
+DROP FUNCTION IF EXISTS public.is_designated_admin(text);
 CREATE OR REPLACE FUNCTION public.is_designated_admin(_email text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -352,6 +356,7 @@ END;
 $function$;
 
 -- Admin e-postası kontrolü (eski admin tetikleyicisinin çağırdığı yardımcı).
+DROP FUNCTION IF EXISTS public.is_admin_email(text);
 CREATE OR REPLACE FUNCTION public.is_admin_email(_email text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -385,6 +390,7 @@ END;
 $function$;
 
 -- Yeni hesap için başlangıç kredisi (tasarlanan değer: admin 250, standart 50).
+DROP FUNCTION IF EXISTS public.get_initial_credits(text);
 CREATE OR REPLACE FUNCTION public.get_initial_credits(_email text)
 RETURNS integer
 LANGUAGE plpgsql
@@ -492,8 +498,10 @@ CREATE TRIGGER trg_subscriptions_updated_at
 -- ---------------------------------------------------------------------------
 -- 4) KULLANICI KAPSAMLI JETON RPC'LERİ (20261020120000)
 --    Servis anahtarı olmadan kullanıcı kendi tüketimini yazar ve admin günlük
---    250 jetonunu talep eder. Canlıda bu iki fonksiyon yoktu.
+--    250 jetonunu talep eder. Canlıda eski parametre adlarıyla kalmış olabilir;
+--    parametre adı değişikliği CREATE OR REPLACE ile yapılamaz, önce düşürülür.
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.log_ai_usage(text, integer);
 CREATE OR REPLACE FUNCTION public.log_ai_usage(_tool text, _credits integer)
 RETURNS void
 LANGUAGE plpgsql
