@@ -229,11 +229,127 @@ describe("promo_codes indirim kısıtı (affiliate kodu indirimsizdir)", () => {
     const defs = filenames
       .map((name) => ({ name, sql: readMigration(name) }))
       .filter((f) => f.sql.includes("ADD CONSTRAINT promo_codes_discount_range"));
+    expect(defs.some((d) => d.name === "20261231120000_fix_promo_codes_discount_range.sql")).toBe(
+      true,
+    );
     const latest = defs[defs.length - 1];
-    expect(latest?.name).toBe("20261231120000_fix_promo_codes_discount_range.sql");
+    expect(latest?.name).toContain("repair_schema_drift");
     expect(latest!.sql).toMatch(/DROP CONSTRAINT IF EXISTS promo_codes_discount_range/);
     expect(latest!.sql).toMatch(/CHECK \(discount_pct >= 0 AND discount_pct <= 100\)/);
     expect(latest!.sql).toMatch(/ALTER COLUMN discount_pct SET DEFAULT 0/);
+  });
+});
+
+/**
+ * CANLI ŞEMA KAYMASI ONARIMI.
+ *
+ * Canlı veritabanı REST uçlarından yoklandığında şu eksikler ölçüldü:
+ *   • tablolar: credit_usage_log, free_credit_audit, roi_entries, store_audits,
+ *     creative_assets
+ *   • profiles: public_id, user_id_number, welcome_credits_granted_at,
+ *     admin_credits_granted
+ *   • subscriptions: Paddle kolonlarının çoğu (tablo eski şekliyle vardı)
+ *   • RPC'ler: log_ai_usage, claim_admin_daily_credits,
+ *     is_designated_admin, gen_public_id
+ *
+ * Bu testler onarımın eksiksiz ve yeniden çalıştırılabilir olduğunu kilitler;
+ * canlıya uygulanması operasyon adımıdır (Supabase SQL Editor).
+ */
+describe("canli sema kaymasi onarimi", () => {
+  const repairFile = filenames.find((name) => name.includes("repair_schema_drift"));
+  const sql = repairFile ? readMigration(repairFile) : "";
+
+  it("vardır ve adı geçerlidir", () => {
+    expect(repairFile).toBeDefined();
+    expect(/^\d{14}_.+\.sql$/.test(repairFile!)).toBe(true);
+  });
+
+  it("eksik tabloları IF NOT EXISTS ile oluşturur ve RLS/yetkileri dar tutar", () => {
+    for (const table of [
+      "credit_usage_log",
+      "free_credit_audit",
+      "roi_entries",
+      "store_audits",
+      "creative_assets",
+    ]) {
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${table}`);
+      expect(sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+      expect(sql).toMatch(
+        new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated;`),
+      );
+      expect(sql).toMatch(new RegExp(`GRANT [^;]+ ON public\\.${table} TO service_role;`));
+    }
+  });
+
+  it("profiles ve subscriptions eksik kolonlarını idempotent ekler", () => {
+    for (const col of [
+      "public_id",
+      "user_id_number",
+      "welcome_credits_granted_at",
+      "admin_credits_granted",
+    ]) {
+      expect(sql).toMatch(new RegExp(`ADD COLUMN IF NOT EXISTS ${col}`));
+    }
+    for (const col of [
+      "paddle_subscription_id",
+      "paddle_customer_id",
+      "tier",
+      "currency",
+      "current_period_start",
+      "next_billed_at",
+      "cancel_at_period_end",
+      "canceled_at",
+      "created_at",
+    ]) {
+      expect(sql).toMatch(new RegExp(`ADD COLUMN IF NOT EXISTS ${col}`));
+    }
+    expect(sql).toMatch(
+      /ALTER TABLE public\.subscriptions[\s\S]*ADD CONSTRAINT subscriptions_paddle_subscription_key UNIQUE/,
+    );
+  });
+
+  it("eksik fonksiyonları oluşturur ve çağrı yetkilerini kısıtlar", () => {
+    for (const fn of [
+      "gen_public_id",
+      "set_public_id",
+      "protect_public_id",
+      "is_admin_email",
+      "is_designated_admin",
+      "get_initial_credits",
+      "log_ai_usage",
+      "claim_admin_daily_credits",
+      "profiles_guard_server_columns",
+    ]) {
+      expect(sql).toContain(`CREATE OR REPLACE FUNCTION public.${fn}(`);
+    }
+    // Kullanıcı kapsamlı RPC'ler yalnız oturum açmış kullanıcıya açıktır.
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.log_ai_usage\(text, integer\) FROM PUBLIC, anon;/,
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.log_ai_usage\(text, integer\) TO authenticated;/,
+    );
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.claim_admin_daily_credits\(\) FROM PUBLIC, anon;/,
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.claim_admin_daily_credits\(\) TO authenticated;/,
+    );
+    // Yeni tablolarda politika oluşturmadan önce aynı adlı politika düşürülür.
+    for (const m of sql.matchAll(/CREATE POLICY "([^"]+)"/g)) {
+      const dropAt = sql.indexOf(`DROP POLICY IF EXISTS "${m[1]}"`);
+      expect(dropAt, `${m[1]} politikası önce düşürülmüyor`).toBeGreaterThan(-1);
+      expect(dropAt).toBeLessThan(m.index ?? 0);
+    }
+  });
+
+  it("promo ve hesaplayıcı kısıtlarını onarır; admin silen eski adımı tekrarlamaz", () => {
+    expect(sql).toMatch(/CHECK \(discount_pct >= 0 AND discount_pct <= 100\)/);
+    expect(sql).toMatch(/ALTER COLUMN discount_pct SET DEFAULT 0/);
+    expect(sql).toContain("calculator IN ('landed-cost', 'profit', 'niche')");
+    // 20260827_100000 dosyasındaki admin silme bölümü onarıma kopyalanmamalı.
+    expect(sql).not.toContain("DELETE FROM public.user_roles");
+    expect(sql).toContain("NOTIFY pgrst, 'reload schema'");
   });
 });
 

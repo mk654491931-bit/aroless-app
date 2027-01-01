@@ -6,6 +6,11 @@
 --  • HİÇBİR VERİ SİLMEZ / DEĞİŞTİRMEZ — yalnızca eksik olanı tamamlar.
 --  • Amaç: Davet, Affiliate ve Destek panelleri ile admin'deki kayıtlar
 --    çalışsın; gönderilen talepler admin listesinde görünsün.
+--
+--  NOT: Eksik şema parçaları (credit_usage_log, free_credit_audit, roi_entries,
+--  store_audits, creative_assets; profiles/subscriptions kolonları; eksik
+--  RPC'ler) için supabase/migrations/20270101120000_repair_schema_drift.sql
+--  dosyasını da çalıştırın. İki dosya da idempotenttir.
 -- ============================================================================
 
 
