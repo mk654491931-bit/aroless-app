@@ -12,9 +12,9 @@
 // adımın tamamı `/api/product-discovery/step` üzerinden QStash'e yayınlanır.
 // Yani ağır iş sunucusuz sınırına girmez; burada yalnız iki hızlı istek var.
 //
-// GERİ DÜŞME: `startDiscoveryRun` kuyruğa alamazsa `ok:false` döner ve
-// çağıran (arayüz) ESKİ hatta düşer. Böylece yeni hat bir nedenle kurulamazsa
-// ürün arama özelliği hiç çalışmaz olmaz.
+// GERİ DÜŞME: `startDiscoveryRun` kuyruğa alamazsa işi `failed` yapıp krediyi
+// iade eder ve `queue-failed` döner; çağıran (arayüz) ölçülmüş kaynak yoluna
+// düşer. Böylece yeni hat bir nedenle kurulamazsa kullanıcı kredisini kaybetmez.
 // ============================================================================
 
 import { createServerFn } from "@tanstack/react-start";
@@ -324,8 +324,9 @@ export type DiscoveryRunStatus = {
  *   • `in-process` → kalıcı süreç: zincir arka planda koşar; istemci sekmeyi
  *                    kapatsa bile iş biter.
  *   • `inline`     → ikisi de yok: zinciri istemcinin yoklaması sürer
- *                    (`advanceDiscoveryRun`). Bu yolda `/start` ASLA
- *                    `queue-failed` dönüp eski hatta düşmez.
+ *                    (`advanceDiscoveryRun`). Yalnız kuyruk yapılandırılmışken
+ *                    yayın başarısız olursa iş `failed` yapılır ve kredi iade
+ *                    edilir (`queue-failed`); yarım kalan `queued` satır bırakılmaz.
  */
 export const startDiscoveryRun = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -437,14 +438,29 @@ export const startDiscoveryRun = createServerFn({ method: "POST" })
       });
       if (queued.ok) return { ok: true, runId, charged: charge.charged, mode };
 
-      // Kuyruk yapılandırılmış ama yayın başarısız. İş ASLA ölmez: zinciri
-      // istemcinin yoklaması sürdürür (ara nokta DB'de). Eskiden burada iş
-      // başarısız sayılıp kredi iade ediliyordu — yani kullanıcı özelliği
-      // hiç kullanamıyordu. Artık yalnız uyarı loglanır ve hat inline devam eder.
-      console.warn(`[discovery] QStash yayını başarısız, inline devam: ${queued.error}`);
+      // Kuyruk yapılandırılmış ama ilk adım yayınlanamadı. Satırı `queued` ve
+      // krediyi düşmüş hâlde bırakmak, hiçbir taşıyıcı yokken kullanıcıya
+      // "hazırlanıyor" göstermek demekti (sekme kapanınca iş sonsuza kadar
+      // takılı kalıyordu). `/api/product-discovery/start` ile aynı sözleşme:
+      // işi `failed` yap, krediyi TAM BİR KEZ iade et, ölçülmüş yola düş.
+      console.warn(`[discovery] QStash yayını başarısız, iş iade ediliyor: ${queued.error}`);
+      await failAndRefund(runId, `queue_failed: ${queued.error}`, (amount) =>
+        refundFeatureCredits(
+          context.userId,
+          amount,
+          "queue_failed",
+          `discovery:${runId}:queue_failed`,
+          FEATURE,
+        ),
+      );
+      return {
+        ok: false,
+        reason: "queue-failed",
+        detail: `Kuyruk yayını başarısız: ${queued.error}`,
+      };
     }
 
-    // `inline`: zinciri istemci yoklaması sürer. `/start` yalnız kaydı açar.
+    // `inline`: zinciri istemci yoklaması sürer. Kayıt zaten açıldı.
     return { ok: true, runId, charged: charge.charged, mode: "inline" };
   });
 

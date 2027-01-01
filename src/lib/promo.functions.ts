@@ -288,14 +288,15 @@ export const claimPromoCode = createServerFn({ method: "POST" })
     }
 
     try {
-      await admin
+      const { error: profileError } = await admin
         .from("profiles")
         .update({
           promo_code: code,
           ...(affiliateId && !row.referred_by ? { referred_by: affiliateId } : {}),
         })
         .eq("id", context.userId);
-      await admin.from("promo_redemptions").upsert(
+      if (profileError) throw new Error(profileError.message);
+      const { error: redemptionError } = await admin.from("promo_redemptions").upsert(
         {
           promo_code_id: promoRow.id,
           code,
@@ -303,12 +304,14 @@ export const claimPromoCode = createServerFn({ method: "POST" })
         },
         { onConflict: "user_id" },
       );
+      if (redemptionError) throw new Error(redemptionError.message);
       // RPC uygulanmamış ortamda eski usulle sayılır (bkz. promo-counter.ts).
       if (!reservation.atomic) {
-        await admin
+        const { error: counterError } = await admin
           .from("promo_codes")
           .update({ times_redeemed: (promoRow.times_redeemed ?? 0) + 1 })
           .eq("id", promoRow.id);
+        if (counterError) throw new Error(counterError.message);
       }
     } catch (e) {
       // Yazma başarısızsa ayrılan kontenjan geri bırakılır: sayaç şişmesin.

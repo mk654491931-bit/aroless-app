@@ -116,6 +116,20 @@ describe("sessiz ölüm kapatılır: takılan koşu dürüstçe başarısız olu
     expect(src).toContain("failAndRefund");
   });
 
+  it("ilk adım kuyruğa alınamazsa iş failed olur ve kredi iade edilir", async () => {
+    const src = await read("src/lib/product-discovery.functions.ts");
+    const start = src.indexOf('if (mode === "qstash")');
+    expect(start).toBeGreaterThan(-1);
+    const end = src.indexOf("Ölçülmüş kazananlar", start);
+    const branch = src.slice(start, end);
+    // Kuyruk yayını başarısızken satırı `queued` ve krediyi düşmüş bırakmak
+    // yasak: iş kapatılmalı, kredi tam bir kez iade edilmeli, ölçülmüş yola
+    // düşülmeli.
+    expect(branch).toContain("failAndRefund");
+    expect(branch).toContain("refundFeatureCredits");
+    expect(branch).toContain('reason: "queue-failed"');
+  });
+
   it("sessiz ölüm kullanıcıya anlaşılır sebep olarak yazılır", async () => {
     const src = await read("src/features/finder/utils/discovery-result.ts");
     expect(src).toContain("stalled_no_carrier");
