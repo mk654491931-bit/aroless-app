@@ -4,11 +4,11 @@ import { partnerFinderCreditTarget, resolveSignupFinderCredits } from "@/lib/aff
  * ORTAK DENEME KREDİSİ — affiliate kodunun getirdiği yeni ücretsiz hesaba
  * anlaşmadaki ürün bulucu kredisini (varsayılan 3) verir.
  *
- * NEDEN TS TARAFINDA: kredi kaydı `handle_new_user` trigger'ında (standart 2)
- * doğar; promo kodu ise hesap açıldıktan SONRA bağlanır. Bu yüzden yükseltme,
- * kod bağlandıktan sonra yapılır.
+ * NEDEN TS TARAFINDA: kredi kaydı `handle_new_user` trigger'ında (yeni
+ * hesaplarda standart 3; eski migration'larda 2) doğar; promo kodu ise hesap
+ * açıldıktan SONRA bağlanır. Bu yüzden yükseltme, kod bağlandıktan sonra yapılır.
  *
- * GÜVENLİ KURAL: yalnız standart 2 hoş geldin kredisi DURUYORSA yükseltir
+ * GÜVENLİ KURAL: yalnız dokunulmamış standart hoş geldin kredisi DURUYORSA yükseltir
  * (`partnerFinderCreditTarget`). Mükerrer cihaz/IP yüzünden sıfırlanmış (0)
  * ya da kredisi azalmış hesaba ek kredi yazılmaz.
  */
@@ -53,8 +53,11 @@ export async function grantPartnerTrialCredits(
       .select("finder_credits")
       .eq("id", args.userId)
       .maybeSingle();
+    const currentFinder = Math.floor(
+      Number((current as { finder_credits?: number | null } | null)?.finder_credits),
+    );
     const target = partnerFinderCreditTarget({
-      currentFinderCredits: (current as { finder_credits?: number | null } | null)?.finder_credits,
+      currentFinderCredits: currentFinder,
       desired,
     });
     if (target === null) return null;
@@ -63,7 +66,7 @@ export async function grantPartnerTrialCredits(
       .from("profiles")
       .update({ finder_credits: target })
       .eq("id", args.userId)
-      .eq("finder_credits", 2);
+      .eq("finder_credits", currentFinder);
     return target;
   } catch (e) {
     // Kredi yükseltmesi kaydı bozmamalı (kayıt akışı devam eder).

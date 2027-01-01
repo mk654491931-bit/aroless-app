@@ -119,9 +119,9 @@ describe("planForLevel", () => {
 });
 
 describe("quotaFor", () => {
-  it("returns small trial quota for level 0 (Free) — Find Winner 2 jeton (klasik düzen)", () => {
+  it("returns small trial quota for level 0 (Free) — 3 welcome credits", () => {
     const quota = quotaFor(0);
-    expect(quota.credits).toBe(2);
+    expect(quota.credits).toBe(3);
     expect(quota.toolRuns).toBe(3);
     expect(quota.councilRuns).toBe(0);
     expect(quota.radarScans).toBe(1);

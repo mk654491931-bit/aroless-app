@@ -114,16 +114,16 @@ const FAQ = [
   },
 ] as const;
 
-export function AffiliateProgramPage() {
+export function AffiliateProgramPage({ signedIn = false }: { signedIn?: boolean } = {}) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 md:px-6">
       <div className="mb-10 flex items-center justify-between gap-3">
         <BrandLogo />
         <Link
-          to="/auth"
+          to={signedIn ? "/affiliate-panel" : "/auth"}
           className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
         >
-          Başvuru için giriş yap
+          {signedIn ? "Başvuru yap" : "Başvuru için giriş yap"}
         </Link>
       </div>
 
@@ -144,10 +144,10 @@ export function AffiliateProgramPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
-            to="/auth"
+            to={signedIn ? "/affiliate-panel" : "/auth"}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
-            Programı başlat <ArrowRight className="h-4 w-4" />
+            {signedIn ? "Başvuru yap" : "Programı başlat"} <ArrowRight className="h-4 w-4" />
           </Link>
           <a
             href={TERMS_HREF}
@@ -221,10 +221,10 @@ export function AffiliateProgramPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
-            to="/auth"
+            to={signedIn ? "/affiliate-panel" : "/auth"}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
-            Giriş yap ve başvur <ArrowRight className="h-4 w-4" />
+            {signedIn ? "Başvuru yap" : "Giriş yap ve başvur"} <ArrowRight className="h-4 w-4" />
           </Link>
           <a
             href={TERMS_HREF}

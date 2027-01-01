@@ -890,13 +890,13 @@ export const APP_COPY_EXTRA: Record<string, Copy> = {
       fr: "Votre abonnement devrait apparaître en quelques secondes. S'il affiche encore « Free », rechargez la page.",
       ar: "يجب أن يظهر اشتراكك خلال ثوانٍ. إن ظهرت «Free» بعد، فأعد تحميل الصفحة مرة.",
     },
-  "Ücretsiz plan yalnızca Ürün Bulucu'yu ve 2 hoş geldin kredisini kapsar. 14'lü AI Konsey ve diğer 13 gelişmiş AI aracı Starter, Pro ve Business paketlerinde açılır.":
+  "Ücretsiz plan yalnızca Ürün Bulucu'yu ve 3 hoş geldin kredisini kapsar. 14'lü AI Konsey ve diğer 23 AI aracı Starter, Pro ve Business paketlerinde açılır.":
     {
-      en: "The free plan only covers the Product Finder and 2 welcome credits. The 14-agent AI Council and the other 13 advanced AI tools open in the Starter, Pro and Business plans.",
-      es: "El plan gratuito solo incluye el Buscador y 2 créditos de bienvenida. El Consejo de 14 agentes y las otras 13 herramientas avanzadas se abren en Starter, Pro y Business.",
-      de: "Der Free-Plan umfasst nur den Produktfinder und 2 Willkommens-Credits. Der 14-Agenten-Rat und die 13 weiteren KI-Tools öffnen sich in Starter, Pro und Business.",
-      fr: "L'offre gratuite ne couvre que le Chercheur et 2 crédits de bienvenue. Le Conseil de 14 agents et les 13 autres outils IA s'ouvrent dans Starter, Pro et Business.",
-      ar: "الخطة المجانية تشمل باحث المنتجات ورصيدين ترحيبيين فقط. مجلس الذكاء الاصطناعي بـ14 وكيلًا و13 أداة متقدمة تُفتح في باقات Starter وPro وBusiness.",
+      en: "The free plan only covers the Product Finder and 3 welcome credits. The 14-agent AI Council and the other 23 AI tools open in the Starter, Pro and Business plans.",
+      es: "El plan gratuito solo incluye el Buscador y 3 créditos de bienvenida. El Consejo de 14 agentes y las otras 23 herramientas de IA se abren en Starter, Pro y Business.",
+      de: "Der Free-Plan umfasst nur den Produktfinder und 3 Willkommens-Credits. Der 14-Agenten-Rat und die 23 weiteren KI-Tools öffnen sich in Starter, Pro und Business.",
+      fr: "L'offre gratuite ne couvre que le Chercheur et 3 crédits de bienvenue. Le Conseil de 14 agents et les 23 autres outils IA s'ouvrent dans Starter, Pro et Business.",
+      ar: "الخطة المجانية تشمل باحث المنتجات و3 أرصدة ترحيبية فقط. مجلس الذكاء الاصطناعي بـ14 وكيلًا و23 أداة أخرى تُفتح في باقات Starter وPro وBusiness.",
     },
   "Birkaç dakika sonra tekrar dene — tamamlanırsa sonuç polling ile gelecektir. Bekleme bütçesi platforma göre belirlenir (Render'da ~15 dk, Vercel'de ~52 sn).":
     {
@@ -2362,13 +2362,13 @@ export const APP_COPY_EXTRA: Record<string, Copy> = {
   },
 
   // ── Affiliate paneli, admin, ayarlar, karşılaştırma ────────────────────
-  "🔒 Ücretsiz plan: tek seferlik 2 hoş geldin kredisi · sadece Ürün Bulucu · PRO ile 14'lü AI Konsey ve tüm modüller":
+  "🔒 Ücretsiz plan: tek seferlik 3 hoş geldin kredisi · sadece Ürün Bulucu · PRO ile 14'lü AI Konsey ve tüm modüller":
     {
-      en: "🔒 Free plan: one-time 2 welcome credits · Product Finder only · PRO unlocks the 14-agent AI council and every module",
-      es: "🔒 Plan gratuito: 2 créditos de bienvenida · solo buscador de productos · PRO desbloquea el consejo IA de 14 agentes y todos los módulos",
-      de: "🔒 Kostenlos: einmalig 2 Willkommens-Credits · nur Produktfinder · PRO schaltet den 14-Agenten-KI-Rat und alle Module frei",
-      fr: "🔒 Offre gratuite : 2 crédits de bienvenue · chercheur de produits uniquement · PRO débloque le conseil IA à 14 agents et tous les modules",
-      ar: "🔒 الخطة المجانية: رصيدان ترحيبيان لمرة واحدة · باحث المنتجات فقط · PRO يفتح مجلس الذكاء الاصطناعي (14 وكيلًا) وكل الوحدات",
+      en: "🔒 Free plan: one-time 3 welcome credits · Product Finder only · PRO unlocks the 14-agent AI council and every module",
+      es: "🔒 Plan gratuito: 3 créditos de bienvenida · solo buscador de productos · PRO desbloquea el consejo IA de 14 agentes y todos los módulos",
+      de: "🔒 Kostenlos: einmalig 3 Willkommens-Credits · nur Produktfinder · PRO schaltet den 14-Agenten-KI-Rat und alle Module frei",
+      fr: "🔒 Offre gratuite : 3 crédits de bienvenue · chercheur de produits uniquement · PRO débloque le conseil IA à 14 agents et tous les modules",
+      ar: "🔒 الخطة المجانية: 3 أرصدة ترحيبية لمرة واحدة · باحث المنتجات فقط · PRO يفتح مجلس الذكاء الاصطناعي (14 وكيلًا) وكل الوحدات",
     },
   "14 ajan bu havuzdaki sağlayıcılara dağıtılır; 429 alan anahtar beklemeye alınır ve sıradakine geçilir. Anahtar değerleri asla gösterilmez.":
     {
@@ -3429,13 +3429,6 @@ export const APP_COPY_EXTRA: Record<string, Copy> = {
       fr: "Votre lien n'existe pas encore. Il apparaîtra dès qu'un admin attribuera votre code d'affilié.",
       ar: "رابط المشاركة غير جاهز بعد، وسيظهر عند تعيين الإدارة كود العمولة الخاص بك.",
     },
-  "Planları ve kredi paketlerini gör": {
-    en: "See plans and credit packs",
-    es: "Ver planes y paquetes de créditos",
-    de: "Pakete und Credit-Pakete ansehen",
-    fr: "Voir les offres et packs de crédits",
-    ar: "اطلع على الباقات وحزم الأرصدة",
-  },
   "promo kaydı": {
     en: "promo record",
     es: "registro promocional",

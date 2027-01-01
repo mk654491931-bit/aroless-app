@@ -1070,7 +1070,7 @@ export type AdminAffiliatePayout = {
   payout_hold_days: number;
   /** Bu affiliate için ödeme eşiği (cent; 0 = eşik yok). */
   min_payout_cents: number;
-  /** Bu affiliate kodunun getirdiği hesaba verilecek bulucu kredisi (null = standart 2). */
+  /** Bu affiliate kodunun getirdiği hesaba verilecek bulucu kredisi (null = standart 3). */
   signup_finder_credits: number | null;
 };
 

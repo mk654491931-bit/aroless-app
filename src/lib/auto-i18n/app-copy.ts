@@ -64,6 +64,20 @@ export const APP_COPY: Record<string, Copy> = {
     fr: "Voir les offres",
     ar: "عرض الباقات",
   },
+  "Mevcut planın": {
+    en: "Your current plan",
+    es: "Tu plan actual",
+    de: "Dein aktueller Tarif",
+    fr: "Votre offre actuelle",
+    ar: "خطتك الحالية",
+  },
+  "Mevcut plan": {
+    en: "Current plan",
+    es: "Plan actual",
+    de: "Aktueller Tarif",
+    fr: "Offre actuelle",
+    ar: "الخطة الحالية",
+  },
   "Çıkış yap": {
     en: "Sign out",
     es: "Cerrar sesión",
@@ -85,12 +99,12 @@ export const APP_COPY: Record<string, Copy> = {
     fr: "Outil IA",
     ar: "أداة ذكاء اصطناعي",
   },
-  "Kota ay başında yenilenir. Free planda Finder 2 jeton.": {
-    en: "Quota resets at the start of the month. On Free, Finder uses 2 credits.",
-    es: "La cuota se renueva a principio de mes. En Free, el buscador usa 2 créditos.",
-    de: "Das Kontingent wird am Monatsanfang erneuert. Bei Free kostet der Finder 2 Credits.",
-    fr: "Le quota est réinitialisé en début de mois. En Free, le chercheur coûte 2 crédits.",
-    ar: "تتجدد الحصة في بداية الشهر. في الخطة المجانية يستخدم الباحث رصيدين.",
+  "Kota ay başında yenilenir. Free planda 3 hoş geldin jetonu.": {
+    en: "Quota resets at the start of the month. Free includes 3 welcome credits.",
+    es: "La cuota se renueva a principio de mes. Free incluye 3 créditos de bienvenida.",
+    de: "Das Kontingent wird am Monatsanfang erneuert. Bei Free sind 3 Willkommens-Credits enthalten.",
+    fr: "Le quota est réinitialisé en début de mois. L'offre gratuite inclut 3 crédits de bienvenue.",
+    ar: "تتجدد الحصة في بداية الشهر. الخطة المجانية تشمل 3 أرصدة ترحيبية.",
   },
   "Admin: her kalemde 250 jeton (bakiye günlük 250'ye tazelenir).": {
     en: "Admin: 250 credits per item (balance refreshes to 250 daily).",
@@ -515,13 +529,13 @@ export const APP_COPY: Record<string, Copy> = {
     fr: "Les modules sont-ils verrouillés selon l'offre ?",
     ar: "هل تُقفل الوحدات حسب الباقة؟",
   },
-  "Hayır. Dokuz modülün tamamı her pakette açıktır; paketler yalnızca aylık kullanım miktarında (kredi ve araç çalıştırma hakkı) farklılaşır.":
+  "Hayır. On modülün tamamı her pakette açıktır; paketler yalnızca aylık kullanım miktarında (kredi ve araç çalıştırma hakkı) farklılaşır.":
     {
-      en: "No. All nine modules are open in every plan; plans differ only in monthly usage (credits and tool runs).",
-      es: "No. Los nueve módulos están abiertos en todos los planes; solo cambia el uso mensual (créditos y ejecuciones).",
-      de: "Nein. Alle neun Module sind in jedem Paket offen; die Pakete unterscheiden sich nur in der monatlichen Nutzung (Credits und Tool-Läufe).",
-      fr: "Non. Les neuf modules sont ouverts dans chaque offre ; seuls l'usage mensuel (crédits et exécutions) changent.",
-      ar: "لا. الوحدات التسع كلها مفتوحة في كل باقة، والفرق فقط في الاستخدام الشهري (الأرصدة وتشغيل الأدوات).",
+      en: "No. All ten modules are open in every plan; plans differ only in monthly usage (credits and tool runs).",
+      es: "No. Los diez módulos están abiertos en todos los planes; solo cambia el uso mensual (créditos y ejecuciones).",
+      de: "Nein. Alle zehn Module sind in jedem Paket offen; die Pakete unterscheiden sich nur in der monatlichen Nutzung (Credits und Tool-Läufe).",
+      fr: "Non. Les dix modules sont ouverts dans chaque offre ; seuls l'usage mensuel (crédits et exécutions) changent.",
+      ar: "لا. الوحدات العشر كلها مفتوحة في كل باقة، والفرق فقط في الاستخدام الشهري (الأرصدة وتشغيل الأدوات).",
     },
   "İstediğim zaman iptal edebilir miyim?": {
     en: "Can I cancel anytime?",

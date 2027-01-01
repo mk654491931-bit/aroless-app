@@ -72,7 +72,7 @@ export function useEntitlements(): Entitlements {
   const isPaid = PAID_TIERS.includes(tier.toLowerCase());
 
   const level: 0 | 1 | 2 | 3 = isAdmin ? 3 : tierLevel(tier);
-  // Admin: her kalemde 250 jeton (ADMIN_QUOTA); free: Find Winner varsayılan 2 jeton (quotaFor(0); gerçek bakiye planUsageSnapshot'ta okunur).
+  // Admin: her kalemde 250 jeton (ADMIN_QUOTA); free: 3 hoş geldin jetonu (quotaFor(0); gerçek bakiye planUsageSnapshot'ta okunur).
   const quota = useMemo(() => (isAdmin ? ADMIN_QUOTA : quotaFor(level)), [isAdmin, level]);
   const canUse = useMemo(() => {
     return (groupId: string) => isAdmin || isPaid || FREE_GROUPS.includes(groupId);

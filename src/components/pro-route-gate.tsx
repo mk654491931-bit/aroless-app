@@ -42,7 +42,7 @@ export function ProRouteGate({ children }: { children: React.ReactNode }) {
       <LockedPanel
         onUpgrade={() => setShowPricing(true)}
         title="Bu modül ücretli paketlere özel"
-        note="Ücretsiz plan yalnızca Ürün Bulucu'yu ve 2 hoş geldin kredisini kapsar. 14'lü AI Konsey ve diğer 13 gelişmiş AI aracı Starter, Pro ve Business paketlerinde açılır."
+        note="Ücretsiz plan yalnızca Ürün Bulucu'yu ve 3 hoş geldin kredisini kapsar. 14'lü AI Konsey ve diğer 23 AI aracı Starter, Pro ve Business paketlerinde açılır."
       />
       <PricingModal open={showPricing} onClose={() => setShowPricing(false)} />
     </main>

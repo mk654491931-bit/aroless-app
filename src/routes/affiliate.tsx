@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AffiliateProgramPage } from "@/components/affiliate-program-page";
+import { useAuth } from "@/hooks/use-auth";
+
+function AffiliateProgramRoute() {
+  const { user } = useAuth();
+  return <AffiliateProgramPage signedIn={!!user} />;
+}
 
 export const Route = createFileRoute("/affiliate")({
   head: () => ({
@@ -20,5 +26,5 @@ export const Route = createFileRoute("/affiliate")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: AffiliateProgramPage,
+  component: AffiliateProgramRoute,
 });

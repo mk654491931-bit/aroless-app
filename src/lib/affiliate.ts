@@ -108,21 +108,24 @@ export function resolveSignupFinderCredits(raw: unknown): number {
 }
 
 /**
- * ORTAK DENEME KREDİSİ — kayıt sırasında verilen standart 2 bulucu krediyi
- * affiliate'in istediği sayıya yükseltir (varsayılan: 3).
+ * ORTAK DENEME KREDİSİ — kayıt sırasında verilen standart hoş geldin
+ * kredisini (yeni hesaplarda 3; eski migration'larda 2) affiliate'in istediği
+ * sayıya yükseltir (varsayılan: 3).
  *
- * YALNIZ standart hoş geldin kredisi duruyorsa (tam 2) uygulanır: mükerrer
- * cihaz/IP yüzünden sıfırlanmış (0) ya da kredisi azalmış hesaba ek kredi
- * verilmez. Hedef 2 veya altıysa değişiklik yoktur.
+ * YALNIZ dokunulmamış standart hoş geldin kredisi duruyorsa uygulanır:
+ * mükerrer cihaz/IP yüzünden sıfırlanmış (0) ya da kredisi azalmış (1) hesaba
+ * ek kredi verilmez. Hedef mevcut değerden yüksek değilse değişiklik yoktur.
  */
 export function partnerFinderCreditTarget(opts: {
   currentFinderCredits: unknown;
   desired: unknown;
 }): number | null {
   const desired = resolveSignupFinderCredits(opts.desired);
-  if (desired <= 2) return null;
   const current = Number(opts.currentFinderCredits);
-  if (!Number.isFinite(current) || Math.floor(current) !== 2) return null;
+  if (!Number.isFinite(current)) return null;
+  const have = Math.floor(current);
+  if (have !== 2 && have !== DEFAULT_SIGNUP_FINDER_CREDITS) return null;
+  if (desired <= have) return null;
   return desired;
 }
 

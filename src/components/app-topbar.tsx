@@ -214,6 +214,11 @@ export function AppTopbar() {
   const generalLabel = creditCountLabel(balanceKnown ? balances.general : null, {
     loading: balanceLoading,
   });
+  // Ücretli paketlerde aylık haklar 5 satırda ayrı ayrı gösterilir; cüzdan
+  // toplamı bunların toplamıdır. Eski `finder_credits / credits` dökümü ücretli
+  // kullanıcıda her zaman "Ürün bulucu 0" yazıp "Bulucu 7 kaldı" satırıyla
+  // çeliştiği için yalnız Free planda gösterilir.
+  const showCreditSplit = tier === "Free";
   const breakdownLabel = balanceKnown ? breakdown : "bakiye okunamadı";
   const publicId = useMemo(
     () => (profileQ.data as { public_id?: string | null } | undefined)?.public_id ?? null,
@@ -272,7 +277,11 @@ export function AppTopbar() {
                   <button
                     type="button"
                     className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs transition hover:bg-white/10 sm:inline-flex"
-                    title={`Kalan jeton: ${creditsLabel} (${breakdownLabel}) — detay için tıkla`}
+                    title={
+                      showCreditSplit
+                        ? `Kalan jeton: ${creditsLabel} (${breakdownLabel}) — detay için tıkla`
+                        : `Kalan jeton: ${creditsLabel} — detay için tıkla`
+                    }
                   >
                     <Coins size={13} className="text-warning" />
                     <span className="font-semibold">{creditsLabel}</span>
@@ -302,14 +311,18 @@ export function AppTopbar() {
                         </span>
                         <span className="font-mono text-xs font-semibold">{creditsLabel}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-3 pl-5">
-                        <span className="text-[11px] text-white/50">Ürün bulucu jetonu</span>
-                        <span className="font-mono text-[11px] text-white/70">{finderLabel}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 pl-5">
-                        <span className="text-[11px] text-white/50">Genel jetonlar</span>
-                        <span className="font-mono text-[11px] text-white/70">{generalLabel}</span>
-                      </div>
+                      {showCreditSplit && (
+                        <>
+                          <div className="flex items-center justify-between gap-3 pl-5">
+                            <span className="text-[11px] text-white/50">Ürün bulucu jetonu</span>
+                            <span className="font-mono text-[11px] text-white/70">{finderLabel}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 pl-5">
+                            <span className="text-[11px] text-white/50">Genel jetonlar</span>
+                            <span className="font-mono text-[11px] text-white/70">{generalLabel}</span>
+                          </div>
+                        </>
+                      )}
                       <div className="mt-1 border-t border-white/10 pt-2 text-[10px] uppercase tracking-wider text-white/35">
                         Bu ay · kalan / kullanılan
                       </div>
@@ -361,7 +374,11 @@ export function AppTopbar() {
                   <button
                     type="button"
                     className="inline-flex min-h-9 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs sm:hidden"
-                    title={`Jeton ${creditsLabel} (${breakdownLabel}) — detay için tıkla`}
+                    title={
+                      showCreditSplit
+                        ? `Jeton ${creditsLabel} (${breakdownLabel}) — detay için tıkla`
+                        : `Jeton ${creditsLabel} — detay için tıkla`
+                    }
                   >
                     <Coins size={12} className="text-warning" /> {creditsLabel}
                   </button>
@@ -380,14 +397,18 @@ export function AppTopbar() {
                         <span className="text-white/60">Kalan jeton</span>
                         <span className="font-mono font-semibold">{creditsLabel}</span>
                       </div>
-                      <div className="flex justify-between pl-3">
-                        <span className="text-white/45">Ürün bulucu</span>
-                        <span className="font-mono text-white/70">{finderLabel}</span>
-                      </div>
-                      <div className="flex justify-between pl-3">
-                        <span className="text-white/45">Genel</span>
-                        <span className="font-mono text-white/70">{generalLabel}</span>
-                      </div>
+                      {showCreditSplit && (
+                        <>
+                          <div className="flex justify-between pl-3">
+                            <span className="text-white/45">Ürün bulucu</span>
+                            <span className="font-mono text-white/70">{finderLabel}</span>
+                          </div>
+                          <div className="flex justify-between pl-3">
+                            <span className="text-white/45">Genel</span>
+                            <span className="font-mono text-white/70">{generalLabel}</span>
+                          </div>
+                        </>
+                      )}
                       <div className="border-t border-white/10 pt-2 text-[10px] uppercase tracking-wider text-white/35">
                         Bu ay · kalan / kullanılan
                       </div>

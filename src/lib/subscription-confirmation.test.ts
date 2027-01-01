@@ -188,7 +188,10 @@ describe("ödeme sonrası dönüş kullanıcıya geri bildirim verir", () => {
   it("settings.tsx `paid` parametresini okur ve doğrulamayı başlatır", async () => {
     const src = await read("src/routes/settings.tsx");
     expect(src).toContain("validateSearch");
-    expect(src).toContain('search.paid === "1"');
+    // Router `paid=1` değerini sayı olarak ayrıştırır; validateSearch sayıyı da
+    // kabul etmezse parametre düşer ve doğrulama hiç başlamaz.
+    expect(src).toContain('raw === 1 || raw === "1" ? 1 : undefined');
+    expect(src).toContain("search.paid === 1");
     expect(src).toContain("useSubscriptionConfirmation");
   });
 

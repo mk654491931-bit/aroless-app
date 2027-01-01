@@ -205,12 +205,12 @@ export function adminTopUpAmount(credits: number | null | undefined): number {
   return Math.max(0, ADMIN_QUOTA.credits - Math.floor(have));
 }
 
-/** Aylık kullanım kotaları; ücretsiz hesap Find Winner'da 2 jeton (klasik düzen). */
+/** Aylık kullanım kotaları; ücretsiz hesap 3 hoş geldin jetonuyla başlar. */
 export function quotaFor(
   level: 0 | 1 | 2 | 3,
 ): Pick<Plan, "credits" | "toolRuns" | "councilRuns" | "radarScans" | "hydrogen10Runs"> {
   if (level === 0)
-    return { credits: 2, toolRuns: 3, councilRuns: 0, radarScans: 1, hydrogen10Runs: 0 };
+    return { credits: 3, toolRuns: 3, councilRuns: 0, radarScans: 1, hydrogen10Runs: 0 };
   const p = planForLevel(level);
   return {
     credits: p.credits,

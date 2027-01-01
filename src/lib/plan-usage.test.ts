@@ -145,9 +145,9 @@ describe("planUsageRows — paket limitleri plans.ts ile birebir", () => {
     expect(limitFor(3, "credits")).toBe(50);
   });
 
-  it("ücretsiz plan: 2 bulucu / 3 araç / 0 konsey / 1 radar / 0 Hidrojen10", () => {
+  it("ücretsiz plan: 3 bulucu / 3 araç / 0 konsey / 1 radar / 0 Hidrojen10", () => {
     const rows = planUsageRows(0, emptyUsageCounts());
-    expect(rows.map((r) => r.limit)).toEqual([2, 3, 0, 1, 0]);
+    expect(rows.map((r) => r.limit)).toEqual([3, 3, 0, 1, 0]);
   });
 
   it("ücretsiz plan gerçek jeton bakiyesini Bulucu limitine yansıtır", () => {

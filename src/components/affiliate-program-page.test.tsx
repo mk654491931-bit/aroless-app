@@ -75,4 +75,10 @@ describe("AffiliateProgramPage", () => {
     // Ödeme tarihi garantisi verilmediği de açıkça söylenir.
     expect(out.toLowerCase()).toContain("garanti");
   });
+
+  it("giriş yapmış kullanıcıyı giriş sayfasına değil başvuru paneline götürür", () => {
+    const out = renderToStaticMarkup(<AffiliateProgramPage signedIn />);
+    expect(out).toContain('href="/affiliate-panel"');
+    expect(out).toContain("Başvuru yap");
+  });
 });

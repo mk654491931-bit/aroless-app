@@ -224,12 +224,16 @@ describe("affiliate deneme kredisi — varsayılan 3", () => {
     expect(resolveSignupFinderCredits("4")).toBe(4);
   });
 
-  it("standart hoş geldin kredisi 2 ise hedef 3'e yükseltilir", () => {
+  it("standart hoş geldin kredisi 2 veya 3 ise yalnız yükseltme yapılır", () => {
     expect(partnerFinderCreditTarget({ currentFinderCredits: 2, desired: null })).toBe(3);
     expect(partnerFinderCreditTarget({ currentFinderCredits: 2, desired: 5 })).toBe(5);
-    // Kredi azalmış/engellenmişse ek kredi verilmez.
+    // Yeni standart 3: varsayılan 3 hedefi değişiklik yapmaz, özel 5 yükseltir.
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 3, desired: null })).toBeNull();
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 3, desired: 5 })).toBe(5);
+    // Kredi azalmış/engellenmişse ek kredi verilmez; düşük hedef geri düşürmez.
     expect(partnerFinderCreditTarget({ currentFinderCredits: 0, desired: null })).toBeNull();
     expect(partnerFinderCreditTarget({ currentFinderCredits: 1, desired: null })).toBeNull();
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 3, desired: 2 })).toBeNull();
   });
 });
 

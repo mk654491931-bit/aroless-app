@@ -117,6 +117,7 @@ export function PricingModal({
       clearPlanPurchasePending();
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["plan-usage"] });
+      void qc.invalidateQueries({ queryKey: ["my-subscription"] });
       toast.success("Aboneliğin başlatıldı!", {
         description: "Paketin aktif ve kredilerin tanımlandı.",
       });

@@ -2,13 +2,13 @@
  * Jeton (kredi) bakiyesi — TEK KAYNAK.
  *
  * NEDEN GEREKLİ: `profiles` tablosunda iki ayrı harcanabilir havuz var:
- *   - `finder_credits` → ücretsiz plandaki 2 hoş geldin jetonu (ürün bulucuya özel)
+ *   - `finder_credits` → ücretsiz plandaki 3 hoş geldin jetonu (ürün bulucuya özel)
  *   - `credits`        → genel/ücretli jetonlar (konsey, stüdyo, denetim, bulucu…)
  *
  * Veritabanı kuralı nettir (SQL: `deduct_product_finder_credit`,
  * `deduct_product_finder_credit_for_job`): ürün bulucu ÖNCE `finder_credits`'i
  * harcar, o bitince `credits`'e düşer. Ama arayüz yalnızca `credits` gösteriyordu:
- * ücretsiz kullanıcı (0 genel + 2 finder) rozetinde sürekli **0** görüyor,
+ * ücretsiz kullanıcı (0 genel + 3 finder) rozetinde sürekli **0** görüyor,
  * üstelik `credits <= 0` kontrolü aramayı "kredin bitti" diye ENGELLİYORDU —
  * yani kullanıcı "jeton eksilmiyor" diyordu, çünkü gerçekten harcayan havuz hiç
  * görünmüyordu.
@@ -63,7 +63,7 @@ export function chargePoolFor(profile: CreditProfile | null | undefined): Credit
   return count(profile?.finder_credits) > 0 ? "finder_credits" : "credits";
 }
 
-/** Rozet/tooltip için kısa döküm: "Ürün Bulucu 2 · Genel 0". */
+/** Rozet/tooltip için kısa döküm: "Ürün Bulucu 3 · Genel 0". */
 export function creditBreakdownLabel(balances: CreditBalances): string {
   return `Ürün Bulucu ${balances.finder} · Genel ${balances.general}`;
 }

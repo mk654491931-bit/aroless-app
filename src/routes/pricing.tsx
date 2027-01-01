@@ -5,6 +5,7 @@ import { PLANS, USAGE_ROWS, type PlanId } from "@/lib/plans";
 import { BrandLogo } from "@/components/brand-logo";
 import { useFxRates } from "@/lib/currency";
 import { useAuth } from "@/hooks/use-auth";
+import { useEntitlements } from "@/hooks/use-entitlements";
 import { PricingModal } from "@/components/pricing-modal";
 import { ContactBox } from "@/components/contact-box";
 import { publicPageHead } from "@/lib/seo";
@@ -44,12 +45,13 @@ const MODULE_ROWS = [
   "📝 Listing & Conversion Studio",
   "🧠 14'lü AI Konsey",
   "📈 Büyüme Suite",
+  "👥 Müşteri Simülasyonu",
 ];
 
 const FAQ = [
   {
     q: "Modüller pakete göre kilitli mi?",
-    a: "Hayır. Dokuz modülün tamamı her pakette açıktır; paketler yalnızca aylık kullanım miktarında (kredi ve araç çalıştırma hakkı) farklılaşır.",
+    a: "Hayır. On modülün tamamı her pakette açıktır; paketler yalnızca aylık kullanım miktarında (kredi ve araç çalıştırma hakkı) farklılaşır.",
   },
   {
     q: "Kredi nedir?",
@@ -77,7 +79,10 @@ const FAQ = [
 function PricingPage() {
   const { data } = useFxRates();
   const { user, loading: authLoading } = useAuth();
+  const { tier, loading: entLoading } = useEntitlements();
   const nav = useNavigate();
+  const currentPlan: PlanId | null =
+    tier === "Starter" || tier === "Pro" || tier === "Business" ? tier : null;
   const [cur, setCur] = useState<Cur>("USD");
   // Seçilen paket için ödeme modalı. Tek ödeme yolu (PricingModal) yeniden
   // kullanılır; /pricing eski sürümde yalnız /auth'a yönlendiriyordu ve
@@ -142,13 +147,22 @@ function PricingPage() {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <BrandLogo />
-          <Link
-            to="/auth"
-            search={{ mode: "signup" }}
-            className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-          >
-            Ücretsiz başla
-          </Link>
+          {user ? (
+            <Link
+              to="/dashboard"
+              className="rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium hover:bg-white/5"
+            >
+              Panele dön
+            </Link>
+          ) : (
+            <Link
+              to="/auth"
+              search={{ mode: "signup" }}
+              className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+            >
+              Ücretsiz başla
+            </Link>
+          )}
         </div>
 
         <div className="text-center">
@@ -189,11 +203,18 @@ function PricingPage() {
                   <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
                     <Icon size={16} className="text-brand" /> {p.label}
                   </div>
-                  {p.highlight && (
-                    <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-bold">
-                      En popüler
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {currentPlan === p.id && (
+                      <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                        Mevcut plan
+                      </span>
+                    )}
+                    {p.highlight && (
+                      <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-bold">
+                        En popüler
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="mt-4 text-3xl font-extrabold">
                   {price(p.usd)}
@@ -220,9 +241,9 @@ function PricingPage() {
                 </ul>
                 <button
                   type="button"
-                  disabled={authLoading}
+                  disabled={authLoading || entLoading || currentPlan === p.id}
                   onClick={() => {
-                    if (authLoading) return;
+                    if (authLoading || entLoading || currentPlan === p.id) return;
                     // Oturum yoksa önce kayıt; kullanıcı bu sayfaya geri döner ve
                     // paketi buradan satın alır. Oturum varsa ödeme doğrudan açılır.
                     if (!user) {
@@ -236,8 +257,12 @@ function PricingPage() {
                   }}
                   className={`mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${p.highlight ? "bg-primary text-primary-foreground" : "border border-white/15 hover:bg-white/5"}`}
                 >
-                  {user ? `${p.label} paketini al` : `${p.label} ile başla`}
-                  <ArrowRight size={15} />
+                  {currentPlan === p.id
+                    ? "Mevcut planın"
+                    : user
+                      ? `${p.label} paketini al`
+                      : `${p.label} ile başla`}
+                  {currentPlan !== p.id && <ArrowRight size={15} />}
                 </button>
               </div>
             );

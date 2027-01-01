@@ -41,12 +41,15 @@ const CURRENCIES = ["USD", "EUR", "TRY", "SAR", "GBP"] as const;
 
 export const Route = createFileRoute("/settings")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { paid?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { paid?: 1 } => {
     // `successUrl` her ödemede `/settings?paid=1` ile buraya yönlendirir.
-    // Ölçülen hata: bu parametre HİÇ OKUNMUYORDU; kullanıcı ödemesini yapıyor,
-    // ayarlara dönüyor ve “abonelik başlatıldı” geri bildirimi hiç görünmüyordu.
-    paid: typeof search["paid"] === "string" ? search["paid"] : undefined,
-  }),
+    // Ölçülen hata: router `paid=1` değerini NUMBER olarak ayrıştırıyor; yalnız
+    // string kabul etmek değeri sessizce undefined yapıyor ve ödeme sonrası
+    // doğrulama hiç başlamıyordu. Değeri sayı 1 olarak sabitle: string döndürmek
+    // adresi `?paid=%221%22` yapıyordu.
+    const raw = search["paid"];
+    return { paid: raw === 1 || raw === "1" ? 1 : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Settings — Aroless" },
@@ -102,7 +105,7 @@ function SettingsPage() {
    * Artık ödeme sonrası akış burada doğrulanır ve kullanıcıya gerçek durum
    * söylenir (doğrulanamadıysa “başladı” YOK, dürüstçe uyarı var).
    */
-  const justPaid = search.paid === "1";
+  const justPaid = search.paid === 1;
   const confirmation = useSubscriptionConfirmation({
     enabled: justPaid && !loading && !!user,
     tier: profQ.data?.subscription_tier,
@@ -117,6 +120,9 @@ function SettingsPage() {
       clearPlanPurchasePending();
       void qc.invalidateQueries({ queryKey: ["profile"] });
       void qc.invalidateQueries({ queryKey: ["plan-usage"] });
+      // Abonelik yönetimi kartı ayrı anahtar kullanır; tazelenmezse paket
+      // "Starter" görünürken altında "ücretli aboneliğin yok" yazıyordu.
+      void qc.invalidateQueries({ queryKey: ["my-subscription"] });
       toast.success("Aboneliğin başlatıldı!");
       // `paid=1` temizlenir: sayfa yenilenirse doğrulama tekrar tetiklenmez.
       nav({ to: "/settings", search: {} as never, replace: true });
@@ -191,6 +197,8 @@ function SettingsPage() {
     currentPeriodEnd: subQ.data?.currentPeriodEnd,
   });
   const endLabel = formatSubscriptionEnd(subView.endsAt, locale);
+  const balances = creditBalances(profQ.data);
+  const isFreePlan = planLabelFor(profQ.data?.subscription_tier) === "Free";
 
   if (loading || !user)
     return (
@@ -338,7 +346,11 @@ function SettingsPage() {
             <Info label="Plan" value={planLabelFor(profQ.data?.subscription_tier)} />
             <Info
               label={t("credits")}
-              value={`${creditBalances(profQ.data).total} (${creditBreakdownLabel(creditBalances(profQ.data))})`}
+              value={
+                isFreePlan
+                  ? `${balances.total} (${creditBreakdownLabel(balances)})`
+                  : String(balances.total)
+              }
             />
           </div>
 
@@ -421,7 +433,7 @@ function SettingsPage() {
             to="/pricing"
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/10"
           >
-            Planları ve kredi paketlerini gör
+            Paketleri gör
           </Link>
         </section>
 
