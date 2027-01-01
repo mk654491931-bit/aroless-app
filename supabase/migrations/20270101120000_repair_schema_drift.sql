@@ -1,5 +1,5 @@
 -- ============================================================================
--- CANLI ŞEMA KAYMASI ONARIMI — eksik tablo, kolon, fonksiyon ve kısıtlar
+-- CANLI ŞEMA KAYMASI ONARIMI — BÖLÜM 1: DÜŞÜK RİSKLİ TABLO / KOLON / KISIT
 --
 -- NEDEN: Canlı veritabanında bazı eski migration'lar hiç uygulanmamış ya da
 -- yarı uygulanmıştı. Ölçülen eksikler:
@@ -14,10 +14,15 @@
 --                yüzünden 20260907 migration'ı kolonları eklememişti)
 --   • Fonksiyonlar: gen_public_id, set_public_id, protect_public_id,
 --                is_admin_email, is_designated_admin, get_initial_credits,
---                log_ai_usage, claim_admin_daily_credits,
---                profiles_guard_server_columns
+--                log_ai_usage, claim_admin_daily_credits
 --   • Kısıtlar : promo_codes_discount_range (0 indirimine izin vermeli),
 --                calculator_leads_calculator_check ('niche' değeri)
+--
+-- SIRA: Bu dosya YALNIZCA düşük riskli onarımları içerir ve ÖNCE çalıştırılır.
+-- 20261022 güvenlik sıkılaştırması (profiles sütun kilidi, arama işleri,
+-- promo toplu listeleme) AYRI dosyadadır ve ancak bu dosyanın kontrolleri
+-- "ok" olduktan sonra çalıştırılmalıdır:
+--   supabase/migrations/20270101130000_security_hardening_20261022.sql
 --
 -- Bu dosya TEKRAR ÇALIŞTIRILABİLİR (idempotent): var olan nesneyi atlar,
 -- politikaları önce düşürüp yeniden kurar. VERİ SİLMEZ. Yalnızca eksik
@@ -583,73 +588,10 @@ GRANT EXECUTE ON FUNCTION public.claim_admin_daily_credits() TO authenticated;
 
 
 -- ---------------------------------------------------------------------------
--- 5) PROFILES — SUNUCU-YÖNETİMLİ SÜTUN KORUMASI (20261022000000)
---    Canlıda kolonlar eksikken tetikleyici varsa kullanıcı ayar kaydı
---    "record new has no field ..." hatası veriyordu. Kolonlar yukarıda
---    eklendi; yetki ve tetikleyiciyi de idempotent biçimde garanti et.
--- ---------------------------------------------------------------------------
-REVOKE ALL ON public.profiles FROM authenticated, anon;
-GRANT SELECT ON public.profiles TO authenticated;
-GRANT UPDATE (language, currency, notifications_enabled, onboarding_completed)
-  ON public.profiles TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.profiles_guard_server_columns()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public
-AS $function$
-BEGIN
-  -- service_role (sunucu) ve SECURITY DEFINER sahibi (postgres) serbest.
-  IF current_user IN ('postgres', 'service_role', 'supabase_admin') THEN
-    RETURN NEW;
-  END IF;
-
-  IF NEW.credits IS DISTINCT FROM OLD.credits
-     OR NEW.finder_credits IS DISTINCT FROM OLD.finder_credits
-     OR NEW.sim_credits IS DISTINCT FROM OLD.sim_credits
-     OR NEW.credits_spent IS DISTINCT FROM OLD.credits_spent
-     OR NEW.credits_reset_at IS DISTINCT FROM OLD.credits_reset_at
-     OR NEW.welcome_credits_granted_at IS DISTINCT FROM OLD.welcome_credits_granted_at
-     OR NEW.admin_credits_granted IS DISTINCT FROM OLD.admin_credits_granted
-     OR NEW.referred_by IS DISTINCT FROM OLD.referred_by
-     OR NEW.subscription_tier IS DISTINCT FROM OLD.subscription_tier
-     OR NEW.subscription_status IS DISTINCT FROM OLD.subscription_status
-     OR NEW.current_period_start IS DISTINCT FROM OLD.current_period_start
-     OR NEW.current_period_end IS DISTINCT FROM OLD.current_period_end
-     OR NEW.next_billed_at IS DISTINCT FROM OLD.next_billed_at
-  THEN
-    RAISE EXCEPTION 'server_managed_profile_columns'
-      USING ERRCODE = '42501',
-            HINT = 'Bakiye, kota ve abonelik alanları yalnız sunucu tarafından yazılır.';
-  END IF;
-
-  RETURN NEW;
-END;
-$function$;
-
-REVOKE ALL ON FUNCTION public.profiles_guard_server_columns() FROM PUBLIC, anon, authenticated;
-
-DROP TRIGGER IF EXISTS profiles_guard_server_columns ON public.profiles;
-CREATE TRIGGER profiles_guard_server_columns
-  BEFORE UPDATE ON public.profiles
-  FOR EACH ROW EXECUTE FUNCTION public.profiles_guard_server_columns();
-
--- Arama işlerinin sonucunu/durumunu istemci yazamaz (yalnız sunucu günceller).
-DROP POLICY IF EXISTS "searches_update_own" ON public.searches;
-DROP POLICY IF EXISTS "searches_insert_own" ON public.searches;
-REVOKE INSERT, UPDATE, DELETE ON public.searches FROM authenticated, anon;
-GRANT SELECT ON public.searches TO authenticated;
-
--- Tüm aktif promo kodlarını oturum açmış herkese listeleme politikası kapalıdır.
-DROP POLICY IF EXISTS "Authenticated view active codes" ON public.promo_codes;
-
-
--- ---------------------------------------------------------------------------
--- 6) KISIT ONARIMLARI
+-- 5) KISIT ONARIMLARI
 -- ---------------------------------------------------------------------------
 
--- 6a) Affiliate kodları indirim taşımaz (discount_pct = 0). Canlıdaki eski
+-- 5a) Affiliate kodları indirim taşımaz (discount_pct = 0). Canlıdaki eski
 --     kısıt `>= 1` olduğu için "Kod ver" hata veriyordu.
 ALTER TABLE public.promo_codes DROP CONSTRAINT IF EXISTS promo_codes_discount_range;
 ALTER TABLE public.promo_codes
@@ -658,7 +600,7 @@ ALTER TABLE public.promo_codes ALTER COLUMN discount_pct SET DEFAULT 0;
 COMMENT ON COLUMN public.promo_codes.discount_pct IS
   '0 = indirim yok (yalnız komisyon atfı/sayım). İndirimler Paddle panelinde tanımlanır; uygulama checkout''a indirim kodu göndermez.';
 
--- 6b) Niş sayfası e-posta kayıtları calculator = 'niche' değerini kullanır.
+-- 5b) Niş sayfası e-posta kayıtları calculator = 'niche' değerini kullanır.
 --     Kısıt yalnız eski iki değeri kabul ediyorsa onarılır (idempotent).
 DO $do$
 BEGIN
@@ -679,13 +621,14 @@ $do$;
 
 
 -- ---------------------------------------------------------------------------
--- 7) PostgREST şema önbelleğini tazele (yeni tablo/fonksiyonlar hemen görünsün)
+-- 6) PostgREST şema önbelleğini tazele (yeni tablo/fonksiyonlar hemen görünsün)
 -- ---------------------------------------------------------------------------
 NOTIFY pgrst, 'reload schema';
 
 
 -- ---------------------------------------------------------------------------
--- 8) KONTROL — tüm satırlar "ok = true" olmalı
+-- 7) KONTROL — tüm satırlar "ok = true" olmalı
+--    (20261022 güvenlik kontrolleri ayrı dosyanın sonundadır)
 -- ---------------------------------------------------------------------------
 SELECT kontrol, ok FROM (
   SELECT 'tablo: credit_usage_log' AS kontrol, to_regclass('public.credit_usage_log') IS NOT NULL AS ok
@@ -693,16 +636,32 @@ SELECT kontrol, ok FROM (
   UNION ALL SELECT 'tablo: roi_entries', to_regclass('public.roi_entries') IS NOT NULL
   UNION ALL SELECT 'tablo: store_audits', to_regclass('public.store_audits') IS NOT NULL
   UNION ALL SELECT 'tablo: creative_assets', to_regclass('public.creative_assets') IS NOT NULL
-  UNION ALL SELECT 'kolon: profiles.public_id', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'public_id')
-  UNION ALL SELECT 'kolon: profiles.user_id_number', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'user_id_number')
-  UNION ALL SELECT 'kolon: profiles.welcome_credits_granted_at', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'welcome_credits_granted_at')
-  UNION ALL SELECT 'kolon: profiles.admin_credits_granted', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'admin_credits_granted')
-  UNION ALL SELECT 'kolon: subscriptions.paddle_subscription_id', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'subscriptions' AND column_name = 'paddle_subscription_id')
+  UNION ALL SELECT 'kolon: profiles (4 eksik kolon)', (
+    SELECT count(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'profiles'
+      AND column_name IN ('public_id', 'user_id_number', 'welcome_credits_granted_at', 'admin_credits_granted')
+  ) = 4
+  UNION ALL SELECT 'kolon: subscriptions (9 eksik kolon)', (
+    SELECT count(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'subscriptions'
+      AND column_name IN (
+        'paddle_subscription_id', 'paddle_customer_id', 'tier', 'currency',
+        'current_period_start', 'next_billed_at', 'cancel_at_period_end',
+        'canceled_at', 'created_at'
+      )
+  ) = 9
+  UNION ALL SELECT 'kısıt: subscriptions_paddle_subscription_key', EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'subscriptions_paddle_subscription_key'
+      AND conrelid = 'public.subscriptions'::regclass
+  )
   UNION ALL SELECT 'fonksiyon: log_ai_usage', to_regprocedure('public.log_ai_usage(text, integer)') IS NOT NULL
   UNION ALL SELECT 'fonksiyon: claim_admin_daily_credits', to_regprocedure('public.claim_admin_daily_credits()') IS NOT NULL
   UNION ALL SELECT 'fonksiyon: is_designated_admin', to_regprocedure('public.is_designated_admin(text)') IS NOT NULL
+  UNION ALL SELECT 'fonksiyon: is_admin_email', to_regprocedure('public.is_admin_email(text)') IS NOT NULL
   UNION ALL SELECT 'fonksiyon: gen_public_id', to_regprocedure('public.gen_public_id()') IS NOT NULL
-  UNION ALL SELECT 'fonksiyon: profiles_guard_server_columns', to_regprocedure('public.profiles_guard_server_columns()') IS NOT NULL
+  UNION ALL SELECT 'fonksiyon: get_initial_credits', to_regprocedure('public.get_initial_credits(text)') IS NOT NULL
+  UNION ALL SELECT 'fonksiyon: set_public_id / protect_public_id', to_regprocedure('public.set_public_id()') IS NOT NULL AND to_regprocedure('public.protect_public_id()') IS NOT NULL
   UNION ALL SELECT 'kısıt: promo_codes_discount_range (>= 0)', EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'promo_codes_discount_range'

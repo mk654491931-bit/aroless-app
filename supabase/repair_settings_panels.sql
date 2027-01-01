@@ -9,8 +9,10 @@
 --
 --  NOT: Eksik şema parçaları (credit_usage_log, free_credit_audit, roi_entries,
 --  store_audits, creative_assets; profiles/subscriptions kolonları; eksik
---  RPC'ler) için supabase/migrations/20270101120000_repair_schema_drift.sql
---  dosyasını da çalıştırın. İki dosya da idempotenttir.
+--  RPC'ler) için önce supabase/migrations/20270101120000_repair_schema_drift.sql,
+--  doğrulandıktan sonra 20261022 güvenlik sıkılaştırması için
+--  supabase/migrations/20270101130000_security_hardening_20261022.sql dosyasını
+--  çalıştırın. Tüm dosyalar idempotenttir.
 -- ============================================================================
 
 

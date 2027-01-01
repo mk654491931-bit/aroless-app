@@ -252,10 +252,16 @@ describe("promo_codes indirim kısıtı (affiliate kodu indirimsizdir)", () => {
  *   • RPC'ler: log_ai_usage, claim_admin_daily_credits,
  *     is_designated_admin, gen_public_id
  *
- * Bu testler onarımın eksiksiz ve yeniden çalıştırılabilir olduğunu kilitler;
- * canlıya uygulanması operasyon adımıdır (Supabase SQL Editor).
+ * Onarım bilinçli olarak İKİ dosyaya ayrıldı:
+ *   1. 20270101120000_repair_schema_drift.sql — düşük riskli tablo/kolon/kısıt
+ *      ve eksik fonksiyon onarımları (önce bu çalışır).
+ *   2. 20270101130000_security_hardening_20261022.sql — 20261022 güvenlik
+ *      sıkılaştırması (profiles sütun kilidi, arama işleri, promo listeleme).
+ *
+ * Bu testler iki dosyanın kapsamını ve sırasını kilitler; canlıya uygulanması
+ * operasyon adımıdır (Supabase SQL Editor).
  */
-describe("canli sema kaymasi onarimi", () => {
+describe("canli sema kaymasi onarimi (bolum 1: dusuk riskli)", () => {
   const repairFile = filenames.find((name) => name.includes("repair_schema_drift"));
   const sql = repairFile ? readMigration(repairFile) : "";
 
@@ -318,10 +324,14 @@ describe("canli sema kaymasi onarimi", () => {
       "get_initial_credits",
       "log_ai_usage",
       "claim_admin_daily_credits",
-      "profiles_guard_server_columns",
     ]) {
       expect(sql).toContain(`CREATE OR REPLACE FUNCTION public.${fn}(`);
     }
+    // 20261022 güvenlik sıkılaştırması ayrı dosyada olmalı; bu dosyada değil.
+    expect(sql).not.toContain("profiles_guard_server_columns");
+    expect(sql).not.toContain("REVOKE ALL ON public.profiles");
+    expect(sql).not.toContain("searches_update_own");
+    expect(sql).not.toContain("Authenticated view active codes");
     // Kullanıcı kapsamlı RPC'ler yalnız oturum açmış kullanıcıya açıktır.
     expect(sql).toMatch(
       /REVOKE ALL ON FUNCTION public\.log_ai_usage\(text, integer\) FROM PUBLIC, anon;/,
@@ -350,6 +360,59 @@ describe("canli sema kaymasi onarimi", () => {
     // 20260827_100000 dosyasındaki admin silme bölümü onarıma kopyalanmamalı.
     expect(sql).not.toContain("DELETE FROM public.user_roles");
     expect(sql).toContain("NOTIFY pgrst, 'reload schema'");
+  });
+});
+
+/**
+ * 20261022 güvenlik sıkılaştırması ayrı dosyada ve onarımdan SONRA gelir:
+ * önce şema onarımı doğrulanır, sonra istemci yazma yüzeyi daraltılır.
+ */
+describe("20261022 guvenlik sikilastirmasi (bolum 2)", () => {
+  const securityFile = filenames.find((name) => name.includes("security_hardening_20261022"));
+  const sql = securityFile ? readMigration(securityFile) : "";
+
+  it("vardır, adı geçerlidir ve onarım dosyasından sonra sıralanır", () => {
+    expect(securityFile).toBeDefined();
+    expect(/^\d{14}_.+\.sql$/.test(securityFile!)).toBe(true);
+    expect((securityFile ?? "") > "20270101120000_repair_schema_drift.sql").toBe(true);
+  });
+
+  it("profiles tablo düzeyi UPDATE'i kaldırır, yalnız dört sütunu açar", () => {
+    expect(sql).toContain("REVOKE ALL ON public.profiles FROM authenticated, anon;");
+    expect(sql).toContain("GRANT SELECT ON public.profiles TO authenticated;");
+    expect(sql).toContain(
+      "GRANT UPDATE (language, currency, notifications_enabled, onboarding_completed)",
+    );
+  });
+
+  it("sunucu-yönetimli sütun bekçisini ve tetikleyicisini kurar", () => {
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.profiles_guard_server_columns()");
+    expect(sql).toContain("RAISE EXCEPTION 'server_managed_profile_columns'");
+    expect(sql).toMatch(
+      /DROP TRIGGER IF EXISTS profiles_guard_server_columns ON public\.profiles;[\s\S]*CREATE TRIGGER profiles_guard_server_columns/,
+    );
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.profiles_guard_server_columns\(\) FROM PUBLIC, anon, authenticated;/,
+    );
+  });
+
+  it("arama işleri yazmasını ve toplu promo listelemesini kapatır", () => {
+    expect(sql).toMatch(/DROP POLICY IF EXISTS "searches_update_own" ON public\.searches;/);
+    expect(sql).toMatch(/DROP POLICY IF EXISTS "searches_insert_own" ON public\.searches;/);
+    expect(sql).toContain(
+      "REVOKE INSERT, UPDATE, DELETE ON public.searches FROM authenticated, anon;",
+    );
+    expect(sql).toMatch(
+      /DROP POLICY IF EXISTS "Authenticated view active codes" ON public\.promo_codes;/,
+    );
+  });
+
+  it("onarım dosyasındaki kolonlar yoksa net hata verir ve kontrolleri içerir", () => {
+    expect(sql).toContain("welcome_credits_granted_at");
+    expect(sql).toContain("admin_credits_granted");
+    expect(sql).toContain("RAISE EXCEPTION");
+    expect(sql).toContain("NOTIFY pgrst, 'reload schema'");
+    expect(sql).toContain("has_column_privilege");
   });
 });
 
