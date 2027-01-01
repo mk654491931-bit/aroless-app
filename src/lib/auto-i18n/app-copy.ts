@@ -78,6 +78,27 @@ export const APP_COPY: Record<string, Copy> = {
     fr: "Offre actuelle",
     ar: "الخطة الحالية",
   },
+  "Kalan jeton": {
+    en: "Credits left",
+    es: "Créditos restantes",
+    de: "Verbleibende Credits",
+    fr: "Crédits restants",
+    ar: "الأرصدة المتبقية",
+  },
+  "kalan / kullanılan": {
+    en: "remaining / used",
+    es: "restante / usado",
+    de: "übrig / genutzt",
+    fr: "restant / utilisé",
+    ar: "متبقٍ / مستخدم",
+  },
+  "👥 Müşteri Simülasyonu": {
+    en: "👥 Customer Simulation",
+    es: "👥 Simulación de clientes",
+    de: "👥 Kundensimulation",
+    fr: "👥 Simulation client",
+    ar: "👥 محاكاة العملاء",
+  },
   "Çıkış yap": {
     en: "Sign out",
     es: "Cerrar sesión",

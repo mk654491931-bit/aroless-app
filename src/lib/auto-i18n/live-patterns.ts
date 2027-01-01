@@ -12,6 +12,10 @@ type Rule = readonly [RegExp, string];
 
 const RULES: Record<Lang, readonly Rule[]> = {
   en: [
+    [/^(\d+) gün kaldı$/, "$1 days left"],
+    [/^(\S+) kaldı$/, "$1 left"],
+    [/^kullanılan (\S+)$/, "used $1"],
+    [/^(\S+) paketini al$/, "Get $1 plan"],
     [/^(\d+) dk önce$/, "$1 min ago"],
     [/^(\d+) sa önce$/, "$1 h ago"],
     [/^(\d+) gün önce$/, "$1 days ago"],
@@ -44,6 +48,10 @@ const RULES: Record<Lang, readonly Rule[]> = {
     [/^Davet kodu uygulandı · \+(\d+) kredi$/, "Referral code applied · +$1 credits"],
   ],
   es: [
+    [/^(\d+) gün kaldı$/, "$1 días restantes"],
+    [/^(\S+) kaldı$/, "$1 restantes"],
+    [/^kullanılan (\S+)$/, "usado $1"],
+    [/^(\S+) paketini al$/, "Elegir plan $1"],
     [/^(\d+) dk önce$/, "hace $1 min"],
     [/^(\d+) sa önce$/, "hace $1 h"],
     [/^(\d+) gün önce$/, "hace $1 días"],
@@ -76,6 +84,10 @@ const RULES: Record<Lang, readonly Rule[]> = {
     [/^Davet kodu uygulandı · \+(\d+) kredi$/, "Código de invitación aplicado · +$1 créditos"],
   ],
   de: [
+    [/^(\d+) gün kaldı$/, "$1 Tage übrig"],
+    [/^(\S+) kaldı$/, "$1 übrig"],
+    [/^kullanılan (\S+)$/, "verwendet $1"],
+    [/^(\S+) paketini al$/, "$1-Tarif wählen"],
     [/^(\d+) dk önce$/, "vor $1 Min."],
     [/^(\d+) sa önce$/, "vor $1 Std."],
     [/^(\d+) gün önce$/, "vor $1 Tagen"],
@@ -108,6 +120,10 @@ const RULES: Record<Lang, readonly Rule[]> = {
     [/^Davet kodu uygulandı · \+(\d+) kredi$/, "Einladungscode angewendet · +$1 Credits"],
   ],
   fr: [
+    [/^(\d+) gün kaldı$/, "$1 jours restants"],
+    [/^(\S+) kaldı$/, "$1 restants"],
+    [/^kullanılan (\S+)$/, "utilisé $1"],
+    [/^(\S+) paketini al$/, "Choisir l'offre $1"],
     [/^(\d+) dk önce$/, "il y a $1 min"],
     [/^(\d+) sa önce$/, "il y a $1 h"],
     [/^(\d+) gün önce$/, "il y a $1 jours"],
@@ -140,6 +156,10 @@ const RULES: Record<Lang, readonly Rule[]> = {
     [/^Davet kodu uygulandı · \+(\d+) kredi$/, "Code de parrainage appliqué · +$1 crédits"],
   ],
   ar: [
+    [/^(\d+) gün kaldı$/, "$1 يوم متبقٍ"],
+    [/^(\S+) kaldı$/, "$1 متبقٍ"],
+    [/^kullanılan (\S+)$/, "مستخدم $1"],
+    [/^(\S+) paketini al$/, "اختر باقة $1"],
     [/^(\d+) dk önce$/, "قبل $1 دقيقة"],
     [/^(\d+) sa önce$/, "قبل $1 ساعة"],
     [/^(\d+) gün önce$/, "قبل $1 يوم"],

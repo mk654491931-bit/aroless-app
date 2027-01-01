@@ -67,6 +67,14 @@ function translateBody(key: string): string | null {
   const direct = translateKey(key);
   if (direct) return direct;
 
+  // Baştaki ayırıcı: `lookup` baştaki boşluğu kırptığı için "· Ürün Bulucu 0 · Genel 30"
+  // ilk "·" önünde boşluk kalmaz ve aşağıdaki segment bölme ilk parçayı kaçırır.
+  const leading = key.match(/^([·•|—–])\s+(.+)$/);
+  if (leading) {
+    const rest = translateBody(leading[2]);
+    if (rest) return `${leading[1]} ${rest}`;
+  }
+
   // "Label · other label" — translate each segment on its own.
   if (SEGMENT_SPLIT.test(key)) {
     const parts = key.split(SEGMENT_SPLIT);
