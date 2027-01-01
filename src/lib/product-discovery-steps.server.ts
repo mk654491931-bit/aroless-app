@@ -442,6 +442,14 @@ export async function executeProductDiscoveryStep(args: {
           input.lang,
         );
 
+        // Teslim edilecek ürün yoksa iş "tamamlandı" sayılmaz: kullanıcı boş
+        // sonuç için ödeme yapmaz. İş failed olur ve kredi bir kez iade edilir.
+        if (!top_products || top_products.length === 0) {
+          const message = "empty_result";
+          await failStep(runId, userId, message);
+          return { ok: false, error: message };
+        }
+
         const job = await readDiscoveryJob(runId);
         // Terminal yazma: `finish_discovery_job` yalnız `status='processing'`
         // iken yazar, bu yüzden iki teslimat çift sonuç üretemez.

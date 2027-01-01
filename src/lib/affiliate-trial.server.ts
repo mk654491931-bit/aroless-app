@@ -2,7 +2,7 @@ import { partnerFinderCreditTarget, resolveSignupFinderCredits } from "@/lib/aff
 
 /**
  * ORTAK DENEME KREDİSİ — affiliate kodunun getirdiği yeni ücretsiz hesaba
- * anlaşmadaki ürün bulucu kredisini (ör. 3) verir.
+ * anlaşmadaki ürün bulucu kredisini (varsayılan 3) verir.
  *
  * NEDEN TS TARAFINDA: kredi kaydı `handle_new_user` trigger'ında (standart 2)
  * doğar; promo kodu ise hesap açıldıktan SONRA bağlanır. Bu yüzden yükseltme,

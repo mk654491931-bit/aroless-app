@@ -1718,13 +1718,13 @@ const AffiliateTermsInput = z.object({
   holdDays: z.number().int().min(0).max(90),
   /** Ödeme eşiği (cent). 0 = eşik yok. */
   minPayoutCents: z.number().int().min(0).max(10_000_000),
-  /** Kodla gelen yeni hesaba verilecek bulucu kredisi. null = standart 2. */
+  /** Kodla gelen yeni hesaba verilecek bulucu kredisi. null = varsayılan 3. */
   signupFinderCredits: z.number().int().min(1).max(10).nullable(),
 });
 
 /**
  * Admin: bir affiliate'in anlaşma şartlarını kaydeder.
- * Program varsayılanları (30 gün / $75 / 2 kredi) başka affiliate'leri etkilemez.
+ * Program varsayılanları (30 gün / $75 / 3 kredi) başka affiliate'leri etkilemez.
  */
 export const adminSetAffiliateTerms = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

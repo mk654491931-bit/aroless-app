@@ -4,6 +4,9 @@ import {
   AFFILIATE_CODE_PATTERN,
   COMMISSION_MAX_MONTHS,
   DEFAULT_COMMISSION_RATE_PCT,
+  DEFAULT_SIGNUP_FINDER_CREDITS,
+  partnerFinderCreditTarget,
+  resolveSignupFinderCredits,
   MIN_COMMISSION_GROSS_CENTS,
   MIN_PAYOUT_CENTS,
   clampCommissionRate,
@@ -203,6 +206,30 @@ describe("paddlePrefillDiscountCode — ödeme ekranına ön-doldurma", () => {
     expect(paddlePrefillDiscountCode({ code: "%20OFF", discountPct: 20 })).toBeNull();
     expect(paddlePrefillDiscountCode({ code: "AYSE20", discountPct: -5 })).toBeNull();
     expect(paddlePrefillDiscountCode({ code: "AYSE20", discountPct: Number.NaN })).toBeNull();
+  });
+});
+
+describe("affiliate deneme kredisi — varsayılan 3", () => {
+  it("boş/geçersiz değer varsayılan 3 krediye döner", () => {
+    expect(DEFAULT_SIGNUP_FINDER_CREDITS).toBe(3);
+    expect(resolveSignupFinderCredits(null)).toBe(3);
+    expect(resolveSignupFinderCredits(undefined)).toBe(3);
+    expect(resolveSignupFinderCredits("abc")).toBe(3);
+    expect(resolveSignupFinderCredits(0)).toBe(3);
+    expect(resolveSignupFinderCredits(11)).toBe(3);
+  });
+
+  it("admin özel değer girerse 1-10 arası o değer kullanılır", () => {
+    expect(resolveSignupFinderCredits(5)).toBe(5);
+    expect(resolveSignupFinderCredits("4")).toBe(4);
+  });
+
+  it("standart hoş geldin kredisi 2 ise hedef 3'e yükseltilir", () => {
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 2, desired: null })).toBe(3);
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 2, desired: 5 })).toBe(5);
+    // Kredi azalmış/engellenmişse ek kredi verilmez.
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 0, desired: null })).toBeNull();
+    expect(partnerFinderCreditTarget({ currentFinderCredits: 1, desired: null })).toBeNull();
   });
 });
 

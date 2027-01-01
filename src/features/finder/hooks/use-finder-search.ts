@@ -513,6 +513,8 @@ export function useFinderSearch(opts: {
         return { ok: false, fallback: true, reason: started.detail ?? "queue_failed", paid: false };
       }
 
+      // Kredi başlatma anında düştüğü için bakiyeyi hemen tazele.
+      qc.invalidateQueries({ queryKey: ["profile"] });
       // Güvenlik zamanlayıcısı ÖN PLAN + ARKA PLAN penceresini kapsasın: eskiden
       // 280. saniyede kendiliğinden patlayıp aynı anda hem hata kartını hem
       // zaman aşımı mesajını üretiyordu (yoklama döngüsü daha bitmemişti bile).
@@ -560,8 +562,8 @@ export function useFinderSearch(opts: {
           if (rows.length === 0) {
             // Sonuç boş: bu bir HATA değil, dürüst bir "bulunamadı" cevabıdır.
             // İkinci bir tam arama çalıştırmak aynı sonucu verir ve yalnız
-            // 280 sn daha yakar.
-            return { ok: false, fallback: false, reason: "empty_result", paid: true };
+            // 280 sn daha yakar. Kredi sunucuda iade edilir.
+            return { ok: false, fallback: false, reason: "empty_result", paid: false };
           }
           return { ok: true, rows };
         }
@@ -604,6 +606,8 @@ export function useFinderSearch(opts: {
           // hiçbir zaman öğrenemiyordu.
           setStalled(false);
           setStillRunning(false);
+          // Başarısız/boş koşuda kredi iadesi olabileceği için bakiyeyi tazele.
+          qc.invalidateQueries({ queryKey: ["profile"] });
           const explained = describeDiscoveryFailure(outcome.reason);
           setSearchError({
             kind: outcome.reason === "empty_result" ? "unknown" : "server",
@@ -650,6 +654,7 @@ export function useFinderSearch(opts: {
           return;
         }
         if (outcome.paid) {
+          qc.invalidateQueries({ queryKey: ["profile"] });
           // Kredi harcanmış durumda: eski hat KENDİ kredisini düşeceği için
           // düşmek, kullanıcıyı aynı arama için İKİ KEZ ücretlendirmek demek.
           // Kullanıcı dürüstçe bilgilendirilir; ikinci kez denemesi yeterli.
@@ -860,6 +865,8 @@ export function useFinderSearch(opts: {
       setSearchError({ ...describeSearchFailure(err.message), raw: err.message });
     },
     onSettled: () => {
+      // Ölçülmüş yol da kredi düşer/iade eder: bakiyeyi her durumda tazele.
+      qc.invalidateQueries({ queryKey: ["profile"] });
       // Güvenlik zamanlayıcısı ölçülmüş yol için de temizlenmeli: aksi hâlde
       // sonuç teslim edildikten dakikalar sonra "hâlâ çalışıyor" şeridi açılırdı.
       setStalled(false);
@@ -879,6 +886,8 @@ export function useFinderSearch(opts: {
 
   const runSearch = useCallback(
     (nicheValue: string, resultQuerySetter?: (v: string) => void) => {
+      // Arama sürerken ikinci bir arama başlatma: iki kez kredi düşmesin.
+      if (searching) return;
       if (!nicheValue.trim()) return toast.error(opts.t("ui.enter_niche"));
       if (opts.platforms.length === 0) return toast.error(opts.t("ui.select_platform"));
       if (opts.profileIsSuccess && (opts.profileCredits ?? 0) <= 0) {
@@ -1003,6 +1012,7 @@ export function useFinderSearch(opts: {
       opts.onNeedUpgrade,
       opts.niche,
       armSafetyTimer,
+      searching,
       gen,
     ],
   );
@@ -1056,6 +1066,7 @@ export function useFinderSearch(opts: {
             writeStoredRun(null);
             setStillRunning(false);
             setDiscoveryPipelineActive(false);
+            qc.invalidateQueries({ queryKey: ["profile"] });
             setSearchError({
               kind: "server",
               title: "Arama motoru çalışamadı",
@@ -1070,6 +1081,7 @@ export function useFinderSearch(opts: {
             writeStoredRun(null);
             setStillRunning(false);
             setDiscoveryPipelineActive(false);
+            qc.invalidateQueries({ queryKey: ["profile"] });
             if (rows.length > 0) {
               const products = attachWinnerScores(toWinningProducts(rows, rows));
               opts.onResults(products, [], null);

@@ -652,7 +652,7 @@ function FragmentRow({
           <div>%{row.commission_rate_pct}</div>
           <span className="block text-[10px] text-muted-foreground">
             {rowHoldDays} gün · {rowMinCents > 0 ? money(rowMinCents) : "eşik yok"} ·{" "}
-            {row.signup_finder_credits ? `${row.signup_finder_credits} kredi` : "2 kredi"}
+            {row.signup_finder_credits ? `${row.signup_finder_credits} kredi` : "3 kredi"}
           </span>
           </span>
         </td>
@@ -974,7 +974,7 @@ function FragmentRow({
                   <b className="text-foreground">
                     {row.signup_finder_credits
                       ? `${row.signup_finder_credits} bulucu kredisi`
-                      : "standart (2)"}
+                      : "standart (3)"}
                   </b>
                 </span>
                 <button
@@ -1026,7 +1026,7 @@ function FragmentRow({
                   </label>
                   <label className="text-xs">
                     <span className="mb-1 block text-muted-foreground">
-                      Deneme kredisi (bulucu; boş = 2)
+                      Deneme kredisi (bulucu; boş = 3)
                     </span>
                     <input
                       type="number"
@@ -1034,7 +1034,7 @@ function FragmentRow({
                       max={10}
                       value={trialDraft}
                       onChange={(e) => setTrialDraft(e.target.value)}
-                      placeholder="2"
+                      placeholder="3"
                       className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-brand"
                     />
                   </label>

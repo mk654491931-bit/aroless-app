@@ -1129,8 +1129,10 @@ function Dashboard() {
                   <FinderMemoryBar
                     recent={recent}
                     onPick={(q) => {
+                      // Geçmiş/öneri çipi yalnız aramayı doldurur; kullanıcı
+                      // "Find Winners"a basınca arama başlar ve kredi düşer.
                       setNiche(q);
-                      if (!searching) runSearch(q, setResultQuery);
+                      nicheInputRef.current?.focus();
                     }}
                     onRemove={removeRecent}
                     onClear={clearRecent}

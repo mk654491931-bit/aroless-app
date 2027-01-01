@@ -93,20 +93,23 @@ export function resolveMinPayoutCents(raw: unknown): number {
   return Math.max(0, Math.floor(n));
 }
 
+/** Affiliate kodundan gelen yeni hesaba verilecek varsayılan bulucu kredisi. */
+export const DEFAULT_SIGNUP_FINDER_CREDITS = 3;
+
 /**
  * Affiliate kodunun getirdiği yeni hesaba verilecek ürün bulucu kredisi.
- * NULL / geçersiz = standart (handle_new_user: 2). 1-10 arası kabul edilir.
+ * NULL / geçersiz = varsayılan (3); admin 1-10 arası özel değer girebilir.
  */
-export function resolveSignupFinderCredits(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
+export function resolveSignupFinderCredits(raw: unknown): number {
+  if (raw === null || raw === undefined) return DEFAULT_SIGNUP_FINDER_CREDITS;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < 1 || n > 10) return null;
+  if (!Number.isFinite(n) || n < 1 || n > 10) return DEFAULT_SIGNUP_FINDER_CREDITS;
   return Math.floor(n);
 }
 
 /**
  * ORTAK DENEME KREDİSİ — kayıt sırasında verilen standart 2 bulucu krediyi
- * affiliate'in istediği sayıya yükseltir (ör. 3).
+ * affiliate'in istediği sayıya yükseltir (varsayılan: 3).
  *
  * YALNIZ standart hoş geldin kredisi duruyorsa (tam 2) uygulanır: mükerrer
  * cihaz/IP yüzünden sıfırlanmış (0) ya da kredisi azalmış hesaba ek kredi
@@ -117,7 +120,7 @@ export function partnerFinderCreditTarget(opts: {
   desired: unknown;
 }): number | null {
   const desired = resolveSignupFinderCredits(opts.desired);
-  if (desired === null || desired <= 2) return null;
+  if (desired <= 2) return null;
   const current = Number(opts.currentFinderCredits);
   if (!Number.isFinite(current) || Math.floor(current) !== 2) return null;
   return desired;

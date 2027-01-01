@@ -130,6 +130,26 @@ describe("sessiz ölüm kapatılır: takılan koşu dürüstçe başarısız olu
     expect(branch).toContain('reason: "queue-failed"');
   });
 
+  it("geçmiş arama çipi yeni arama başlatmaz, yalnız alanı doldurur", async () => {
+    const src = await read("src/routes/index.tsx");
+    const start = src.indexOf("<FinderMemoryBar");
+    expect(start).toBeGreaterThan(-1);
+    const bar = src.slice(start, src.indexOf("/>", start));
+    // Geçmişe tıklamak ücretli arama tetiklememeli; kredi ancak kullanıcı
+    // "Find Winners" ile aramayı başlatınca düşer.
+    expect(bar).toContain("setNiche(q)");
+    expect(bar).not.toContain("runSearch(q");
+  });
+
+  it("boş sonuç teslim edilmez ve kredi iade edilir", async () => {
+    const steps = await read("src/lib/product-discovery-steps.server.ts");
+    expect(steps).toContain("top_products.length === 0");
+    expect(steps).toContain('const message = "empty_result"');
+    // Aynı blokta failStep çağrılmalı (failed + iade).
+    const block = steps.slice(steps.indexOf("top_products.length === 0"), steps.indexOf("top_products.length === 0") + 400);
+    expect(block).toContain("failStep");
+  });
+
   it("sessiz ölüm kullanıcıya anlaşılır sebep olarak yazılır", async () => {
     const src = await read("src/features/finder/utils/discovery-result.ts");
     expect(src).toContain("stalled_no_carrier");
